@@ -17,7 +17,19 @@ const vars = ["bg", "card", "ink", "muted", "red", "orange", "yellow", "green", 
   + ((B.colors || {}).scheme === "light" ? "--scheme:light;" : "");
 const fam = /^[\w \-]+$/.test((B.font || {}).family || "") ? B.font.family : "Fredoka";
 const imp = "import" in (B.font || {}) ? B.font.import : "https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap";
-write("shared/tds.css", (/^https:\/\/\S+$/.test(imp || "") ? `@import url("${imp}");\n` : "") + read("shared/tds.base.css") + `\n:root{${vars}--font:"${fam}","Trebuchet MS",system-ui,sans-serif;}\n`);
+/* layout options (Admin > Layout): every value comes from a fixed list, so nothing a person types can reach the stylesheet */
+const pick = (v, list, d) => (list.includes(v) ? v : d);
+const LAYOUT = (() => { const L = B.layout || {}; return {
+  width: pick(L.width, ["narrow", "standard", "wide", "full"], "standard"), cards: pick(L.cards, ["grid", "large", "compact", "list"], "grid"),
+  shape: pick(L.shape, ["circle", "rounded", "square", "banner"], "circle"), header: pick(L.header, ["split", "centered", "left"], "split"),
+  menu: pick(L.menu, ["pills", "underline", "plain", "solid"], "pills"), menuMode: pick(L.menuMode, ["auto", "always", "never"], "auto"),
+  sticky: L.sticky !== false, footer: pick(L.footer, ["columns", "centered", "minimal"], "columns") }; })();
+const WIDTHS = { narrow: "46rem", standard: "60rem", wide: "76rem", full: "100%" };
+const layoutCss = `\n/* layout options from brand.json (the admin pages keep their own width) */\nbody:not([data-admin]) main{max-width:${WIDTHS[LAYOUT.width]}}\n` + (LAYOUT.shape === "circle" ? "" : {
+  rounded: ".card .pic{border-radius:1rem}.sec-img{border-radius:1.2rem}\n",
+  square: ".card .pic,.sec-img{border-radius:0}\n",
+  banner: ".card .pic{width:100%;height:9rem;border-radius:1rem}.sec-img{width:100%;height:clamp(9rem,26vw,16rem);border-radius:1.2rem}\n" }[LAYOUT.shape]);
+write("shared/tds.css", (/^https:\/\/\S+$/.test(imp || "") ? `@import url("${imp}");\n` : "") + read("shared/tds.base.css") + `\n:root{${vars}--font:"${fam}","Trebuchet MS",system-ui,sans-serif;}\n` + layoutCss);
 
 /* 2. header and footer script */
 const nav = clean(B.nav, [{ label: "Games", href: "/games/" }, { label: "Blog", href: "/blog/" }]);
@@ -27,7 +39,8 @@ const HEIGHTS = { small: 140, medium: 220, large: 320 };
 const banner = B.banner && B.banner.enabled && link.test(B.banner.image || "")
   ? { image: B.banner.image, height: HEIGHTS[B.banner.height] || HEIGHTS.medium, overlay: B.banner.overlay !== false }
   : null;
-const brandObj = { name: esc(name), logo: link.test(B.logo || "") ? B.logo : "/shared/img/logo.webp", tagline: esc(tagline), cta, banner, credit: B.credit !== false };
+const brandObj = { name: esc(name), logo: link.test(B.logo || "") ? B.logo : "/shared/img/logo.webp", tagline: esc(tagline), cta, banner, credit: B.credit !== false,
+  layout: { header: LAYOUT.header, menu: LAYOUT.menu, menuMode: LAYOUT.menuMode, sticky: LAYOUT.sticky, footer: LAYOUT.footer } };
 const block = `// @@BRAND-START (replaced by render-site.js from brand.json)\nconst TDS_LINKS = ${JSON.stringify(nav, null, 2)};\nconst TDS_FOOTER_GROUPS = ${JSON.stringify(groups, null, 2)};\nconst TDS_BRAND = ${JSON.stringify(brandObj, null, 2)};\n// @@BRAND-END`;
 const t = read("shared/tds.template.js"), a = t.indexOf("// @@BRAND-START"), z = t.indexOf("// @@BRAND-END");
 if (a < 0 || z < 0) { console.error("tds.template.js is missing its brand markers"); process.exit(1); }
@@ -37,22 +50,33 @@ write("shared/tds.js", t.slice(0, a) + block + t.slice(z + "// @@BRAND-END".leng
 const cards = ((B.home || {}).cards || []).filter(c => c && c.title && link.test(c.href || "")).map((c, i) =>
   `<li><a class="card" style="--c:var(--${COLORS.includes(c.color) ? c.color : COLORS[i % 6]})" href="${esc(c.href)}">${c.image && link.test(c.image) ? `<img class="pic" src="${esc(c.image)}" alt="" width="120" height="120">` : ""}<h2>${esc(c.title)}</h2><p>${esc(c.text || "")}</p></a></li>`).join("\n    ");
 const len = Math.max(8, name.length), title = String((B.home || {}).title || name);
-write("index.html", read("index.template.html").replace(/{{TITLE}}/g, esc(title)).replace(/{{NAME}}/g, esc(name)).replace(/{{DESC}}/g, esc(tagline)).replace(/{{TAGLINE}}/g, esc(tagline))
-  .replace(/{{URL}}/g, esc(url)).replace("{{CARDS}}", cards).replace("{{FS_VW}}", (128 / len).toFixed(1)).replace("{{FS_CQI}}", (142 / len).toFixed(1)).replace("{{WS}}", name.length > 24 ? "normal" : "nowrap"));
+write("index.html", read("index.template.html").replace(/{{TITLE}}/g, esc(title)).replace(/{{NAME}}/g, esc(name)).replace(/{{DESC}}/g, esc(String((B.home || {}).description || tagline))).replace(/{{TAGLINE}}/g, esc(tagline))
+  .replace(/{{URL}}/g, esc(url)).replace("{{CARDS}}", cards).replace("{{GRIDCLASS}}", LAYOUT.cards === "grid" ? "grid" : "grid lay-" + LAYOUT.cards).replace("{{FS_VW}}", (128 / len).toFixed(1)).replace("{{FS_CQI}}", (142 / len).toFixed(1)).replace("{{WS}}", name.length > 24 ? "normal" : "nowrap"));
 
 /* 4. support page (only when "support" is set in brand.json) */
 const S = B.support;
 if (S && typeof S === "object") {
   const quick = (S.buttons || []).filter(b => b && b.label && /^https:\/\/\S+$/.test(b.url || "")).map((b, i) =>
-    `<a class="big" style="background:var(--${COLORS.includes(b.color) ? b.color : COLORS[(i + 2) % 6]});--c:var(--orange)" href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.label)}<small>${esc(b.sub || "")}</small></a>`).join("\n    ");
+    `<a class="big" style="background:var(--${COLORS.includes(b.color) ? b.color : COLORS[(i + 2) % 6]});--c:var(--${COLORS.includes(b.accent) ? b.accent : "orange"})" href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.label)}<small>${esc(b.sub || "")}</small></a>`).join("\n    ");
   const crypto = (S.crypto || []).filter(c => c && c.coin && /^[\w:.\-]{10,120}$/.test(c.address || "")).map((c, i) =>
     `<li><div class="card" style="--c:var(--${COLORS[(i + 4) % 6]})"><h3>${esc(c.coin)}</h3><p class="net">${esc(c.network || "")}</p><div class="qr" data-qr="${esc(c.address)}"></div><code>${esc(c.address)}</code><button type="button" class="btn copy" data-copy="${esc(c.address)}">Copy address</button></div></li>`).join("");
-  write("support/index.html", read("support.template.html").replace(/{{NAME}}/g, esc(name)).replace(/{{URL}}/g, esc(url)).replace("{{INTRO}}", esc(S.intro || "If something made your day, a tip helps keep it going. Thank you!"))
+  write("support/index.html", read("support.template.html").replace(/{{DESC}}/g, esc(S.description || "Ways to support " + name + ".")).replace(/{{HEADING}}/g, esc(S.heading || "Support " + name)).replace("{{IMAGE}}", link.test(S.image || "") ? `<img class="sec-img" src="${esc(S.image)}" alt="" width="140" height="140">\n  ` : "").replace(/{{NAME}}/g, esc(name)).replace(/{{URL}}/g, esc(url)).replace("{{INTRO}}", esc(S.intro || "If something made your day, a tip helps keep it going. Thank you!"))
     .replace("{{QUICK}}", quick ? `<div class="quick">\n    ${quick}\n  </div>` : "").replace("{{CRYPTO}}", crypto ? `<h2 class="bubble" style="font-size:2rem;margin:0 0 .3rem">Crypto</h2>\n  <p style="color:var(--muted)">Scan the code or copy the address. Send each coin only on its own network, since an address from one network cannot receive another.</p>\n  <ul class="grid">${crypto}</ul>` : ""));
+}
+/* 4b. 404 page: static template by default; a brand can set its own headline, text, picture and buttons ("notFound" in brand.json) */
+const NF = B.notFound;
+if (NF && typeof NF === "object") {
+  const h = read("static/404.html");                          // always start from the shipped template, so a re-render is repeatable
+  const nbtn = (Array.isArray(NF.buttons) ? NF.buttons : []).filter(b => b && b.label && link.test(String(b.href || ""))).slice(0, 6)
+    .map((b, i) => `<a class="btn" style="--c:var(--${COLORS.includes(b.color) ? b.color : COLORS[i % 6]})" href="${esc(b.href)}">${esc(String(b.label).slice(0, 40))}</a>`).join(" ");
+  const img = link.test(String(NF.image || "")) ? NF.image : (link.test(B.logo || "") ? B.logo : "/shared/img/logo.webp");
+  const body = `<img class="sec-img" src="${esc(img)}" alt="" width="140" height="140" style="margin:1rem auto">\n  <h1 class="bubble" style="font-size:clamp(2.4rem,9vw,4.5rem);margin:.3rem 0">${esc(String(NF.title || "Page not found").slice(0, 80))}</h1>\n  <p style="color:var(--muted);font-size:1.2rem">${esc(String(NF.text || "We could not find that page. Try the menu above, or head home.").slice(0, 200))}</p>\n  <p>${nbtn || `<a class="btn" style="--c:var(--purple)" href="/">Go to the home page</a>`}</p>`;
+  const n = h.replace(/(<img class="sec-img"[\s\S]*?<\/p>\s*<p>[\s\S]*?<\/p>)/, () => body);
+  write("404.html", n);
 }
 /* 5. give the stylesheet and script a version in the pages made here, so a browser or a CDN holding an old copy fetches the new one */
 const V = require("crypto").createHash("sha1").update(fs.readFileSync(path.join(SITE, "shared/tds.css"))).update(fs.readFileSync(path.join(SITE, "shared/tds.js"))).digest("hex").slice(0, 8);
-for (const f of ["index.html", "support/index.html"]) {
+for (const f of ["index.html", "support/index.html", "404.html"]) {
   const file = path.join(SITE, f);
   if (fs.existsSync(file)) fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/(\/shared\/tds\.(?:css|js))(["'])/g, "$1?v=" + V + "$2"));
 }

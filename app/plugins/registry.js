@@ -16,13 +16,13 @@ function publish(id) {                                                    // cop
   fs.rmSync(dest, { recursive: true, force: true });
   if (fs.existsSync(pub)) { copyTree(pub, dest + ".new"); fs.renameSync(dest + ".new", dest); }
 }
-exports.install = ({ base, manifest: m, hash, zipPath, granted }) => {
+exports.install = ({ base, manifest: m, hash, zipPath, granted, source }) => {
   const dir = path.join(P.root(), m.id);
   copyTree(base, path.join(dir, "code"));
   fs.copyFileSync(zipPath, path.join(dir, "package.vpplugin")); fs.chmodSync(path.join(dir, "package.vpplugin"), 0o644);
   publish(m.id);
   const all = read().filter(p => p.id !== m.id), prev = read().find(p => p.id === m.id);
-  const entry = { id: m.id, name: m.name, version: m.version, author: m.author, description: m.description, permissions: granted, hasServer: !!m.server, server: m.server, collections: m.collections, settings: m.settings, timeout: m.timeout, pages: m.pages.map(p => ({ title: p.title, url: url(m.id, p.path) })), enabled: true, hash, installedAt: new Date().toISOString(), previousVersion: prev ? prev.version : undefined };
+  const entry = { id: m.id, name: m.name, version: m.version, author: m.author, description: m.description, permissions: granted, hasServer: !!m.server, server: m.server, collections: m.collections, settings: m.settings, timeout: m.timeout, pages: m.pages.map(p => ({ title: p.title, url: url(m.id, p.path) })), enabled: true, hash, installedAt: new Date().toISOString(), previousVersion: prev ? prev.version : undefined, source: source || undefined };
   all.push(entry); all.sort((a, b) => a.name.localeCompare(b.name)); write(all); return entry;
 };
 exports.setEnabled = (id, on, reason) => {

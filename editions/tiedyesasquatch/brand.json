@@ -1,0 +1,253 @@
+{
+  "name": "TieDyeSasquatch",
+  "tagline": "Games to play, tools to use, things to 3D print, and apps to download. All made by one very colorful sasquatch.",
+  "domain": "yeti.tiedyesasquatch.online",
+  "logo": "/shared/img/tools.webp",
+  "colors": {
+    "bg": "#110e1f",
+    "card": "#1c1833",
+    "ink": "#f6f3ff",
+    "muted": "#b9b0d9",
+    "red": "#ff3b6b",
+    "orange": "#ff9f1c",
+    "yellow": "#ffe14d",
+    "green": "#3ddc84",
+    "blue": "#2ec4ff",
+    "purple": "#a66bff",
+    "line": "#3b3463",
+    "bar": "#0a0814",
+    "foot": "#0a0814",
+    "onaccent": "#120d22",
+    "glow1": "#2a1747",
+    "glow2": "#0f2a4a",
+    "scheme": "dark"
+  },
+  "font": {
+    "family": "Fredoka",
+    "import": "https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap"
+  },
+  "nav": [
+    {
+      "label": "Games",
+      "href": "/games/"
+    },
+    {
+      "label": "3D Things",
+      "href": "/other/"
+    },
+    {
+      "label": "Tools",
+      "href": "/tools/"
+    },
+    {
+      "label": "Apps",
+      "href": "/apps/"
+    },
+    {
+      "label": "Blog",
+      "href": "/blog/"
+    },
+    {
+      "label": "Links",
+      "href": "/links/"
+    },
+    {
+      "label": "Support",
+      "href": "/support/"
+    }
+  ],
+  "footer": {
+    "groups": [
+      {
+        "title": "Explore",
+        "links": [
+          {
+            "label": "Games",
+            "href": "/games/"
+          },
+          {
+            "label": "3D Things",
+            "href": "/other/"
+          },
+          {
+            "label": "Tools",
+            "href": "/tools/"
+          },
+          {
+            "label": "Apps",
+            "href": "/apps/"
+          }
+        ]
+      },
+      {
+        "title": "Community",
+        "links": [
+          {
+            "label": "Blog",
+            "href": "/blog/"
+          },
+          {
+            "label": "Links",
+            "href": "/links/"
+          },
+          {
+            "label": "Feedback",
+            "href": "/feedback/"
+          },
+          {
+            "label": "Support",
+            "href": "/support/"
+          }
+        ]
+      }
+    ],
+    "cta": {
+      "label": "☕ Support the projects",
+      "href": "/support/"
+    }
+  },
+  "sections": {
+    "games": {
+      "title": "Games",
+      "intro": "Play in your browser. No install needed.",
+      "image": "/shared/img/games.webp",
+      "tags": [
+        "games",
+        "game"
+      ]
+    },
+    "other": {
+      "title": "3D Things",
+      "intro": "Parametric designs you can tweak and export for printing.",
+      "image": "/shared/img/3d.webp",
+      "tags": [
+        "3d",
+        "3d-things",
+        "3d-printing",
+        "printing"
+      ]
+    },
+    "tools": {
+      "title": "Tools",
+      "intro": "Small utilities that do one job well.",
+      "image": "/shared/img/tools.webp",
+      "tags": [
+        "tools",
+        "tool"
+      ]
+    }
+  },
+  "home": {
+    "title": "TieDyeSasquatch: games, tools, 3D things and apps",
+    "description": "Browser games, handy tools, 3D-printable designs and apps from TieDyeSasquatch.",
+    "cards": [
+      {
+        "title": "Games",
+        "text": "Play in your browser, no install.",
+        "href": "/games/",
+        "image": "/shared/img/games.webp",
+        "color": "red"
+      },
+      {
+        "title": "3D Things",
+        "text": "Parametric designs with STL export.",
+        "href": "/other/",
+        "image": "/shared/img/3d.webp",
+        "color": "yellow"
+      },
+      {
+        "title": "Tools",
+        "text": "Small utilities that do one job well.",
+        "href": "/tools/",
+        "image": "/shared/img/tools.webp",
+        "color": "green"
+      },
+      {
+        "title": "Apps",
+        "text": "Download builds for your device.",
+        "href": "/apps/",
+        "image": "/shared/img/apps.webp",
+        "color": "blue"
+      },
+      {
+        "title": "Blog",
+        "text": "News, how-tos and behind the scenes.",
+        "href": "/blog/",
+        "image": "/shared/img/blog.webp",
+        "color": "purple"
+      },
+      {
+        "title": "Support",
+        "text": "Help keep the projects going.",
+        "href": "/support/",
+        "image": "/shared/img/support.webp",
+        "color": "orange"
+      }
+    ]
+  },
+  "support": {
+    "intro": "Everything here is free to use. If something made your day, a tip pays for hosting and buys more time to build. Thank you, truly.",
+    "buttons": [
+      {
+        "label": "☕ Buy Me A Coffee",
+        "sub": "buymeacoffee.com/tiedyesasquatch",
+        "url": "https://buymeacoffee.com/tiedyesasquatch",
+        "color": "yellow"
+      },
+      {
+        "label": "💸 Venmo",
+        "sub": "@tiedyesasquatch",
+        "url": "https://venmo.com/u/tiedyesasquatch",
+        "color": "blue",
+        "accent": "purple"
+      }
+    ],
+    "crypto": [
+      {
+        "coin": "TON",
+        "network": "TON (The Open Network)",
+        "address": "UQBog4UEalQr-jXhFex7hsubRYzrva6RJray8ln4DcahN-PO"
+      },
+      {
+        "coin": "BTC",
+        "network": "Bitcoin (BTC network)",
+        "address": "35yVAWF2Q5XAf8AwM7G9eygMrMxhZFuhTD"
+      },
+      {
+        "coin": "ETH",
+        "network": "Ethereum (ETH, ERC-20 network)",
+        "address": "0xa689bfb410f47c07049333f21c21656af07f1962"
+      }
+    ],
+    "heading": "Support the projects",
+    "description": "Support TieDyeSasquatch with a tip: Buy Me A Coffee, Venmo, TON, Bitcoin or Ethereum.",
+    "image": "/shared/img/support.webp"
+  },
+  "notFound": {
+    "title": "Lost in the woods",
+    "text": "We could not find that page. Try one of these instead:",
+    "image": "/shared/img/games.webp",
+    "buttons": [
+      {
+        "label": "Games",
+        "href": "/games/",
+        "color": "red"
+      },
+      {
+        "label": "Tools",
+        "href": "/tools/",
+        "color": "green"
+      },
+      {
+        "label": "Apps",
+        "href": "/apps/",
+        "color": "blue"
+      },
+      {
+        "label": "Home",
+        "href": "/",
+        "color": "purple"
+      }
+    ]
+  }
+}

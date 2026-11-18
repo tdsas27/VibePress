@@ -2,6 +2,9 @@
 
 Your own colorful site with an admin area, blog, apps download page, tools and games listings, feedback form, social post creator, traffic stats, firewall, backups, and more. Everything runs on one small Ubuntu server that you control.
 
+## Editions
+A site can run an **edition** (a ready-made brand such as TieDyeSasquatch) and still install the same updates as any VibePress. See `docs/EDITIONS.md`.
+
 ## What you need
 
 1. An **Ubuntu 22.04 or newer** server (a small VPS with 1 GB of memory is enough).
@@ -53,6 +56,7 @@ You can change the name, tagline, colors, font, logo, menu, footer columns, home
 ## Adding content
 
 * **Blog, Links, Apps, Pages, Social posts, Feedback, Traffic, Firewall, Backup, Maintenance**: all in the admin dashboard. (Maintenance closes the whole site behind your own message while you work.)
+* **Settings, Sections, Layout, Changelog**: server IPv4/IPv6 addresses and DNS check; names, intro and uploaded pictures for each main category; page, card, header, menu and footer layout options; and the release history.
 * **Games, 3D Things, Tools**: upload a page or a folder (with an `index.html`) into `/var/www/vibepress/site/games/`, `.../other/` or `.../tools/` and it appears in the listing within 5 minutes. Or create pages straight from the admin **Pages** tool.
 
 * **Plugins**: add features from `.vpplugin` files in **Admin > Plugins**, or make your own with an AI using `plugin-kit/PLUGIN-AI-PROMPT.md`. See `docs/PLUGINS.md` for how they are kept safe.

@@ -1,0 +1,21 @@
+// Path safety helper: node plugin-kit/tests/safepath.unit.js
+const path = require("path"), fs = require("fs"), os = require("os"), assert = require("assert");
+const { inside, plainName, existingFile } = require(path.join(__dirname, "..", "..", "app", "safepath"));
+let pass = 0, fail = 0;
+const t = (n, f) => { try { f(); pass++; } catch (e) { fail++; console.log("FAIL " + n + ": " + e.message); } };
+const base = fs.mkdtempSync(path.join(os.tmpdir(), "vp-safe-")), sib = base + "-evil";
+t("normal name", () => assert.strictEqual(inside(base, "a.jpg"), path.join(base, "a.jpg")));
+t("nested ok", () => assert.strictEqual(inside(base, "sub", "a.jpg"), path.join(base, "sub", "a.jpg")));
+for (const bad of ["../x", "a/../../x", "..", "/etc/passwd", "a\0b", "..\\x", "../" + path.basename(sib) + "/x"]) t("refuses " + JSON.stringify(bad), () => assert.throws(() => inside(base, bad)));
+t("number name", () => assert.doesNotThrow(() => inside(base, 123)));
+t("plainName ok", () => assert.ok(plainName("a-b_1.zip")));
+for (const bad of ["", "a/b", "a\\b", "..", ".", "a\0"]) t("plainName refuses " + JSON.stringify(bad), () => assert.ok(!plainName(bad)));
+const db = path.join(base, "g.mmdb"); fs.writeFileSync(db, "x"); fs.writeFileSync(path.join(base, "g.txt"), "x"); fs.symlinkSync(db, path.join(base, "link.mmdb"));
+t("existingFile ok", () => assert.strictEqual(existingFile(db, [".mmdb"]), fs.realpathSync(db)));
+t("existingFile wrong ext", () => assert.strictEqual(existingFile(path.join(base, "g.txt"), [".mmdb"]), null));
+t("existingFile relative", () => assert.strictEqual(existingFile("g.mmdb", [".mmdb"]), null));
+t("existingFile missing", () => assert.strictEqual(existingFile(path.join(base, "no.mmdb"), [".mmdb"]), null));
+t("existingFile dir", () => assert.strictEqual(existingFile(base, null), null));
+t("existingFile link resolves", () => assert.strictEqual(existingFile(path.join(base, "link.mmdb"), [".mmdb"]), fs.realpathSync(db)));
+fs.rmSync(base, { recursive: true, force: true });
+console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

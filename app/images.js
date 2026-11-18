@@ -1,7 +1,7 @@
 /* Blog image library: upload at /admin/images/, files saved to UPLOAD_DIR (served by Nginx at /uploads/). */
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), express = require("express"), multer = require("multer");
 let sharp = null; try { sharp = require("sharp"); } catch { /* optional: without it, images are saved as uploaded */ }
-const store = require("./store"), UI = require("./ui");
+const store = require("./store"), UI = require("./ui"), { inside } = require("./safepath");
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
   const DIR = process.env.UPLOAD_DIR || "/var/www/vibepress/site/uploads";
@@ -36,14 +36,14 @@ ${all().map(i => { const snip = `![${i.alt.replace(/[\[\]\n]/g, " ")}](/uploads/
         catch { return res.status(400).send(library(req, "That image could not be read.")); }
       }
       const name = crypto.randomBytes(8).toString("hex") + "." + ext;
-      fs.writeFileSync(path.join(DIR, name), buf, { mode: 0o644 });
-      if (sharp && ext !== "gif") { try { await sharp(f.buffer).rotate().resize({ width: 480, withoutEnlargement: true }).webp({ quality: 75 }).toFile(path.join(DIR, name.replace(/\.\w+$/, "") + "-t.webp")); } catch {} }   // small version for teasers
+      fs.writeFileSync(inside(DIR, name), buf, { mode: 0o644 });
+      if (sharp && ext !== "gif") { try { await sharp(f.buffer).rotate().resize({ width: 480, withoutEnlargement: true }).webp({ quality: 75 }).toFile(inside(DIR, name.replace(/\.\w+$/, "") + "-t.webp")); } catch {} }   // small version for teasers
       store.write("uploads.json", [{ name, alt: String(req.body.alt || "").slice(0, 150), created: new Date().toISOString(), size: buf.length }].concat(all()));
       res.redirect("/admin/images/");
     });
   admin.post("/delete", verifyCsrf, (req, res) => {
     const n = String(req.body.name || "");
-    if (/^[0-9a-f]{16}\.(jpg|png|webp|gif)$/.test(n)) { try { fs.unlinkSync(path.join(DIR, n)); } catch {} try { fs.unlinkSync(path.join(DIR, n.replace(/\.\w+$/, "") + "-t.webp")); } catch {} store.write("uploads.json", all().filter(i => i.name !== n)); }
+    if (/^[0-9a-f]{16}\.(jpg|png|webp|gif)$/.test(n)) { try { fs.unlinkSync(inside(DIR, n)); } catch {} try { fs.unlinkSync(inside(DIR, n.replace(/\.\w+$/, "") + "-t.webp")); } catch {} store.write("uploads.json", all().filter(i => i.name !== n)); }
     res.redirect("/admin/images/");
   });
   return { admin };

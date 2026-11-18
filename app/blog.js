@@ -1,6 +1,6 @@
 /* Blog: public pages at /blog/, editor at /admin/blog/. Posts are JSON files in data/posts (easy to back up). */
 const fs = require("fs"), path = require("path");
-const express = require("express");
+const express = require("express"), { inside } = require("./safepath");
 const { marked } = require("marked");
 const sanitizeHtml = require("sanitize-html");
 
@@ -14,7 +14,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld }) => {
   const file = slug => path.join(DIR, slug + ".json");
   const get = slug => { if (!/^[a-z0-9-]+$/.test(slug)) return null; try { return JSON.parse(fs.readFileSync(file(slug), "utf8")); } catch { return null; } };
   const all = () => fs.readdirSync(DIR).filter(f => f.endsWith(".json"))
-    .map(f => { try { return JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")); } catch { return null; } }).filter(Boolean)
+    .map(f => { try { return JSON.parse(fs.readFileSync(inside(DIR, f), "utf8")); } catch { return null; } }).filter(Boolean)
     .sort((a, b) => (b.published || b.updated).localeCompare(a.published || a.updated));
   const live = () => all().filter(p => p.status === "published");
   const date = iso => iso ? new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : "";

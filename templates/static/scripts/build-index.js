@@ -72,7 +72,8 @@ for (const [dir, cfg] of Object.entries(SECTIONS)) {
     });
   }
   items.sort((a, b) => a.order - b.order || b.updated.localeCompare(a.updated));
-  fs.writeFileSync(path.join(base, "projects.json"), JSON.stringify({ section: cfg.title, image: cfg.image, feedTags: cfg.tags, intro: cfg.intro, items }, null, 2));
+  const LAYOUTS = ["grid", "large", "compact", "list"], own = LAYOUTS.includes(cfg.layout) ? cfg.layout : "", global = LAYOUTS.includes((BR.layout || {}).cards) ? BR.layout.cards : "grid";   // a section's own choice wins over the site-wide one
+  fs.writeFileSync(path.join(base, "projects.json"), JSON.stringify({ section: cfg.title, image: cfg.image, feedTags: cfg.tags, intro: cfg.intro, layout: own || global, items }, null, 2));
   const idx = path.join(base, "index.html");
   if (!fs.existsSync(idx)) fs.writeFileSync(idx, TEMPLATE.replace(/{{SITE}}/g, SITE_NAME).replace(/{{TITLE}}/g, cfg.title).replace(/{{INTRO}}/g, cfg.intro));
   items.forEach(i => latest.push({ ...i, section: cfg.title }));

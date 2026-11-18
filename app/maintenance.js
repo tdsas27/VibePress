@@ -6,7 +6,7 @@
      (2) Node guard: the app's own pages (blog, links, forms, plugin API) close too, even if Nginx has not been set up for this yet.
    The admin is never closed, so you cannot lock yourself out. */
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), http = require("http"), https = require("https"), express = require("express");
-const store = require("./store"), UI = require("./ui"), brand = require("./brand");
+const store = require("./store"), UI = require("./ui"), brand = require("./brand"), { inside } = require("./safepath");
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf, A = "/admin" }) => {
   const FILE = "maintenance.json", COOKIE = "vp_preview", MARK = "<!-- vibepress-maintenance -->", PREVIEW_MS = 12 * 3600e3, RETRY = 3600;
@@ -40,7 +40,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, A = "/admin" }) => {
     return out.join("\n");
   };
   const writeFiles = () => {
-    try { fs.writeFileSync(path.join(SITE(), "maintenance.html"), html(cur), { mode: 0o644 }); }          // the page first, so Nginx never points at a missing file
+    try { fs.writeFileSync(inside(SITE(), "maintenance.html"), html(cur), { mode: 0o644 }); }          // the page first, so Nginx never points at a missing file
     catch (e) { ngxError = "cannot write maintenance.html: " + e.message; console.error("maintenance: " + ngxError); return; }
     const f = NGX(), txt = nginxText(cur);
     try { if (!fs.existsSync(f) || fs.readFileSync(f, "utf8") !== txt) fs.writeFileSync(f, txt, { mode: 0o644 }); ngxError = ""; }

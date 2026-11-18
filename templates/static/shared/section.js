@@ -6,7 +6,10 @@
   const esc = s => String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   try {
     const d = await (await fetch("projects.json", { cache: "no-cache" })).json();
-    const h = document.querySelector("main h1");
+    if (/^(grid|large|compact|list)$/.test(d.layout || "")) el.className = "grid" + (d.layout === "grid" ? "" : " lay-" + d.layout);   // card layout chosen in Admin > Layout / Sections
+    const h = document.querySelector("main h1"), ip = document.getElementById("intro");
+    if (h && d.section && !h.hasAttribute("data-keep")) h.textContent = d.section;       // a title or intro changed in Admin > Sections shows without editing the page
+    if (ip && d.intro) ip.textContent = d.intro;
     if (d.image && h && !document.querySelector(".sec-img")) h.insertAdjacentHTML("beforebegin", '<img class="sec-img" src="' + esc(d.image) + '" alt="" width="140" height="140">');
     if (d.feedTags && d.feedTags.length && !document.querySelector("[data-blog-feed]")) {   // latest posts about this section
       const b = document.createElement("section"); b.setAttribute("data-blog-feed", ""); b.hidden = true;

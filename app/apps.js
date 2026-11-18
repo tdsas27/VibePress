@@ -1,7 +1,7 @@
 /* App store: public list /apps/, detail /apps/<slug>, counted downloads /get/<id>, manager at /admin/apps/.
    Release files are saved in DOWNLOAD_DIR (served by Nginx at /downloads/) with a SHA-256 checksum. */
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), express = require("express"), multer = require("multer");
-const store = require("./store"), UI = require("./ui"), imgutil = require("./imgutil");
+const store = require("./store"), UI = require("./ui"), imgutil = require("./imgutil"), { inside } = require("./safepath");
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld, SITE_URL }) => {
   const FILE = "apps.json", DL = process.env.DOWNLOAD_DIR || "/var/www/vibepress/site/downloads", MAXMB = +process.env.MAX_APP_MB || 600;
@@ -26,7 +26,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld, SITE_URL }) => {
   const iconOk = s => !s || s.length <= 8 || /^\/uploads\/[\w.-]+$/.test(s) || /^https:\/\/\S+$/.test(s);
   const icon = a => /^(\/uploads\/|https:\/\/)/.test(a.icon || "") ? `<img class="appicon" src="${esc(a.icon)}" alt="" width="72" height="72">` : `<span class="appemoji">${esc(a.icon || "📦")}</span>`;
   const sha = f => new Promise((ok, no) => { const h = crypto.createHash("sha256"); fs.createReadStream(f).on("data", d => h.update(d)).on("end", () => ok(h.digest("hex"))).on("error", no); });
-  const rm = f => { try { fs.unlinkSync(path.join(DL, f)); } catch {} };
+  const rm = f => { try { fs.unlinkSync(inside(DL, f)); } catch {} };   // inside() refuses names that would leave the downloads folder
   const CSS = '<style>.appicon{display:block;width:72px;height:72px;border-radius:1rem;object-fit:cover;margin-bottom:.4rem}.appemoji{display:block;font-size:3rem;line-height:1.1;margin-bottom:.2rem}details{margin:.3rem 0}summary{cursor:pointer}.meta code{font-size:.8rem}pre.notes{white-space:pre-wrap;font:inherit;margin:.4rem 0}.shots{display:flex;gap:.8rem;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:.5rem}.shots a{flex:0 0 auto;scroll-snap-align:start}.shots img{display:block;height:260px;width:auto;max-width:80vw;border-radius:1rem;border:2px solid #3b3463}</style>';
 
   /* ---------- public ---------- */

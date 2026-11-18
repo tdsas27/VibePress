@@ -1,5 +1,5 @@
 /* Shared image saving: checks the real file type, resizes and strips metadata when sharp is installed, saves to UPLOAD_DIR (served at /uploads/). */
-const fs = require("fs"), path = require("path"), crypto = require("crypto");
+const fs = require("fs"), path = require("path"), crypto = require("crypto"), { inside } = require("./safepath");
 let sharp = null; try { sharp = require("sharp"); } catch { /* optional */ }
 const DIR = process.env.UPLOAD_DIR || "/var/www/vibepress/site/uploads";
 fs.mkdirSync(DIR, { recursive: true });
@@ -16,7 +16,7 @@ exports.save = async buf => {
   let out = buf, ext = k;
   if (sharp && k !== "gif") { try { out = await sharp(buf).rotate().resize({ width: 1600, withoutEnlargement: true }).webp({ quality: 82 }).toBuffer(); ext = "webp"; } catch { return null; } }
   const name = crypto.randomBytes(8).toString("hex") + "." + ext;
-  fs.writeFileSync(path.join(DIR, name), out, { mode: 0o644 });
+  fs.writeFileSync(inside(DIR, name), out, { mode: 0o644 });
   return name;
 };
-exports.remove = n => { if (/^[0-9a-f]{16}\.(jpg|png|webp|gif)$/.test(String(n))) try { fs.unlinkSync(path.join(DIR, n)); } catch {} };
+exports.remove = n => { if (/^[0-9a-f]{16}\.(jpg|png|webp|gif)$/.test(String(n))) try { fs.unlinkSync(inside(DIR, n)); } catch {} };

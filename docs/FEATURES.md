@@ -22,3 +22,9 @@
 * **Sell downloads for crypto** (example plugin `crypto-downloads`): Bitcoin, Ethereum and TON payments straight into your own wallets, private files released through short-lived links only after the payment is confirmed, an orders list where you can mark orders paid by hand. Built on three platform features any plugin can use: owner settings pages, private files and server-written records.
 * **Site name** page in the admin: rename the site, set the home page title and tagline; header, footer, page titles and search results all follow.
 * **Branding** from one file, `brand.json` (the Menu and Theme pages write to it for you).
+
+## Added in 0.6.0
+* **Settings**: server IPv4 and IPv6 addresses (local, public, and DNS A/AAAA) with plain-English mismatch warnings.
+* **Sections**: name, intro, uploaded picture and card layout for each main category.
+* **Layout**: width, card layout, picture shape, header layout, menu style and behaviour, footer layout.
+* **Changelog**: release history inside the admin.

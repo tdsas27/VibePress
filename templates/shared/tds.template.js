@@ -2,7 +2,7 @@
 // @@BRAND-START (replaced by render-site.js from brand.json)
 const TDS_LINKS = [ { label: "Games", href: "/games/" }, { label: "Blog", href: "/blog/" } ];
 const TDS_FOOTER_GROUPS = [ { title: "Explore", links: [ { label: "Games", href: "/games/" } ] } ];
-const TDS_BRAND = { name: "VibePress", logo: "/shared/img/logo.webp", tagline: "", cta: null, banner: null, credit: true };
+const TDS_BRAND = { name: "VibePress", logo: "/shared/img/logo.webp", tagline: "", cta: null, banner: null, credit: true, layout: { header: "split", menu: "pills", menuMode: "auto", sticky: true, footer: "columns" } };
 // @@BRAND-END
 (function () {
   const here = location.pathname;
@@ -11,7 +11,9 @@ const TDS_BRAND = { name: "VibePress", logo: "/shared/img/logo.webp", tagline: "
   const isHome = document.body.hasAttribute("data-home"), inPlugin = /^\/x\//.test(here);   // plugin pages: one folder up is /x/, which has no page, so the link must go to the home page
   const h = document.getElementById("tds-header");
   const bn = TDS_BRAND.banner;
-  if (h) h.outerHTML = '<header class="tds-header">' +
+  const LY = Object.assign({ header: "split", menu: "pills", menuMode: "auto", sticky: true, footer: "columns" }, TDS_BRAND.layout || {});   // Admin > Layout
+  const hdrCls = ['tds-header', LY.header !== 'split' && 'hd-' + LY.header, LY.sticky === false && 'hd-static', LY.menu !== 'pills' && 'mn-' + LY.menu, LY.menuMode !== 'auto' && 'mm-' + LY.menuMode].filter(Boolean).join(' ');
+  if (h) h.outerHTML = '<header class="' + hdrCls + '">' +
     (isHome ? '<a class="tds-back bubble" href="/">' + TDS_BRAND.name + '</a>'
             : '<a class="tds-back bubble" href="' + (inPlugin ? '/' : '../') + '">Back To ' + TDS_BRAND.name + '</a>') +
     '<button type="button" class="tds-menu" aria-expanded="false" aria-controls="tds-nav">&#9776; Menu</button>' +
@@ -28,7 +30,7 @@ const TDS_BRAND = { name: "VibePress", logo: "/shared/img/logo.webp", tagline: "
     hd.querySelectorAll("nav a").forEach(a => a.addEventListener("click", () => set(false)));
   }
   const f = document.getElementById("tds-footer");
-  if (f) f.outerHTML = '<footer class="tds-footer"><div class="tds-foot-top">' +
+  if (f) f.outerHTML = '<footer class="tds-footer' + (LY.footer !== 'columns' ? ' ft-' + LY.footer : '') + '"><div class="tds-foot-top">' +
     '<div class="tds-foot-brand"><a class="tds-foot-logo" href="/"><img src="' + TDS_BRAND.logo + '" alt="" width="64" height="64"><span class="bubble">' + TDS_BRAND.name + '</span></a>' +
     '<p class="tds-tag">' + TDS_BRAND.tagline + '</p>' +
     (TDS_BRAND.cta ? '<a class="tds-cta" href="' + TDS_BRAND.cta.href + '">' + TDS_BRAND.cta.label + '</a>' : '') +

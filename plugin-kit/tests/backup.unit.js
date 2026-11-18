@@ -1,0 +1,88 @@
+// Backup restore uses the built-in extractor (not the server's tar), and refuses unsafe archives.   node plugin-kit/tests/backup.unit.js
+const fs = require("fs"), path = require("path"), { spawnSync } = require("child_process"), zlib = require("zlib");
+const { load, makeCounter } = require("./harness");
+const APP = path.join(__dirname, "..", "..", "app"), T = makeCounter(), ok = T.ok, H = load();
+const untar = require(path.join(APP, "untar.js"));
+const blk = (name, type, size, extra = {}) => { const b = Buffer.alloc(512); b.write(name, 0); b.write("0000644\0", 100); b.write("0000000\0", 108); b.write("0000000\0", 116); b.write(size.toString(8).padStart(11, "0") + "\0", 124); b.write("00000000000\0", 136); b.write("        ", 148); b.write(type, 156); b.write("ustar\0" + "00", 257); if (extra.prefix) b.write(extra.prefix, 345); if (extra.link) b.write(extra.link, 157); let s = 0; for (const x of b) s += x; b.write(s.toString(8).padStart(6, "0") + "\0 ", 148); return b; };
+const ent = (name, data, type = "0", extra) => { const d = Buffer.from(data || ""); return Buffer.concat([blk(name, type, d.length, extra), d, Buffer.alloc((512 - d.length % 512) % 512)]); };
+const gz = (...e) => zlib.gzipSync(Buffer.concat([...e, Buffer.alloc(1024)]));
+(async () => {
+  const w = (n, b) => { const p = path.join(H.tmp, n); fs.writeFileSync(p, b); return p; }, out = n => path.join(H.tmp, n);
+  console.log("\n-- extracts what the backup page writes --");
+  const big = Buffer.alloc(100000, "ab"), long = "site/" + "d".repeat(60) + "/" + "f".repeat(60) + ".txt";
+  let n = await untar(w("a.tgz", gz(ent("site/", "", "5"), ent("site/tools/", "", "5"), ent("site/tools/index.html", "<p>hi</p>"), ent("site/big.bin", big), ent("data/posts.json", "[]"), ent("././@LongLink", long + "\0", "L"), ent(long.slice(0, 99), "long"))), out("a"));
+  ok("files and folders are created", fs.readFileSync(out("a/site/tools/index.html"), "utf8") === "<p>hi</p>" && fs.existsSync(out("a/data/posts.json")), n);
+  ok("a file bigger than one block comes out byte for byte", fs.readFileSync(out("a/site/big.bin")).equals(big));
+  ok("long names work", fs.readFileSync(out("a/" + long), "utf8") === "long");
+  console.log("\n-- reads a real GNU tar archive made the way backup.js makes one --");
+  const src = out("src"); fs.mkdirSync(src + "/tools", { recursive: true }); fs.writeFileSync(src + "/index.html", "home"); fs.writeFileSync(src + "/tools/projects.json", "{}");
+  const r = spawnSync("tar", ["-czf", out("real.tar.gz"), "--transform", "s,^\\./,site/,", "-C", src, "."]);
+  if (r.status === 0) { await untar(out("real.tar.gz"), out("b")); ok("site/tools/projects.json and site/index.html restored", fs.readFileSync(out("b/site/index.html"), "utf8") === "home" && fs.readFileSync(out("b/site/tools/projects.json"), "utf8") === "{}"); } else ok("tar not available here, skipped", true);
+  console.log("\n-- refuses unsafe archives --");
+  const bad = async (label, buf, re) => { let m = ""; try { await untar(w(label + ".tgz", buf), out(label)); } catch (e) { m = e.message; } ok(label + " is refused", re.test(m), m || "no error"); };
+  await bad("dotdot", gz(ent("../evil.txt", "x")), /unsafe/);
+  await bad("nested-dotdot", gz(ent("site/../../evil.txt", "x")), /unsafe/);
+  await bad("absolute", gz(ent("/tmp/evil.txt", "x")), /unsafe/);
+  await bad("symlink", gz(ent("site/l", "", "2", { link: "/etc/passwd" })), /links/);
+  await bad("hardlink", gz(ent("site/l", "", "1", { link: "x" })), /links/);
+  await bad("device", gz(ent("site/d", "", "3")), /plain file/);
+  await bad("empty", gz(), /empty: it contains no files/);
+  await bad("notgzip", Buffer.from("hello"), /./);
+  ok("nothing escaped the target folder", !fs.existsSync(path.join(H.tmp, "evil.txt")) && !fs.existsSync("/tmp/evil.txt"));
+  console.log("\n-- backups are written by VibePress itself (no tar program), and read back --");
+  const pack = require(path.join(APP, "targz.js")), mk = n => path.join(H.tmp, n);
+  const root = mk("pk"); fs.mkdirSync(root + "/shared/img", { recursive: true }); fs.mkdirSync(root + "/downloads", { recursive: true });
+  const bigf = Buffer.alloc(3 * 1024 * 1024 + 17); for (let i = 0; i < bigf.length; i++) bigf[i] = (i * 31 + 7) & 255;
+  fs.writeFileSync(root + "/index.html", "home"); fs.writeFileSync(root + "/shared/img/p.bin", bigf); fs.writeFileSync(root + "/downloads/app.apk", "apk"); fs.writeFileSync(root + "/empty.txt", "");
+  const deep = "x".repeat(70) + "/" + "y".repeat(70) + "/" + "z".repeat(40) + ".txt"; fs.mkdirSync(path.dirname(path.join(root, deep)), { recursive: true }); fs.writeFileSync(path.join(root, deep), "deep");
+  const veryLong = "w".repeat(120) + ".txt"; fs.writeFileSync(path.join(root, veryLong), "very long name");
+  fs.symlinkSync("/etc/passwd", root + "/link"); fs.writeFileSync(mk("one.json"), "{}");
+  const n1 = await pack(mk("p.tar.gz"), [{ dir: root, prefix: "site", exclude: ["downloads"] }, { file: mk("one.json"), name: "data/one.json" }]);
+  ok("files are counted", n1 === 6, n1);
+  await untar(mk("p.tar.gz"), mk("pk-out"));
+  const O = mk("pk-out");
+  ok("a file bigger than 3 MB comes back byte for byte", fs.readFileSync(O + "/site/shared/img/p.bin").equals(bigf));
+  ok("empty files, nested folders and the data file come back", fs.existsSync(O + "/site/empty.txt") && fs.readFileSync(O + "/site/index.html", "utf8") === "home" && fs.readFileSync(O + "/data/one.json", "utf8") === "{}");
+  ok("names longer than 100 bytes come back (split name and GNU long name)", fs.readFileSync(path.join(O, "site", deep), "utf8") === "deep" && fs.readFileSync(path.join(O, "site", veryLong), "utf8") === "very long name");
+  ok("the excluded downloads folder and the link are left out", !fs.existsSync(O + "/site/downloads") && !fs.existsSync(O + "/site/link"));
+  const lt = spawnSync("tar", ["-tzf", mk("p.tar.gz")], { encoding: "utf8" });
+  if (lt.status === null || lt.error) ok("(no tar program here to cross-check)", true); else ok("an ordinary tar program reads the archive too", lt.status === 0 && /site\/index\.html/.test(lt.stdout) && /data\/one\.json/.test(lt.stdout), lt.stderr);
+  const ex = spawnSync("tar", ["-xzf", mk("p.tar.gz"), "-C", (fs.mkdirSync(mk("sys-out")), mk("sys-out"))], { encoding: "utf8" });
+  if (!ex.error) ok("and extracts the same bytes", ex.status === 0 && fs.readFileSync(mk("sys-out") + "/site/shared/img/p.bin").equals(bigf) && fs.readFileSync(path.join(mk("sys-out"), "site", veryLong), "utf8") === "very long name", ex.stderr);
+
+  console.log("\n-- the backup page: make, restore, and the old broken-tar files --");
+  const appDir = mk("app"); fs.mkdirSync(appDir + "/data/posts", { recursive: true }); fs.mkdirSync(mk("siteDir/tools"), { recursive: true });
+  for (const f of ["backup.js", "untar.js", "targz.js"]) fs.copyFileSync(path.join(APP, f), path.join(appDir, f));
+  fs.writeFileSync(appDir + "/data/posts/a.json", '{"t":"hello"}'); fs.writeFileSync(appDir + "/data/links.json", "[1]"); fs.writeFileSync(appDir + "/data/admin.json", "SECRET"); fs.writeFileSync(appDir + "/data/x.tmp", "t");
+  fs.writeFileSync(mk("siteDir/index.html"), "H"); fs.writeFileSync(mk("siteDir/tools/projects.json"), "{}");
+  process.env.SITE_DIR = mk("siteDir"); process.env.BACKUP_DIR = mk("bk");
+  const bm = require(path.join(appDir, "backup.js"))({ page: (t, b) => b, h1: t => t, esc: String, hidden: () => "", verifyCsrf: (q, r, nx) => nx() });
+  const nameD = await bm._make("data", false), nameF = await bm._make("full", true);
+  const names = spawnSync("tar", ["-tzf", mk("bk/" + nameD)], { encoding: "utf8" });
+  ok("a data backup holds posts and links but not the login file or temp files", nameD.endsWith(".tar.gz") && (names.error || (/data\/posts\/a\.json/.test(names.stdout) && /data\/links\.json/.test(names.stdout) && !/admin\.json|x\.tmp/.test(names.stdout))), names.stdout);
+  ok("a full backup holds the site (with tools/projects.json) and, when asked, the login file", (r => r.error || (/site\/tools\/projects\.json/.test(r.stdout) && /data\/admin\.json/.test(r.stdout)))(spawnSync("tar", ["-tzf", mk("bk/" + nameF)], { encoding: "utf8" })));
+  fs.writeFileSync(appDir + "/data/links.json", "CHANGED"); fs.writeFileSync(mk("siteDir/index.html"), "CHANGED");
+  await bm._restore(mk("bk/" + nameF));
+  ok("restoring puts the old files back", fs.readFileSync(appDir + "/data/links.json", "utf8") === "[1]" && fs.readFileSync(mk("siteDir/index.html"), "utf8") === "H" && fs.readFileSync(appDir + "/data/posts/a.json", "utf8") === '{"t":"hello"}');
+  ok("a safety copy of the state before the restore was saved", fs.readdirSync(mk("bk")).some(n => n.startsWith("prerestore-")));
+  fs.writeFileSync(mk("emptyfile.tar.gz"), zlib.gzipSync(Buffer.alloc(1024)));
+  let msg = ""; try { await bm._restore(mk("emptyfile.tar.gz")); } catch (e) { msg = e.message; }
+  ok("an empty backup (what a failing tar leaves behind) is explained clearly", /empty: it contains no files/.test(msg) && /make a new backup/i.test(msg), msg);
+  fs.writeFileSync(mk("odd.tar.gz"), gz(ent("something/else.txt", "x"))); msg = ""; try { await bm._restore(mk("odd.tar.gz")); } catch (e) { msg = e.message; }
+  ok("a file that is not a backup says what it contains", /does not look like a VibePress backup/.test(msg) && /something/.test(msg), msg);
+  fs.writeFileSync(mk("wrapped.tar.gz"), gz(ent("mybackup/", "", "5"), ent("mybackup/data/", "", "5"), ent("mybackup/data/links.json", "WRAPPED"))); await bm._restore(mk("wrapped.tar.gz"));
+  ok("a backup repacked inside one extra folder is still restored", fs.readFileSync(appDir + "/data/links.json", "utf8") === "WRAPPED");
+  console.log("\n-- on a server whose tar program is broken --");
+  const shim = mk("shim"); fs.mkdirSync(shim); fs.writeFileSync(shim + "/tar", "#!/bin/sh\necho 'tar: Cannot stat: Function not implemented' >&2\nexit 2\n", { mode: 0o755 });
+  const oldPath = process.env.PATH; process.env.PATH = shim + ":" + oldPath;
+  try {
+    fs.writeFileSync(appDir + "/data/links.json", "[2]"); fs.writeFileSync(mk("siteDir/index.html"), "H2");
+    const nb = await bm._make("full", true); ok("a backup is made even though tar fails", /^tds-full-login-/.test(nb) && fs.statSync(mk("bk/" + nb)).size > 200);
+    fs.writeFileSync(appDir + "/data/links.json", "BAD"); await bm._restore(mk("bk/" + nb));
+    ok("and restores, including its own safety copy", fs.readFileSync(appDir + "/data/links.json", "utf8") === "[2]" && fs.readFileSync(mk("siteDir/index.html"), "utf8") === "H2");
+  } finally { process.env.PATH = oldPath; }
+  console.log("\n-- backup.js does not use tar at all --");
+  const src2 = fs.readFileSync(path.join(APP, "backup.js"), "utf8");
+  ok("backup.js never starts the tar program", /untar\(file, tmp\)/.test(src2) && /pack\(out, items\)/.test(src2) && !/spawn|"tar"|child_process/.test(src2));
+  const code = T.done(); H.cleanup(); process.exit(code);
+})().catch(e => { console.log("CRASH " + e.stack); process.exit(1); });

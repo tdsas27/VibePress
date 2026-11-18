@@ -1,7 +1,7 @@
 /* Backup and restore: "data" (posts, links, feedback, firewall, image list) or "full" (public site folder incl. uploads + data).
    Backups are .tar.gz files kept outside the web folder; restore never deletes files, it only overwrites matching ones. */
 const fs = require("fs"), path = require("path"), os = require("os"), express = require("express"), multer = require("multer");
-const { spawn } = require("child_process");
+const untar = require("./untar"), pack = require("./targz");   // backups are written and read by VibePress itself, not by the server's tar program
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
   const APP = __dirname, DATA = path.join(APP, "data"), SITE = process.env.SITE_DIR || "/var/www/vibepress/site";
@@ -12,33 +12,32 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
   const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
   const mb = b => (b / 1048576).toFixed(1) + " MB";
   const date = t => new Date(t).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
-  const run = args => new Promise((ok, no) => {
-    const p = spawn("tar", args, { stdio: ["ignore", "ignore", "pipe"] }); let e = "";
-    p.stderr.on("data", d => e += d); p.on("error", no);
-    p.on("close", c => (c === 0 || c === 1) ? ok() : no(new Error(e.slice(0, 300) || "tar failed")));   // 1 = a file changed while reading, fine
-  });
   const list = () => fs.readdirSync(BDIR).filter(n => NAME.test(n)).map(n => { const s = fs.statSync(path.join(BDIR, n)); return { n, size: s.size, t: s.mtimeMs }; }).sort((a, b) => b.t - a.t);
 
   const make = async (kind, withLogin, prefix = "tds") => {
     const name = `${prefix}-${kind}${withLogin ? "-login" : ""}-${stamp()}.tar.gz`, out = path.join(BDIR, name);
     const entries = fs.readdirSync(DATA).filter(n => !n.endsWith(".tmp") && !["plugin-files", "plugin-staging"].includes(n) && (withLogin || n !== "admin.json"));   // login file only when asked
     if (!entries.length && kind === "data") throw new Error("There is no data to back up yet.");
-    const args = ["-czf", out, "--transform", "s,^\\./,site/,"];
-    if (kind !== "data") { if (kind === "full") args.push("--exclude=./downloads"); args.push("-C", SITE, "."); }
-    if (entries.length) args.push("-C", APP, ...entries.map(n => "data/" + n));
-    await run(args); fs.chmodSync(out, 0o600); return name;
+    const items = [];
+    if (kind !== "data") items.push({ dir: SITE, prefix: "site", exclude: kind === "full" ? ["downloads"] : [] });
+    for (const n of entries) { const f = path.join(DATA, n); if (fs.statSync(f).isDirectory()) items.push({ dir: f, prefix: "data/" + n }); else items.push({ file: f, name: "data/" + n }); }
+    const n = await pack(out, items);
+    if (!n) { fs.rmSync(out, { force: true }); throw new Error("Nothing was found to back up."); }
+    fs.chmodSync(out, 0o600); return name;
   };
   const restore = async file => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tds-restore-"));
     try {
-      await run(["-xzf", file, "-C", tmp, "--no-same-owner", "--no-same-permissions"]);
-      const top = fs.readdirSync(tmp);
-      if (!top.length || top.some(t => !["site", "data"].includes(t))) throw new Error("This does not look like a VibePress backup.");
+      await untar(file, tmp);   // built-in extractor: does not depend on the server's tar (which failed with "Function not implemented" on some servers)
+      let root = tmp, top = fs.readdirSync(tmp).filter(t => !/^(\.DS_Store|__MACOSX|\._.*|PaxHeader)$/.test(t));
+      if (top.length === 1 && !["site", "data"].includes(top[0]) && fs.statSync(path.join(tmp, top[0])).isDirectory() && fs.readdirSync(path.join(tmp, top[0])).some(t => ["site", "data"].includes(t))) { root = path.join(tmp, top[0]); top = fs.readdirSync(root).filter(t => ["site", "data"].includes(t)); }   // the backup was repacked inside one extra folder
+      if (!top.length) throw new Error("This backup file is empty: it contains no files. It was most likely made while the server's tar program was failing. Make a new backup (this version makes them without tar) and use that.");
+      if (top.some(t => !["site", "data"].includes(t))) throw new Error("This does not look like a VibePress backup. It contains: " + top.slice(0, 6).join(", ") + (top.length > 6 ? ", ..." : "") + " (a backup from this page contains only the folders site and data).");
       const hasLink = d => fs.readdirSync(d, { withFileTypes: true }).some(e => e.isSymbolicLink() || (e.isDirectory() && hasLink(path.join(d, e.name))));
-      if (hasLink(tmp)) throw new Error("The backup contains links, so it was refused.");
+      if (hasLink(root)) throw new Error("The backup contains links, so it was refused.");
       await make(top.includes("site") ? "full" : "data", true, "prerestore");                  // undo copy of the current state
-      if (top.includes("site")) fs.cpSync(path.join(tmp, "site"), SITE, { recursive: true, force: true });
-      if (top.includes("data")) fs.cpSync(path.join(tmp, "data"), DATA, { recursive: true, force: true });
+      if (top.includes("site")) fs.cpSync(path.join(root, "site"), SITE, { recursive: true, force: true });
+      if (top.includes("data")) fs.cpSync(path.join(root, "data"), DATA, { recursive: true, force: true });
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   };
 
@@ -89,5 +88,5 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
     };
     setTimeout(tick, 60000).unref(); setInterval(tick, 6 * 3600e3).unref();
   };
-  return { admin, start };
+  return { admin, start, _make: make, _restore: restore };
 };

@@ -23,3 +23,6 @@ Colors affect the dark theme's accents. A light theme is planned for a later ver
 
 ## Menu and Theme pages (0.1.2)
 Admin > Menu and Admin > Theme edit `brand.json` for you (`nav`, `colors`, `font`, and a `theme` note that remembers the generator settings). The previous file is kept as `brand.json.prev`, which is what the Undo button uses. New color names: `line`, `bar`, `foot`, `onaccent`, `glow1`, `glow2`, and `colors.scheme` (`dark` or `light`).
+
+## Layout and sections in brand.json (0.6.0)
+Admin > Layout writes `layout`: `width` (narrow, standard, wide, full), `cards` (grid, large, compact, list), `shape` (circle, rounded, square, banner), `header` (split, centered, left), `menu` (pills, underline, plain, solid), `menuMode` (auto, always, never), `sticky` (true/false), `footer` (columns, centered, minimal). Anything else is ignored. Admin > Sections writes `sections.<games|other|tools>.title/intro/image/layout` and updates the matching `home.cards` entry.

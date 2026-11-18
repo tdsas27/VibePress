@@ -75,3 +75,15 @@ You can also check from any computer: `curl -s https://YOURSITE/shared/tds.css |
 
 ## Renaming the site
 **Admin > Site name** changes the site name, the home page title and the tagline, and rebuilds the site. Plugin pages' "Back To" link always goes to the home page.
+
+## Server addresses (IPv4 and IPv6)
+Admin > Settings. Shows the server's IPv4 and IPv6 addresses three ways: from the server's own network cards, from the internet (press **Detect public addresses**; this asks ipify.org and only runs when you press it), and from your domain's A / AAAA DNS records. A red note appears if DNS points somewhere else, or if the domain has an IPv6 record but the server has no public IPv6.
+
+## Pictures and names for Games, 3D Things, Tools, Apps, Blog
+Admin > Sections. Rename each category, change its intro, and upload a picture (JPG, PNG or WebP). The picture shows on the section page and on the home page card. "Use the standard picture" restores the built-in one. Games, 3D Things and Tools can also have their own card layout.
+
+## Layout and menu options
+Admin > Layout. Page width, card layout (grid, large, compact, list), picture shape (round, rounded, square, wide banner; in a list the picture stays a small thumbnail), header layout, menu style (pills, underline, plain, solid), menu on small screens (automatic, always a Menu button, never collapse) and footer layout. Undo and "back to the original layout" are on the page. The width never affects admin pages.
+
+## Changelog
+Admin > Changelog shows `CHANGELOG.md`. Every release adds an entry at the top; nothing ships without one.

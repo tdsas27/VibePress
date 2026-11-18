@@ -73,6 +73,7 @@ mkdir -p "$DIR"/{app,site,templates,backups}
 rsync -a --exclude node_modules --exclude .env --exclude data "$SRC/app/" "$DIR/app/"
 rsync -a "$SRC/templates/" "$DIR/templates/"
 cp "$SRC/VERSION" "$DIR/VERSION" 2>/dev/null || true
+cp "$SRC/CHANGELOG.md" "$DIR/CHANGELOG.md" 2>/dev/null || true
 rsync -a "$DIR/templates/static/" "$DIR/site/"
 mkdir -p "$DIR"/site/{games,other,tools,apps,uploads,downloads} "$DIR/app/data"
 touch "$DIR/app/data/nginx-firewall.conf"

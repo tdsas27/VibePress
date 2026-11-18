@@ -19,6 +19,7 @@ say "Copying the new version"
 rsync -a --exclude node_modules --exclude .env --exclude data "$SRC/app/" "$DIR/app/"
 rsync -a "$SRC/templates/" "$DIR/templates/"
 cp "$SRC/VERSION" "$DIR/VERSION" 2>/dev/null || true
+cp "$SRC/CHANGELOG.md" "$DIR/CHANGELOG.md" 2>/dev/null || true
 rsync -a --exclude 'shared/img' "$DIR/templates/static/" "$DIR/site/"
 for kv in "BRAND_FILE=$DIR/brand.json" "MAX_APP_MB=600"; do grep -q "^${kv%%=*}=" "$DIR/app/.env" || echo "$kv" >> "$DIR/app/.env"; done
 chown -R "$RUN_USER":"$RUN_USER" "$DIR/app" "$DIR/templates" "$DIR/site"

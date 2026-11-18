@@ -20,3 +20,12 @@ exports.render = () => new Promise(resolve => {      // runs render-site.js; res
   execFile(process.execPath, [path.join(__dirname, "render-site.js")], { env: process.env, timeout: 30000 }, (err, out, errOut) =>
     resolve(err ? { ok: false, message: String(errOut || err.message).trim().slice(0, 400) } : { ok: true, message: "" }));
 });
+
+/* Re-runs the section lister (build-index.js) so a changed section title, intro, image or layout reaches the section pages at once,
+   instead of at the next 5-minute refresh. Resolves { ok, message } and never throws. */
+exports.buildIndex = () => new Promise(resolve => {
+  const site = process.env.SITE_DIR || "/var/www/vibepress/site", script = path.join(site, "scripts", "build-index.js");
+  if (!fs.existsSync(script)) return resolve({ ok: false, message: "build-index.js not found" });
+  execFile(process.execPath, [script, site], { env: Object.assign({}, process.env, { BRAND_FILE: FILE() }), timeout: 30000 }, (err, out, errOut) =>
+    resolve(err ? { ok: false, message: String(errOut || err.message).trim().slice(0, 300) } : { ok: true, message: "" }));
+});

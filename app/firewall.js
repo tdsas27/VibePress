@@ -1,7 +1,7 @@
 /* Firewall: block by IP / range / subnet / country, allowlist, auto-ban from the Nginx access log, and a traffic report.
    Layers: (1) Node guard for app pages, (2) generated Nginx allow/deny file that covers the static site too. */
 const fs = require("fs"), path = require("path"), express = require("express");
-const store = require("./store"), UI = require("./ui"), ip = require("./ipmath");
+const store = require("./store"), UI = require("./ui"), ip = require("./ipmath"), { existingFile } = require("./safepath");
 let maxmind = null; try { maxmind = require("maxmind"); } catch { /* optional: country blocking needs it */ }
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
@@ -148,7 +148,10 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
 
   const start = () => {
     compile(); writeNginx(); setInterval(tick, 60000).unref();
-    if (maxmind && process.env.GEOIP_DB) maxmind.open(process.env.GEOIP_DB).then(g => { geo = g; console.log("firewall: GeoIP database loaded"); })
+    // GEOIP_DB comes from the environment: only open an absolute path to a real .mmdb file (links are resolved first)
+    const geoFile = process.env.GEOIP_DB ? existingFile(process.env.GEOIP_DB, [".mmdb"]) : null;
+    if (process.env.GEOIP_DB && !geoFile) console.error("firewall: GEOIP_DB must be an absolute path to an existing .mmdb file; GeoIP is off");
+    if (maxmind && geoFile) maxmind.open(geoFile).then(g => { geo = g; console.log("firewall: GeoIP database loaded"); })
       .catch(e => console.error("firewall: GeoIP database failed: " + e.message));
   };
   return { guard, admin, start, country: countryOf };

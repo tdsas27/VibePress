@@ -1,6 +1,6 @@
 /* VibePress plugins: the public /x-api/ router (what plugin pages talk to) and Admin > Plugins (install, review, moderate). */
 const express = require("express"), multer = require("multer"), fs = require("fs"), path = require("path"), crypto = require("crypto"), http = require("http"), https = require("https");
-const UI = require("../ui"), registry = require("./registry"), host = require("./host"), pdata = require("./pdata"), pkg = require("./package"), P = require("./paths"), pfiles = require("./files"), brandfile = require("../brandfile");
+const UI = require("../ui"), registry = require("./registry"), host = require("./host"), pdata = require("./pdata"), pkg = require("./package"), catalog = require("./catalog"), P = require("./paths"), pfiles = require("./files"), brandfile = require("../brandfile");
 const { describePerm, current } = require("./manifest");
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf, listPages, siteInfo }) => {
@@ -85,10 +85,11 @@ ${msg ? `<p class="err">${esc(msg)}</p>` : ""}${ok ? `<p class="note" style="mar
 <p class="meta">Plugins add pages and features to your site. Pages run in a locked browser sandbox. Anything that needs the server runs in a locked server sandbox. You see exactly what a plugin asks for before it is installed. Only install plugins from people you trust.</p>
 <p class="meta">Server sandbox on this server: <strong>${sb ? "ready" : "not available"}</strong> (Node ${esc(sbi.node)})${sb ? "" : `: ${esc(sbi.error || "unknown reason")}. Plugins without server code still work`}. Run <code>node app/plugins/selftest.js</code> to test it.</p>
 ${nextSteps(req, newId)}
-<h3 class="cat">Install a plugin</h3>
-<form method="post" action="/admin/plugins/upload" enctype="multipart/form-data" class="wide">
+${approvedSection(req)}
+<h3 class="cat">Install a plugin from a file</h3>
+${catalog.blocksUploads() ? '<p class="meta">Your host allows only the approved plugins listed above, so installing from a file is switched off.</p>' : `<form method="post" action="/admin/plugins/upload" enctype="multipart/form-data" class="wide">
 <label>Plugin file (.vpplugin or .zip, up to 5 MB)<input type="file" name="file" accept=".vpplugin,.zip" required></label>${hidden(req)}
-<button>Review plugin</button></form>
+<button>Review plugin</button></form>`}
 <h3 class="cat">Installed (${items.length})</h3>
 <form class="inline" method="post" action="/admin/plugins/check">${hidden(req)}<button>Check that my website serves plugins</button></form>
 ${items.length ? items.map(p => card(req, p)).join("") : "<p class=\"meta\">Nothing installed yet. The <code>plugin-kit/examples</code> folder has three small ones to try.</p>"}`, { head: UI + CSS });
@@ -111,6 +112,18 @@ ${items.length ? items.map(p => card(req, p)).join("") : "<p class=\"meta\">Noth
     const at = placed(g.url), btn = (where, add, on) => `<form class="inline" method="post" action="/admin/plugins/place">${hidden(req)}<input type="hidden" name="id" value="${esc(p.id)}"><input type="hidden" name="url" value="${esc(g.url)}"><input type="hidden" name="where" value="${where}"><input type="hidden" name="on" value="${at[where] ? "0" : "1"}"><button>${at[where] ? "&#10003; " + on + " &middot; remove" : add}</button></form>`;
     return `<div style="margin:.5rem 0"><strong>${esc(g.title)}</strong> &middot; <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.url)} &#8599;</a>${p.enabled ? `<div class="acts">${btn("menu", "Add to the menu", "In the menu")}${btn("home", "Add to the home page", "On the home page")}</div>` : ""}</div>`;
   };
+  /* ---- plugins your host has approved: pick one, and the normal review step follows ---- */
+  const approvedSection = req => {
+    const c = catalog.read(); if (!c.available) return "";
+    const have = id => registry.get(id);
+    const rows = c.plugins.map(p => {
+      const now = have(p.id), newer = now && catalog.cmp(p.version, now.version) > 0, same = now && !newer;
+      return `<div class="pl"><h4>${esc(p.name)} <small class="meta">v${esc(p.version)} by ${esc(p.author)}</small>${same ? ' <span class="badge">Installed</span>' : ""}</h4><p style="margin:.2rem 0">${esc(p.description)}</p>
+<p class="meta" style="margin:.2rem 0">${p.hasServer ? "Has sandboxed server code. " : "No server code. "}${p.permissions.length ? "Asks to: " + esc(p.permissions.map(describePerm).join("; ")) + "." : "Asks for no extra permissions."}</p>${p.note ? `<p class="meta" style="margin:.2rem 0">Note from your host: ${esc(p.note)}</p>` : ""}
+${same ? "" : `<div class="acts"><form class="inline" method="post" action="/admin/plugins/approved/review">${hidden(req)}<input type="hidden" name="id" value="${esc(p.id)}"><button>${newer ? "Review the update (now v" + esc(now.version) + ")" : "Review and install"}</button></form></div>`}</div>`;
+    }).join("");
+    return `<h3 class="cat">Approved by your host (${c.plugins.length})</h3><p class="meta">${c.policy === "approved-only" ? "Your host lets you install only these plugins." : "Your host has checked these plugins. You can also install a plugin from a file below."} You still see what a plugin asks for, and tick each permission, before it is installed.</p>${rows || '<p class="meta">Your host has not approved any plugins yet.</p>'}`;
+  };
   const nextSteps = (req, id) => {
     const p = ID.test(String(id || "")) && registry.get(id); if (!p) return "";
     return `<div class="pl" style="border-color:var(--green)"><h4>&#10003; ${esc(p.name)} is installed and turned on</h4>
@@ -122,7 +135,7 @@ ${p.settings ? `<p style="margin:.3rem 0"><strong>Next:</strong> <a href="/admin
   const card = (req, p) => {
     const st = p.hasServer ? host.status(p.id) : null;
     const cols = Object.keys(p.collections || {}).map(c => { const n = pdata.counts(p.id, c); return `<a href="/admin/plugins/entries?id=${esc(p.id)}&amp;c=${esc(c)}">${esc(c)}</a> (${n.total}${n.pending ? `, <strong>${n.pending} waiting</strong>` : ""})`; });
-    return `<div class="pl"><h4>${esc(p.name)} <small class="meta">v${esc(p.version)} by ${esc(p.author)}</small> <span class="badge${p.enabled ? "" : " off"}">${p.enabled ? "On" : "Off"}</span></h4>
+    return `<div class="pl"><h4>${esc(p.name)} <small class="meta">v${esc(p.version)} by ${esc(p.author)}</small> <span class="badge${p.enabled ? "" : " off"}">${p.enabled ? "On" : "Off"}</span>${p.source === "host" ? " <span class=\"badge off\">Approved by your host</span>" : ""}</h4>
 <p style="margin:.2rem 0">${esc(p.description)}</p>
 ${p.disabledReason ? `<p class="err" style="margin:.2rem 0">${esc(p.disabledReason)}</p>` : ""}
 ${p.pages.map(g => pageRow(req, p, g)).join("")}
@@ -138,7 +151,23 @@ ${p.hasServer && p.settings ? `<a class="btn" href="/admin/plugins/diagnose?id=$
 
   admin.get("/", (req, res) => res.send(list(req, "", req.query.done ? ({ installed: "Plugin installed and turned on.", removed: "Plugin removed.", changed: "Done.", placed: "Done. The site was rebuilt; hard-refresh your site to see it." }[req.query.done] || "") : "", req.query.new)));
 
-  admin.post("/upload", (req, res, next) => up.single("file")(req, res, err => err ? res.status(400).send(list(req, "That file is too large (5 MB at most) or could not be uploaded.")) : next()), verifyCsrf, (req, res) => {
+  admin.post("/approved/review", verifyCsrf, (req, res) => {
+    const e = ID.test(String(req.body.id || "")) && catalog.get(req.body.id); if (!e) return res.status(404).send(list(req, "That plugin is not on your host's approved list (any more)."));
+    const token = crypto.randomBytes(8).toString("hex"), dir = path.join(P.staging(), token);
+    try {
+      const buf = catalog.open(e);
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const zip = path.join(dir, "package.vpplugin"); fs.writeFileSync(zip, buf, { mode: 0o600 });
+      const r = pkg.inspect(zip, path.join(dir, "x"), current());
+      const blocked = r.findings.filter(f => f.level === "block");
+      if (!r.ok) { fs.rmSync(dir, { recursive: true, force: true }); return res.status(400).send(list(req, "This approved plugin cannot be installed on this site: " + r.errors.concat(blocked.map(f => `${f.file} ${f.msg}`)).join(" "))); }
+      if (r.manifest.id !== e.id || r.manifest.version !== e.version) { fs.rmSync(dir, { recursive: true, force: true }); return res.status(400).send(list(req, "The approved file is not the plugin it is listed as, so it was not used. Ask your host.")); }
+      fs.writeFileSync(path.join(dir, "meta.json"), JSON.stringify({ manifest: r.manifest, hash: r.hash, findings: r.findings, files: r.files, base: path.relative(dir, r.base), approved: true }));
+      res.redirect("/admin/plugins/review?t=" + token);
+    } catch (err) { fs.rmSync(dir, { recursive: true, force: true }); res.status(400).send(list(req, String(err.message || "That plugin could not be opened.").slice(0, 200))); }
+  });
+
+  admin.post("/upload", (req, res, next) => catalog.blocksUploads() ? res.status(403).send(list(req, "Your host allows only the approved plugins listed on this page. Pick one from the list.")) : next(), (req, res, next) => up.single("file")(req, res, err => err ? res.status(400).send(list(req, "That file is too large (5 MB at most) or could not be uploaded.")) : next()), verifyCsrf, (req, res) => {
     if (!req.file) return res.status(400).send(list(req, "Choose a plugin file first."));
     const token = crypto.randomBytes(8).toString("hex"), dir = path.join(P.staging(), token);
     try {
@@ -159,7 +188,7 @@ ${p.hasServer && p.settings ? `<a class="btn" href="/admin/plugins/diagnose?id=$
     const perms = m.permissions.map((p, i) => `<label style="display:block;margin:.4rem 0"><input type="checkbox" name="p${i}" value="1" required style="width:auto"> ${esc(describePerm(p))}</label>`).join("");
     const cols = Object.entries(m.collections).map(([n, c]) => `<li><strong>${esc(n)}</strong>: visitors can add entries with ${Object.keys(c.fields).map(esc).join(", ")}${c.approval === "manual" ? "; <strong>you approve each one</strong> before it shows" : "; shown straight away"}</li>`).join("");
     res.send(page("Review plugin", `${h1("Review: " + esc(m.name))}<p><a href="/admin/plugins/">&larr; Cancel</a></p>
-${old ? `<p class="note" style="margin-top:0">This replaces version ${esc(old.version)} that is installed now. The plugin's saved data is kept.</p>` : ""}
+${s.meta.approved ? `<p class="note" style="margin-top:0">&#10003; Approved by your host. The file was checked against the fingerprint your host listed.</p>` : ""}${old ? `<p class="note" style="margin-top:0">This replaces version ${esc(old.version)} that is installed now. The plugin's saved data is kept.</p>` : ""}
 <div class="pl"><h4>${esc(m.name)} <small class="meta">v${esc(m.version)} by ${esc(m.author)}</small></h4><p>${esc(m.description)}</p>
 <p class="meta" style="margin:.2rem 0">Fingerprint (SHA-256), compare with what the author published:<br><code style="word-break:break-all">${esc(s.meta.hash)}</code></p></div>
 <h3 class="cat">What it adds</h3><ul>
@@ -178,9 +207,10 @@ ${m.server ? `<label style="display:block;margin:.8rem 0"><input type="checkbox"
   admin.post("/install", verifyCsrf, (req, res) => {
     const s = staged(req.body.t); if (!s) return res.status(404).send(list(req, "That review has expired. Upload the plugin again."));
     const m = s.meta.manifest;
+    if (!s.meta.approved && catalog.blocksUploads()) { fs.rmSync(s.dir, { recursive: true, force: true }); return res.status(403).send(list(req, "Your host allows only the approved plugins listed on this page.")); }
     if (m.permissions.some((p, i) => req.body["p" + i] !== "1") || (m.server && req.body.trust !== "1")) return res.status(400).send(list(req, "Tick every box to approve the plugin."));
     if (m.server && !host.sandboxAvailable()) return res.status(400).send(list(req, "This plugin has server code, and the server sandbox is not available here (Node 22.13 or newer is needed)."));
-    try { host.stop(m.id); registry.install({ base: path.join(s.dir, s.meta.base), manifest: m, hash: s.meta.hash, zipPath: path.join(s.dir, "package.vpplugin"), granted: m.permissions }); }
+    try { host.stop(m.id); registry.install({ base: path.join(s.dir, s.meta.base), manifest: m, hash: s.meta.hash, zipPath: path.join(s.dir, "package.vpplugin"), granted: m.permissions, source: s.meta.approved ? "host" : undefined }); }
     catch (e) { return res.status(500).send(list(req, "Install failed: " + String(e.message).slice(0, 150))); }
     fs.rmSync(s.dir, { recursive: true, force: true });
     res.redirect("/admin/plugins/?done=installed&new=" + m.id);
@@ -225,7 +255,7 @@ ${m.server ? `<label style="display:block;margin:.8rem 0"><input type="checkbox"
     const a = await get(base + page_);
     if (a.error) { line(false, `Could not reach ${base}${page_} from the server itself (${a.error})`, `This test runs on the server and some servers cannot reach their own public address. Test from your own computer instead:  curl -sI ${base}${page_}`); }
     else {
-      line(a.status === 200, a.status === 200 ? `${base}${page_} loads (200)` : `${base}${page_} answered ${a.status}, not 200`, "Nginx is not serving plugin pages yet. On the server run:  cd ~/vibepress-0.5.1 && sudo bash update.sh   (it adds the plugin settings to Nginx), then check this again.");
+      line(a.status === 200, a.status === 200 ? `${base}${page_} loads (200)` : `${base}${page_} answered ${a.status}, not 200`, "Nginx is not serving plugin pages yet. On the server run:  cd ~/vibepress-0.7.1 && sudo bash update.sh   (it adds the plugin settings to Nginx), then check this again.");
       if (a.status === 200) { const csp = String(a.headers["content-security-policy"] || ""), ok = /(^|[\s;])sandbox/.test(csp); line(ok, ok ? "Plugin pages are served with the browser sandbox" : "Plugin pages are served WITHOUT the browser sandbox header", "Nginx is missing the plugin settings. Run  sudo bash update.sh  from the VibePress folder, then check again. Until then, do not install plugins you do not fully trust."); }
     }
     const c = await get(base + "/x-api/" + p.id + "/selfcheck");
