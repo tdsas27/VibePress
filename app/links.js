@@ -57,5 +57,20 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
     store.write(FILE, old ? list.map(x => x.slug === oldSlug ? l : x) : list.concat(l));
     res.redirect("/admin/links/");
   });
-  return { pub, go, admin };
+  // Add-only import used by Admin > Content (content bundles). Clicks are not part of the "unchanged since import" check.
+  const sha = o => require("crypto").createHash("sha256").update(JSON.stringify(o)).digest("hex");
+  const hashOf = l => sha([l.title, l.url, l.description || "", l.category || ""]);
+  const importer = {
+    max: 60, exists: slug => all().some(x => x.slug === slug), url: ref => "/go/" + ref,
+    add(it) {
+      const l = { title: String(it.title).trim().slice(0, 80), url: String(it.url).trim().slice(0, 500), description: String(it.description || "").trim().slice(0, 200), category: String(it.category || "").trim().slice(0, 40), clicks: 0, slug: String(it.slug) };
+      if (!l.title) return { ok: false, error: "A title is required." };
+      if (!okUrl(l.url)) return { ok: false, error: "The address must start with http:// or https://" };
+      if (!/^[a-z0-9-]{1,60}$/.test(l.slug)) return { ok: false, error: "That is not a usable short name." };
+      const list = all(); if (list.some(x => x.slug === l.slug)) return { ok: false, error: "That short name is already used." };
+      store.write(FILE, list.concat(l)); return { ok: true, ref: l.slug, hash: hashOf(l), url: "/go/" + l.slug };
+    },
+    remove(ref, hash) { const list = all(), l = list.find(x => x.slug === ref); if (!l) return "missing"; if (hashOf(l) !== hash) return "changed"; store.write(FILE, list.filter(x => x !== l)); return "removed"; }
+  };
+  return { pub, go, admin, importer };
 };

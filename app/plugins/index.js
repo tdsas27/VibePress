@@ -16,6 +16,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, listPages, siteInfo }) =>
 
   const pub = express.Router();
   pub.use((req, res, next) => {
+    /* Open CORS is deliberate: plugin pages run in a sandbox (empty origin), so a same-site header would never match. It is safe because these endpoints use no cookies or logins (visitors are told apart by a one-way code, and "*" never allows credentials) and every route is rate limited. */
     res.set({ "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin" });
     if (req.method === "OPTIONS") return res.sendStatus(204);
     next();
@@ -255,7 +256,7 @@ ${m.server ? `<label style="display:block;margin:.8rem 0"><input type="checkbox"
     const a = await get(base + page_);
     if (a.error) { line(false, `Could not reach ${base}${page_} from the server itself (${a.error})`, `This test runs on the server and some servers cannot reach their own public address. Test from your own computer instead:  curl -sI ${base}${page_}`); }
     else {
-      line(a.status === 200, a.status === 200 ? `${base}${page_} loads (200)` : `${base}${page_} answered ${a.status}, not 200`, "Nginx is not serving plugin pages yet. On the server run:  cd ~/vibepress-0.7.1 && sudo bash update.sh   (it adds the plugin settings to Nginx), then check this again.");
+      line(a.status === 200, a.status === 200 ? `${base}${page_} loads (200)` : `${base}${page_} answered ${a.status}, not 200`, "Nginx is not serving plugin pages yet. On the server run:  cd ~/vibepress-0.8.0 && sudo bash update.sh   (it adds the plugin settings to Nginx), then check this again.");
       if (a.status === 200) { const csp = String(a.headers["content-security-policy"] || ""), ok = /(^|[\s;])sandbox/.test(csp); line(ok, ok ? "Plugin pages are served with the browser sandbox" : "Plugin pages are served WITHOUT the browser sandbox header", "Nginx is missing the plugin settings. Run  sudo bash update.sh  from the VibePress folder, then check again. Until then, do not install plugins you do not fully trust."); }
     }
     const c = await get(base + "/x-api/" + p.id + "/selfcheck");
@@ -322,7 +323,7 @@ ${rows.length ? rows.map(e => `<div class="pl"><p style="margin:.1rem 0">${f.map
     const x = spec(req); if (!x) return res.redirect("/admin/plugins/");
     const e = String(req.body.e || "");
     if (/^[a-f0-9]{10}$/.test(e)) { if (req.body.do === "delete") pdata.del(x.p.id, x.c, e); else pdata.setApproved(x.p.id, x.c, e, req.body.do === "approve"); }
-    res.redirect(`/admin/plugins/entries?id=${x.p.id}&c=${x.c}`);
+    res.redirect(`/admin/plugins/entries?id=${encodeURIComponent(x.p.id)}&c=${encodeURIComponent(x.c)}`);
   });
 
   /* ---- settings page (built from the plugin's declared settings) ---- */
@@ -372,7 +373,7 @@ ${rows.concat([{}]).map((r, i) => `<div class="pl"><input type="hidden" name="l_
     const p = one(req); if (!p) return res.redirect("/admin/plugins/");
     const r = parseSettings(p, req.body);
     if (r.errors.length) return res.status(400).send(settingsView(req, p, r.raw, r.errors));
-    pdata.settings.set(p.id, r.values, r.lists); res.redirect("/admin/plugins/settings?id=" + p.id + "&saved=1");
+    pdata.settings.set(p.id, r.values, r.lists); res.redirect("/admin/plugins/settings?id=" + encodeURIComponent(p.id) + "&saved=1");
   });
 
   /* ---- private files ---- */
@@ -390,9 +391,9 @@ ${pdata.files.list(p.id).map(r => `<div class="pl"><strong>${esc(r.name)}</stron
   admin.post("/files/upload", (req, res, next) => upFile.single("file")(req, res, err => err ? res.status(400).send(`<p>That upload failed (files can be up to ${pfiles.maxFileMB()} MB).</p><p><a href="/admin/plugins/">Back</a></p>`) : next()), verifyCsrf, async (req, res) => {
     const p = withFiles(req); const tmp = req.file && req.file.path;
     if (!p || !tmp) { if (tmp) fs.rmSync(tmp, { force: true }); return res.redirect("/admin/plugins/"); }
-    try { await pfiles.add(p.id, tmp, req.file.originalname); res.redirect("/admin/plugins/files?id=" + p.id + "&done=1"); }
+    try { await pfiles.add(p.id, tmp, req.file.originalname); res.redirect("/admin/plugins/files?id=" + encodeURIComponent(p.id) + "&done=1"); }
     catch (e) { fs.rmSync(tmp, { force: true }); res.status(400).send(filesView(req, p, e.message)); }
   });
-  admin.post("/files/delete", verifyCsrf, (req, res) => { const p = withFiles(req); if (p) pfiles.remove(p.id, String(req.body.f || "")); res.redirect(p ? "/admin/plugins/files?id=" + p.id + "&done=1" : "/admin/plugins/"); });
+  admin.post("/files/delete", verifyCsrf, (req, res) => { const p = withFiles(req); if (p) pfiles.remove(p.id, String(req.body.f || "")); res.redirect(p ? "/admin/plugins/files?id=" + encodeURIComponent(p.id) + "&done=1" : "/admin/plugins/"); });
   return { admin, pub, _siteCheck: siteCheck };
 };

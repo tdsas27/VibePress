@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site search | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Site search</h1>
+<p class="lead">Where: <strong>Admin &gt; Search</strong> (a tile on the dashboard). Lets visitors search the titles and text of your pages, blog posts and apps, and the text inside your PDF files. You choose whether search is shown at all and on which pages the search box appears. It is <strong>off until you turn it on</strong>.</p>
+
+<h2>1. What it is</h2>
+<div class="card">
+<h3>How it works</h3>
+<p>VibePress builds one file, <code>/search-index.json</code>, with the titles and text of your site. A results page at <code>/search/</code> downloads that file and searches it <strong>in the visitor's browser</strong>. Nothing the visitor types is sent to your server or to anyone else, and there is no search service to run or pay for.</p>
+</div>
+<div class="card">
+<h3>What is searched</h3>
+<ul>
+<li>Pages made in <strong>Admin &gt; Pages</strong> (published only), blog posts (published only) and apps.</li>
+<li>Hand-made HTML pages in your site folders (Games, 3D Things, Tools and anywhere else), by their <code>&lt;title&gt;</code> and text.</li>
+<li><strong>PDF files</strong> anywhere in your site folders: the text inside them. Results open the PDF at the page where the words were found.</li>
+</ul>
+</div>
+<div class="card alt">
+<h3>What is never searched</h3>
+<p>Drafts. Pages marked <code>noindex</code>. Plugin pages (<code>/x/</code>), app release files (<code>/downloads/</code>), uploaded pictures, VibePress's own files, and anything you list under <em>Left out of search</em>. Links inside the site folder are never followed.</p>
+</div>
+
+<h2>2. Choosing where the search box appears</h2>
+<p>A search box is drawn at the top of the pages you tick. The <code>/search/</code> page always has its own box while search is on.</p>
+<div class="scroll"><table>
+<thead><tr><th>Choice</th><th>Which pages</th></tr></thead>
+<tbody>
+<tr><td>Every page</td><td>All public pages. Never the admin pages, plugin pages or the search page itself.</td></tr>
+<tr><td>Home page</td><td><code>/</code></td></tr>
+<tr><td>Blog, Apps, Links, Feedback</td><td>The list page and every page under it (for Links and Feedback, those pages).</td></tr>
+<tr><td>Games, 3D Things, Tools list pages</td><td><code>/games/</code>, <code>/other/</code>, <code>/tools/</code> only.</td></tr>
+<tr><td>Pages inside Games, 3D Things and Tools</td><td>Each game, 3D thing or tool page. Off by default: a full-screen game rarely wants a search box.</td></tr>
+<tr><td>Every other page</td><td>About, Privacy, Support and other pages at the top level.</td></tr>
+<tr><td>Other pages (addresses)</td><td>One address per line: <code>/about/</code> for one page, <code>/docs/*</code> for everything below <code>/docs/</code>. Up to 20.</td></tr>
+</tbody></table></div>
+<p>A page can opt out whatever you choose: put <code>data-nosearch</code> on its <code>&lt;body&gt;</code> tag. The first time you turn search on, the home page, blog, apps and the three section lists are ticked.</p>
+
+<h2>3. Use cases</h2>
+<div class="use"><strong>Use case: a site with a growing blog.</strong> After fifty posts, visitors cannot find the one about sourdough starters. Tick <em>Blog</em> and <em>Home page</em>; the box appears on both and finds posts by title first, then by words in the text.</div>
+<div class="use"><strong>Use case: a library of manuals.</strong> You upload twenty PDF manuals to <code>/files/</code>. Someone searches for an error code. The result shows the manual, the sentence around the code and opens it at the right page (<code>manual.pdf#page=14</code>).</div>
+<div class="use"><strong>Use case: a PDF that must stay unlisted.</strong> A price list is for one customer, who has the link. Anyone can open a file that is on your site if they know its address, and search would make it easy to find. Add <code>/files/price-list.pdf</code> (or <code>/files/private/*</code>) to <em>Left out of search</em>.</div>
+
+<h2>4. Step by step</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Search</strong> and set <em>Site search</em> to <em>Shown (on)</em>.</li>
+<li>Tick the pages that should have a search box (or <em>Every page</em>), and add any other addresses.</li>
+<li>Leave <em>Search inside PDF files</em> ticked, or untick it. Add anything private under <em>Left out of search</em>.</li>
+<li>Press <strong>Save</strong>. The index is built in the background; the page then shows how many pages, posts, apps and PDFs are in it.</li>
+<li>Open <code>/search/</code> and try a word you know is on the site.</li>
+</ol>
+<p>The index refreshes by itself within five minutes of a change to a page, post, app or file, and <strong>Rebuild the index now</strong> does it at once. Turning search off deletes the index and the results page (only files VibePress wrote).</p>
+
+<h2>5. How results are ordered</h2>
+<ul>
+<li>Every word you type must be somewhere in the page (title, description or text). Put words in quotes to find an exact phrase: <code>"extra ginger"</code>.</li>
+<li>Capital letters and accents do not matter: <em>creme brulee</em> finds <em>Crème brûlée</em>.</li>
+<li>A word in the title ranks above a word in the text; a whole word above part of a word; more occurrences rank higher.</li>
+<li>The results show 20 at a time, with filters for pages, blog posts, apps and PDFs.</li>
+</ul>
+
+<h2>6. PDF files</h2>
+<ul>
+<li>Text is read with <strong>pdf.js</strong> (Mozilla, Apache-2.0) in a separate, short-lived process with a time and memory limit, so a damaged PDF can only cost that process.</li>
+<li>Per file: up to 30 MB, the first 300 pages and 100,000 characters. Up to 300 PDFs. A PDF already read and not changed is not read again.</li>
+<li>A <strong>scan</strong> (a picture of paper) has no text to read: it is found by its title only, and the Admin page tells you how many there are. There is no text recognition (OCR).</li>
+<li>A <strong>password-protected</strong> or damaged PDF is listed on the Admin page under <em>Files that could not be searched</em>, with the reason, and is found by its file name only.</li>
+<li>pdf.js is an optional library (about 75 MB on disk, including a drawing library it asks for). If it is missing, search still works and only PDF file names are searched; the Admin page says how to install it.</li>
+</ul>
+
+<h2>7. Limits</h2>
+<ul>
+<li>The index holds up to 5,000 documents and 8 million characters. When it is full, the Admin page says so; use <em>Left out of search</em> for what nobody needs to find.</li>
+<li>Each page contributes its first 30,000 characters; HTML files over 2 MB are skipped.</li>
+<li>The browser downloads the whole index on the first search, so a very large site means a large download (it is compressed by Nginx). A typical site is well under 1 MB.</li>
+<li><strong>Left out of search only hides pages from search.</strong> A page that is on your site can still be opened by anyone who knows its address. To keep a file private, do not put it in the site folder.</li>
+<li>Pages with the search box need JavaScript, like the rest of the header. Without it, the box does not appear.</li>
+<li>No stemming or typo tolerance: <em>run</em> does not find <em>running</em> unless the letters are in the page (part of a word does match).</li>
+<li>The search page is not in the sitemap and <code>robots.txt</code> asks search engines not to index it.</li>
+<li><strong>Existing installs:</strong> after <code>update.sh</code> the feature appears but stays off. <code>update.sh</code> runs <code>npm install</code>, which fetches pdf.js (the update takes longer once).</li>
+</ul>
+
+<h2>8. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>... line 2 ("...") is not a page address</td><td>An address in one of the lists is not like <code>/about/</code> or <code>/docs/*</code>.</td><td>Start with <code>/</code>; use only letters, numbers and <code>- _ . ~ %</code>.</td></tr>
+<tr><td>A page you made by hand already exists at /search/</td><td>VibePress never replaces a page it did not write.</td><td>Rename or remove your page, then rebuild.</td></tr>
+<tr><td>The PDF reader (pdf.js) is not installed</td><td>The optional library is missing on this server.</td><td>Run <code>npm install --omit=dev</code> in <code>/var/www/vibepress/app</code>, then rebuild.</td></tr>
+<tr><td>N PDF file(s) have no readable text</td><td>Scans of paper.</td><td>Run text recognition on them elsewhere, or accept title-only search.</td></tr>
+<tr><td>The search index is full</td><td>5,000 documents or 8 million characters.</td><td>Leave out what nobody needs to find.</td></tr>
+<tr><td>Search is not switched on for this site (on /search/)</td><td>The index file does not exist.</td><td>Turn search on in Admin &gt; Search.</td></tr>
+<tr><td>Search is not ready yet</td><td>The index is being built or could not be read.</td><td>Try again in a minute; press Rebuild.</td></tr>
+</tbody></table></div>
+
+<h2>9. Quick answers</h2>
+<ul>
+<li><strong>Does a visitor's search go to my server or to Google?</strong> No. It happens in their browser from a file you already serve.</li>
+<li><strong>Is it on by default?</strong> No.</li>
+<li><strong>Is it in my backups?</strong> The settings are (data folder). The index is rebuilt by itself; a full-site backup also holds the built files.</li>
+<li><strong>Can I style the box?</strong> It uses your theme. The classes are <code>.tds-search</code> and <code>.sr-*</code> in the shared stylesheet.</li>
+</ul>
+</main>
+<footer><div class="in">VibePress documentation &middot; Site search &middot; version 0.7.8 &middot; <a href="index.html">All documentation</a></div></footer>
+</body>
+</html>

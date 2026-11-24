@@ -1,0 +1,230 @@
+{
+  "about": "Scanner ignore list for VibePress 0.7.2. Each entry is one finding from the 0.7.1 scan that was reviewed and is not a problem (or is already protected). Entries are matched by ruleId + file + a piece of the flagged line (not by line number), so they keep working when lines move. Findings that were actually fixed are NOT listed. See SECURITY-REPORT-0.7.2.md.",
+  "version": "0.7.2",
+  "entries": [
+    {
+      "id": 1,
+      "ruleId": "high-entropy-string",
+      "file": "editions/tiedyesasquatch/brand.json",
+      "match": "\"address\": \"UQB",
+      "category": "false-positive",
+      "reason": "The string is a public crypto wallet address shown to visitors on purpose. A public address is not a secret."
+    },
+    {
+      "id": 8,
+      "ruleId": "cookie-flags",
+      "file": "app/server.js",
+      "match": "res.cookie(\"tds_admin\", A, { maxAge: SESSION_MS, path: \"/\", sameSite: ",
+      "category": "documented",
+      "reason": "This second cookie only holds the dashboard address so the shared header script (browser JavaScript) can show a Dashboard link, so it has to be readable by script. It cannot sign anyone in: the real login session is a separate httpOnly, SameSite=Strict, Secure cookie. Comment added in `server.js`."
+    },
+    {
+      "id": 9,
+      "ruleId": "sensitive-log",
+      "file": "app/setup-admin.js",
+      "match": "if (pw.length < 12 || pw !== await ask(\"Repeat password: \", true)) ret",
+      "category": "false-positive",
+      "reason": "The line prints a 'password too short' message. It does not print the password."
+    },
+    {
+      "id": 10,
+      "ruleId": "sensitive-log",
+      "file": "app/setup-admin.js",
+      "match": "console.log(\"Manual key if scanning fails: \" + secret + \"\\n\");",
+      "category": "accepted",
+      "reason": "`setup-admin.js` is an interactive command you run once in your own terminal. It shows the 2FA key on screen so you can type it into an authenticator if the QR code does not scan. It is not written to a log file."
+    },
+    {
+      "id": 11,
+      "ruleId": "plain-http",
+      "file": "app/site.js",
+      "match": "const xml = '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<urlset xmlns=\"ht",
+      "category": "false-positive",
+      "reason": "`http://www.sitemaps.org/schemas/sitemap/0.9` is an XML namespace name required by the sitemap format. Nothing connects to it."
+    },
+    {
+      "id": 12,
+      "ruleId": "taint-redirect",
+      "file": "app/feedback.js",
+      "match": "store.write(FILE, all().map(f => f.id === id ? { ...f, status: st } : ",
+      "category": "false-positive",
+      "reason": "`back()` returns one of two fixed paths (`/admin/feedback/` or `/admin/feedback/?v=spam`). No request value is used."
+    },
+    {
+      "id": 13,
+      "ruleId": "js-vm",
+      "file": "app/plugins/runner.js",
+      "match": "const fn = vm.compileFunction(text, [\"exports\", \"require\", \"module\", \"",
+      "category": "accepted",
+      "reason": "`vm` is not relied on as the security boundary. Plugin code runs in a separate child process started with Node's permission model (file reads limited to the plugin's own folder, no network, no child processes), an empty environment, a memory cap and a time limit, with code generation from strings switched off. `vm` only loads the plugin's files inside that process. The sandbox self-test (46 checks) and plugin tests (76 checks) prove the attempts are blocked."
+    },
+    {
+      "id": 14,
+      "ruleId": "hardcoded-secret",
+      "file": "app/plugins/selftest.js",
+      "match": "const ok = (name, cond, extra = \"\") => { cond ? pass++ : fail++; conso",
+      "category": "false-positive",
+      "reason": "The flagged text is the word FAIL in a test printout, not a credential."
+    },
+    {
+      "id": 15,
+      "ruleId": "js-new-function",
+      "file": "app/plugins/selftest.js",
+      "match": "newFunction: await t(() => new Function(\"return process\")()),",
+      "category": "accepted",
+      "reason": "This is the deliberately hostile test plugin: it tries `new Function`, `eval`, `child_process` and more, to prove the sandbox stops them. It never runs in the main process. Comment added so the reason is clear."
+    },
+    {
+      "id": 16,
+      "ruleId": "cors-any",
+      "file": "app/plugins/index.js",
+      "match": "res.set({ \"Access-Control-Allow-Origin\": \"*\", \"Access-Control-Allow-Me",
+      "category": "accepted",
+      "reason": "Plugin pages are served with a `sandbox` Content-Security-Policy, which gives them an empty origin, so the plugin API must answer any origin or the pages could not use it. No cookies or logins are involved (`*` can never be combined with credentials), visitors are identified by a one-way code, and every route is rate limited. Comment added in `plugins/index.js`."
+    },
+    {
+      "id": 19,
+      "ruleId": "taint-file",
+      "file": "app/plugins/index.js",
+      "match": "<p class=\"meta\">These files are kept private. They are never in your p",
+      "category": "false-positive",
+      "reason": "The id is checked against a strict pattern and looked up in the registry/database before any file name is built; stored file ids must match `^[A-Za-z0-9_-]{20,64}$`. The flagged line is page text, not a path. Reviewed `plugins/files.js`: every join uses a validated id."
+    },
+    {
+      "id": 21,
+      "ruleId": "high-entropy-string",
+      "file": "app/plugins/validators.js",
+      "match": "const B58 = \"123",
+      "category": "false-positive",
+      "reason": "The Base58 alphabet used to validate Bitcoin addresses. Not a key."
+    },
+    {
+      "id": 22,
+      "ruleId": "high-entropy-string",
+      "file": "app/plugins/validators.js",
+      "match": "const CH = \"qpz",
+      "category": "false-positive",
+      "reason": "The Bech32 alphabet used to validate Bitcoin addresses. Not a key."
+    },
+    {
+      "id": 23,
+      "ruleId": "js-innerhtml",
+      "file": "templates/shared/tds.template.js",
+      "match": "h.outerHTML = '<header class=",
+      "category": "hardened",
+      "reason": "Header values are escaped when `render-site.js` writes the script, and links are checked. The link check is now stricter (no quotes, brackets, backslashes, back-ticks or spaces in an https address) so a link cannot break out of an attribute or CSS `url()`."
+    },
+    {
+      "id": 24,
+      "ruleId": "js-innerhtml",
+      "file": "templates/shared/tds.template.js",
+      "match": "const set = o => { hd.classList.toggle(\"open\", o); btn.setAttribute(\"a",
+      "category": "false-positive",
+      "reason": "Sets the button text to a fixed string (Menu / Close)."
+    },
+    {
+      "id": 25,
+      "ruleId": "js-innerhtml",
+      "file": "templates/shared/tds.template.js",
+      "match": "f.outerHTML = '<footer class=",
+      "category": "hardened",
+      "reason": "Footer values: same stricter link check, and the footer button label was not escaped. Now it is."
+    },
+    {
+      "id": 26,
+      "ruleId": "js-innerhtml",
+      "file": "templates/static/shared/section.js",
+      "match": "if (!d.items.length) { el.innerHTML = '<li class=\"note\">Nothing here y",
+      "category": "false-positive",
+      "reason": "Fixed text, no data."
+    },
+    {
+      "id": 27,
+      "ruleId": "js-innerhtml",
+      "file": "templates/static/shared/section.js",
+      "match": "el.innerHTML = d.items.map",
+      "category": "hardened",
+      "reason": "Card data comes from the site's own `projects.json`, and text was already escaped. The card colour and link are now validated too."
+    },
+    {
+      "id": 28,
+      "ruleId": "js-innerhtml",
+      "file": "templates/static/shared/section.js",
+      "match": "el.innerHTML = '<li class=\"note\">The list could not load. Run build-in",
+      "category": "false-positive",
+      "reason": "Fixed text, no data."
+    },
+    {
+      "id": 29,
+      "ruleId": "high-entropy-string",
+      "file": "plugin-kit/examples/crypto-downloads/server.js",
+      "match": "const MEMO_CHARS = \"ABC",
+      "category": "false-positive",
+      "reason": "An alphabet for payment memo codes in an example plugin."
+    },
+    {
+      "id": 30,
+      "ruleId": "insecure-random",
+      "file": "plugin-kit/tests/crypto-downloads.unit.js",
+      "match": "const btcTx = (o, over) => Object.assign({ txid: \"tx\" + Math.random().",
+      "category": "false-positive",
+      "reason": "Test data only: fake transaction ids in a unit test. Not used for secrets."
+    },
+    {
+      "id": 31,
+      "ruleId": "insecure-random",
+      "file": "plugin-kit/tests/crypto-downloads.unit.js",
+      "match": "const ethItem = (o, over) => Object.assign({ hash: \"0x\" + Math.random(",
+      "category": "false-positive",
+      "reason": "Same as 30."
+    },
+    {
+      "id": 32,
+      "ruleId": "insecure-random",
+      "file": "plugin-kit/tests/crypto-downloads.unit.js",
+      "match": "const tonTx = (o, over) => Object.assign({ hash: \"h\" + Math.random().t",
+      "category": "false-positive",
+      "reason": "Same as 30."
+    },
+    {
+      "id": 33,
+      "ruleId": "js-cmd-exec",
+      "file": "plugin-kit/tests/browser/sitechrome.server.js",
+      "match": "const tpl = fs.readFileSync(path.join(ROOT, \"nginx\", \"plugins.conf.tem",
+      "category": "false-positive",
+      "reason": "`RegExp.exec` on a template string in a test helper, not a shell command."
+    },
+    {
+      "id": 34,
+      "ruleId": "cors-any",
+      "file": "plugin-kit/tests/browser/sitechrome.server.js",
+      "match": "if (u.pathname === \"/site.json\") res.setHeader(\"Access-Control-Allow-O",
+      "category": "false-positive",
+      "reason": "A test web server that answers with an open CORS header to mimic the real `/site.json` (which is public, and deliberately open so sandboxed plugin pages can read it)."
+    },
+    {
+      "id": 35,
+      "ruleId": "js-cmd-exec",
+      "file": "plugin-kit/tests/browser/guestbook.server.js",
+      "match": "const tpl = fs.readFileSync(path.join(ROOT, \"nginx\", \"plugins.conf.tem",
+      "category": "false-positive",
+      "reason": "Same as 33."
+    },
+    {
+      "id": 36,
+      "ruleId": "js-ssrf",
+      "file": "plugin-kit/tests/crypto-downloads.e2e.js",
+      "match": "vp.route(\"GET\", \"/fetch\", async req => ({ json: await t(async () => (a",
+      "category": "false-positive",
+      "reason": "Test code calling the plugin `vp.fetch` helper. The real helper in `plugins/host.js` refuses private and internal addresses (checked at connect time, so DNS tricks do not help), follows no redirects and caps size and time; this is covered by existing tests."
+    },
+    {
+      "id": 2,
+      "ruleId": "taint-file",
+      "file": "app/blog.js",
+      "match": "fs.writeFileSync(file(draft.slug)",
+      "category": "fixed-still-flagged",
+      "reason": "The scanner follows the request body into `draft.slug` but cannot follow the call into `file()`, which builds the path with safepath.js `inside()` (refuses `..`, slashes and anything outside the posts folder). The slug is also reduced to a-z, 0-9 and - by `slugify()` first. Covered by security.unit.js."
+    }
+  ]
+}

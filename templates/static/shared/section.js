@@ -19,7 +19,7 @@
     }
     if (!d.items.length) { el.innerHTML = '<li class="note">Nothing here yet. New projects appear automatically.</li>'; return; }
     el.innerHTML = d.items.map((p, i) =>
-      '<li><a class="card" style="--c:' + esc(p.color || COLORS[i % COLORS.length]) + '" href="' + esc(p.href) + '">' +
+      '<li><a class="card" style="--c:' + esc(/^(var\(--[a-z-]+\)|#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$/.test(p.color || "") ? p.color : COLORS[i % COLORS.length]) + '" href="' + esc(/^(\/|https?:\/\/)/.test(p.href || "") ? p.href : "#") + '">' +
       (p.icon ? '<span class="ico">' + esc(p.icon) + '</span>' : '') +
       '<h2>' + esc(p.title) + '</h2><p>' + esc(p.description) + '</p></a></li>').join("");
   } catch (e) {

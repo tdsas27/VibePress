@@ -24,7 +24,7 @@ tar xzf vibepress-NEW.tar.gz && cd vibepress && sudo bash update.sh
 
 ## Backups by hand
 ```
-sudo tar czf ~/vibepress-backup-$(date +%F).tar.gz -C /var/www/vibepress site app/data app/.env brand.json
+sudo tar czf ~/vibepress-backup-$(date +%F).tar.gz -C /var/www/vibepress site app/data app/.env brand.json   # by hand; this one also keeps .env, which Admin > Backup never does
 ```
 
 ## Web server

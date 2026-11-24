@@ -9,7 +9,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 let B; try { B = JSON.parse(fs.readFileSync(BRAND_FILE, "utf8")); } catch (e) { console.error("Cannot read " + BRAND_FILE + ": " + e.message); process.exit(1); }
 const name = String(B.name || "VibePress"), tagline = String(B.tagline || ""), url = (process.env.SITE_URL || (B.domain ? "https://" + B.domain : "")).replace(/\/+$/, "");
 const read = f => fs.readFileSync(path.join(TPL, f), "utf8"), write = (f, s) => { const p = path.join(SITE, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); console.log("wrote " + f); };
-const hex = /^#[0-9a-fA-F]{3,8}$/, link = /^(\/[\w\-./?=&#%]*|https:\/\/\S+)$/, COLORS = ["red", "orange", "yellow", "green", "blue", "purple"];
+/* link: a path on this site, or an https address with no quotes, brackets or spaces, so it cannot break out of an attribute or a CSS url() */
+const { hex, link } = require("./brandcheck"), COLORS = ["red", "orange", "yellow", "green", "blue", "purple"];
 const clean = (list, fb) => (Array.isArray(list) ? list : fb).filter(l => l && l.label && link.test(String(l.href || ""))).map(l => ({ label: esc(String(l.label).slice(0, 40)), href: l.href }));
 
 /* 1. theme CSS: base + colour and font overrides */
@@ -29,12 +30,12 @@ const layoutCss = `\n/* layout options from brand.json (the admin pages keep the
   rounded: ".card .pic{border-radius:1rem}.sec-img{border-radius:1.2rem}\n",
   square: ".card .pic,.sec-img{border-radius:0}\n",
   banner: ".card .pic{width:100%;height:9rem;border-radius:1rem}.sec-img{width:100%;height:clamp(9rem,26vw,16rem);border-radius:1.2rem}\n" }[LAYOUT.shape]);
-write("shared/tds.css", (/^https:\/\/\S+$/.test(imp || "") ? `@import url("${imp}");\n` : "") + read("shared/tds.base.css") + `\n:root{${vars}--font:"${fam}","Trebuchet MS",system-ui,sans-serif;}\n` + layoutCss);
+write("shared/tds.css", (link.test(imp || "") && /^https:/.test(imp) ? `@import url("${imp}");\n` : "") + read("shared/tds.base.css") + `\n:root{${vars}--font:"${fam}","Trebuchet MS",system-ui,sans-serif;}\n` + layoutCss);
 
 /* 2. header and footer script */
 const nav = clean(B.nav, [{ label: "Games", href: "/games/" }, { label: "Blog", href: "/blog/" }]);
 const groups = ((B.footer || {}).groups || [{ title: "Explore", links: nav }]).map(g => ({ title: esc(String(g.title || "").slice(0, 30)), links: clean(g.links, []) })).filter(g => g.title && g.links.length);
-const cta = (B.footer || {}).cta && link.test(B.footer.cta.href || "") ? { label: String(B.footer.cta.label || "Support us").slice(0, 40), href: B.footer.cta.href } : null;
+const cta = (B.footer || {}).cta && link.test(B.footer.cta.href || "") ? { label: esc(String(B.footer.cta.label || "Support us").slice(0, 40)), href: B.footer.cta.href } : null;
 const HEIGHTS = { small: 140, medium: 220, large: 320 };
 const banner = B.banner && B.banner.enabled && link.test(B.banner.image || "")
   ? { image: B.banner.image, height: HEIGHTS[B.banner.height] || HEIGHTS.medium, overlay: B.banner.overlay !== false }
@@ -75,9 +76,9 @@ if (NF && typeof NF === "object") {
   write("404.html", n);
 }
 /* 5. give the stylesheet and script a version in the pages made here, so a browser or a CDN holding an old copy fetches the new one */
-const V = require("crypto").createHash("sha1").update(fs.readFileSync(path.join(SITE, "shared/tds.css"))).update(fs.readFileSync(path.join(SITE, "shared/tds.js"))).digest("hex").slice(0, 8);
+const V = require("crypto").createHash("sha256").update(fs.readFileSync(path.join(SITE, "shared/tds.css"))).update(fs.readFileSync(path.join(SITE, "shared/tds.js"))).digest("hex").slice(0, 8);
 for (const f of ["index.html", "support/index.html", "404.html"]) {
   const file = path.join(SITE, f);
-  if (fs.existsSync(file)) fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/(\/shared\/tds\.(?:css|js))(["'])/g, "$1?v=" + V + "$2"));
+  if (fs.existsSync(file)) fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/(\/shared\/tds\.(?:css|js))(?:\?v=[0-9a-f]{8})?(["'])/g, "$1?v=" + V + "$2"));
 }
 console.log("Done. Hard-refresh your browser to see changes.");

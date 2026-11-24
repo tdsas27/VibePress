@@ -16,7 +16,7 @@ Sell digital downloads (ebooks, music, templates, software, photo packs) for **B
 ## The shop says "not open yet" (or "technical problem")?
 Press **Setup check** on the plugin's card (it also shows at the top of **Settings**). It lists exactly what is missing. The shop opens when at least one product has **a file chosen** and **a price in a coin whose wallet address you entered**. The usual mistakes: no file uploaded, no file chosen on the product, or a price only in a coin that has no address.
 
-If the shop page says **"The shop has a technical problem"** instead, the plugin's server part is not running. Open **Status** on the plugin's card: it runs a live test and shows the reason. Server plugins need Node 22.13 or newer (`node -v`); `node /var/www/vibepress/app/plugins/selftest.js` tests the sandbox itself.
+If the shop page says **"The shop has a technical problem"** instead, the plugin's server part is not running. Open **Status** on the plugin's card: it runs a live test and shows the reason. Server plugins need Node 22.13 or newer (`node -v`; see *Node.js version* in the main `README.md`); `node /var/www/vibepress/app/plugins/selftest.js` tests the sandbox itself.
 
 ## What your buyers see
 They pick a product and a coin, then see an exact amount, your address, a QR code, and a countdown. They pay from their wallet. The page checks by itself; when the payment is confirmed, a **Download** button appears. The address of the page remembers their order, so they can bookmark it and come back. Each download link lasts 10 minutes; each purchase allows a limited number of downloads (you choose).

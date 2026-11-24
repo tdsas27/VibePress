@@ -5,7 +5,7 @@ const RESERVED = new Set(["admin", "api", "x", "x-api", "shared", "blog", "apps"
 const FIELD_TYPES = new Set(["string", "number", "boolean", "choice"]);
 
 // The running version. app/package.json always travels with the app; the VERSION file at the top of the package is only a fallback.
-const PLATFORM = "0.7.1";
+const PLATFORM = "0.8.0";
 const current = () => {
   for (const f of [["..", "package.json"], ["..", "..", "VERSION"]]) {
     try { const t = fs.readFileSync(path.join(__dirname, ...f), "utf8"), v = f[1] === "package.json" ? JSON.parse(t).version : t.trim(); if (/^\d+\.\d+\.\d+$/.test(String(v))) return v; } catch { /* try the next place */ }

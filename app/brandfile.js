@@ -4,12 +4,15 @@ const fs = require("fs"), path = require("path"), { execFile } = require("child_
 const FILE = () => process.env.BRAND_FILE || "/var/www/vibepress/brand.json";
 
 exports.read = () => { try { return JSON.parse(fs.readFileSync(FILE(), "utf8")); } catch { return {}; } };
-exports.write = obj => {
+exports.file = FILE;
+exports.writeText = text => {                // writes the text exactly as given (a restore keeps the file byte for byte)
   const f = FILE(), t = f + ".tmp";
+  fs.mkdirSync(path.dirname(f), { recursive: true });
   try { fs.copyFileSync(f, f + ".prev"); } catch { /* first write */ }
-  fs.writeFileSync(t, JSON.stringify(obj, null, 2), { mode: 0o644 });
+  fs.writeFileSync(t, text, { mode: 0o644 });
   fs.renameSync(t, f);
 };
+exports.write = obj => exports.writeText(JSON.stringify(obj, null, 2));
 exports.hasPrev = () => fs.existsSync(FILE() + ".prev");
 exports.undo = () => {                       // swaps current and previous, so Undo can be undone too
   const f = FILE(), p = f + ".prev", t = f + ".swap";

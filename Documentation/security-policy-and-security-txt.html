@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security policy and security.txt | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Security policy and security.txt</h1>
+<p class="lead">Where: <strong>Admin &gt; SEO &gt; Security contact</strong> (also a tile on the dashboard). Two things help people who find a security problem to reach the right person: a small public text file called <code>security.txt</code>, and a page that explains how to report. There are two separate audiences, and this page covers both: <strong>you</strong>, as the owner of a site that runs VibePress, and <strong>the VibePress project</strong> itself.</p>
+
+<h2>1. What it is</h2>
+<div class="card">
+<h3>For your site: security.txt</h3>
+<p><code>security.txt</code> is an internet standard (RFC 9116). It is a plain text file at <code>/.well-known/security.txt</code> that says who to contact about security problems on a website. Researchers, scanners and some browsers look for it. VibePress writes it for you from three boxes: a <strong>contact</strong> (an email address or an https:// address), an optional <strong>policy</strong> address and the <strong>languages</strong> you can read reports in. It also writes the required <code>Expires</code> line and a <code>Canonical</code> line.</p>
+<p><strong>It is off until you turn it on.</strong> Nothing is sent anywhere; it is a public file on your own site.</p>
+</div>
+<div class="card">
+<h3>For your site: a security policy page</h3>
+<p>One button creates a starter page at <code>/security/</code>: how to report a problem, what to expect, what not to do, and a good-faith promise. It is made the same way as the Privacy and Cookie pages, and you edit it in <strong>Admin &gt; Pages</strong>.</p>
+</div>
+<div class="card alt">
+<h3>For the VibePress project: SECURITY.md</h3>
+<p>The release contains <code>SECURITY.md</code>: how to report a problem in VibePress itself (email, what to include), what the developer aims to do and by when, which versions get fixes (the latest release), what is and is not in scope, and a safe-harbour statement. <code>docs/project-security.txt</code> is the matching <code>security.txt</code> for the project's own website.</p>
+</div>
+
+<h2>2. What is inside, and what is left out</h2>
+<div class="scroll"><table>
+<thead><tr><th>Line in security.txt</th><th>Where it comes from</th></tr></thead>
+<tbody>
+<tr><td><code>Contact:</code></td><td>The contact box. An email address becomes <code>mailto:you@example.com</code>; an https:// address is used as it is. <strong>Required</strong>: with no usable contact nothing is published.</td></tr>
+<tr><td><code>Expires:</code></td><td>Made by VibePress: 180 days ahead, renewed every hour while the site runs, so it never silently goes stale.</td></tr>
+<tr><td><code>Preferred-Languages:</code></td><td>The languages box (default <code>en</code>).</td></tr>
+<tr><td><code>Policy:</code></td><td>The policy box, if you filled it in. A page on your own site (for example <code>/security/</code>) is turned into a full https:// address.</td></tr>
+<tr><td><code>Canonical:</code></td><td>Made by VibePress: the address of the file itself.</td></tr>
+</tbody></table></div>
+<p>The file is written to <code>/.well-known/security.txt</code> and a copy to <code>/security.txt</code> (an older location some tools still try). Left out on purpose: an encryption key line (VibePress has no key to publish for you) and any acknowledgements, hiring or CSAF lines.</p>
+<div class="note"><strong>Public by design.</strong> Everything in security.txt can be read by anyone. Use an address meant for this (such as <code>security@yourdomain</code>), not a private mailbox. VibePress only ever overwrites or removes a file it wrote itself (it marks its file); a <code>security.txt</code> you made by hand is left alone and the page tells you so.</div>
+
+<h2>3. Use cases</h2>
+<div class="use"><strong>Use case: a stranger finds a hole in your contact form.</strong> A visitor notices that your feedback form shows other people's messages. They look for a way to tell you, find <code>/.well-known/security.txt</code>, and email the address in it instead of posting the problem in a public forum. You fix it quietly. Without the file they might not have known who to tell, or told nobody.</div>
+<div class="use"><strong>Use case: you host sites for clients.</strong> You run several VibePress sites. Each gets its own security.txt with its owner's contact, so reports for one client's site do not land with you or with the VibePress developer. Anything that turns out to be a bug in VibePress itself is forwarded using <code>SECURITY.md</code>.</div>
+<div class="use"><strong>Use case: you found a hole in VibePress.</strong> Read <code>SECURITY.md</code>: email the developer privately with the version, the steps and the impact, and wait for the fix (or 90 days) before sharing details.</div>
+
+<h2>4. Step by step</h2>
+<h3>Publish security.txt for your site</h3>
+<ol class="steps">
+<li>Open <strong>Admin &gt; SEO</strong> and follow <em>Security contact</em>, or use the <strong>Security contact</strong> tile on the dashboard.</li>
+<li>Choose <em>Yes, publish it</em> and type a <strong>contact</strong>: an email address or an https:// address.</li>
+<li>Optional: type a <strong>policy address</strong> (<code>/security/</code> after you create that page) and your <strong>languages</strong>.</li>
+<li>Press <strong>Save and publish</strong>. The page shows exactly what is published and links to the live file.</li>
+<li>Open <code>https://your-domain/.well-known/security.txt</code> in a browser to check it.</li>
+</ol>
+<h3>Create the security policy page</h3>
+<ol class="steps">
+<li>On the same page press <strong>Create the security policy page</strong>. It is created at <code>/security/</code> using your security contact (or the footer contact email, or the feedback form).</li>
+<li>Open <strong>Admin &gt; Pages</strong> and read the text. Change anything that is not true for you, for example how quickly you can reply.</li>
+<li>Put <code>/security/</code> in the Policy box above and save again so security.txt points to it.</li>
+</ol>
+<h3>Turn it off</h3>
+<ol class="steps">
+<li>Choose <em>No (off)</em> and save. VibePress deletes the files it wrote. Your settings stay, so you can turn it back on later.</li>
+</ol>
+
+<h2>5. Limits</h2>
+<ul>
+<li><strong>It is not a security feature.</strong> It does not make your site safer; it only tells people where to report problems. You still need to read and answer the reports.</li>
+<li><strong>Keep the mailbox working.</strong> A security.txt that points to an address nobody reads is worse than none.</li>
+<li><strong>Expires renews itself only while the site runs.</strong> If the app is stopped for more than 180 days, the file expires, which is what the standard intends.</li>
+<li><strong>The starter policy page is not legal advice.</strong> The good-faith sentence is a promise from you; keep it only if you mean it.</li>
+<li><strong>Unsigned.</strong> The file is not digitally signed. Signing is optional in the standard and not done here.</li>
+<li><strong>Not checked against the live internet.</strong> The tests check the file and the admin page; they do not fetch it over HTTPS from a real server. Do step 5 of “Publish security.txt for your site” once on your own server.</li>
+<li><strong>Existing installs.</strong> After <code>update.sh</code> the feature appears but stays off. Nginx serves the file with no extra setting.</li>
+</ul>
+
+<h2>6. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>Enter a contact: an email address, or an address starting with https:// (no spaces)</td><td>You chose to publish but the contact is empty or not usable.</td><td>Type an email address such as <code>security@example.com</code>, or a full https:// address.</td></tr>
+<tr><td>The policy address must start with https:// or / (no spaces)</td><td>The policy box has something else.</td><td>Use <code>/security/</code> or a full https:// address.</td></tr>
+<tr><td>Languages look like en or en, de</td><td>The languages box is not a list of language codes.</td><td>Use short codes separated by commas.</td></tr>
+<tr><td>A file that was not written by VibePress is already at ...</td><td>You (or something else) put a security.txt there by hand.</td><td>Rename or delete it on the server if you want VibePress to manage the file.</td></tr>
+<tr><td>Nothing is published (security.txt is off, or has no usable contact)</td><td>Off, or no valid contact is saved.</td><td>Choose Yes and save a contact.</td></tr>
+<tr><td>The security policy page was not changed</td><td>A page at <code>/security/</code> already exists, or something else uses that address.</td><td>Edit the existing page in Admin &gt; Pages.</td></tr>
+</tbody></table></div>
+
+<h2>7. Quick answers</h2>
+<ul>
+<li><strong>Does VibePress send my contact anywhere?</strong> No. It writes a file on your own server.</li>
+<li><strong>Is it on by default?</strong> No.</li>
+<li><strong>Is it in my backups?</strong> The settings are (data folder). The file is rebuilt by itself when the app starts and every hour.</li>
+<li><strong>Who do I tell about a problem in VibePress?</strong> The address in <code>SECURITY.md</code>.</li>
+</ul>
+</main>
+<footer><div class="in">VibePress documentation &middot; Security policy and security.txt &middot; version 0.7.7 &middot; <a href="index.html">All documentation</a></div></footer>
+</body>
+</html>

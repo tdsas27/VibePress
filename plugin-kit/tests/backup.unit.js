@@ -52,7 +52,7 @@ const gz = (...e) => zlib.gzipSync(Buffer.concat([...e, Buffer.alloc(1024)]));
 
   console.log("\n-- the backup page: make, restore, and the old broken-tar files --");
   const appDir = mk("app"); fs.mkdirSync(appDir + "/data/posts", { recursive: true }); fs.mkdirSync(mk("siteDir/tools"), { recursive: true });
-  for (const f of ["backup.js", "untar.js", "targz.js"]) fs.copyFileSync(path.join(APP, f), path.join(appDir, f));
+  for (const f of ["backup.js", "untar.js", "targz.js", "safepath.js", "brandfile.js", "brandcheck.js"]) fs.copyFileSync(path.join(APP, f), path.join(appDir, f));
   fs.writeFileSync(appDir + "/data/posts/a.json", '{"t":"hello"}'); fs.writeFileSync(appDir + "/data/links.json", "[1]"); fs.writeFileSync(appDir + "/data/admin.json", "SECRET"); fs.writeFileSync(appDir + "/data/x.tmp", "t");
   fs.writeFileSync(mk("siteDir/index.html"), "H"); fs.writeFileSync(mk("siteDir/tools/projects.json"), "{}");
   process.env.SITE_DIR = mk("siteDir"); process.env.BACKUP_DIR = mk("bk");

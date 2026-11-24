@@ -83,3 +83,34 @@ You can block or delete cookies in your browser settings, and most browsers can 
 
 Questions? Contact us at ${v.contact}. See also our [Privacy Policy](/privacy/).
 `;
+
+exports.security = v => `*Last updated: ${v.date}*
+
+${v.name} takes the security of ${v.domain} seriously. If you think you have found a security problem on this site, please tell us, and give us a chance to fix it before you share the details with anyone else.
+
+## How to report a problem
+
+Write to ${v.contact}. Please include:
+
+* what you found and where (the address of the page or feature);
+* the steps to repeat it, or a short description we can follow;
+* what you think the risk is, and how to reach you for questions.
+
+## What to expect
+
+We will read your report, reply to say we got it, and tell you when it is fixed or why we think it is not a problem. This is a small site run by people, not a company with a security team, so we cannot promise a deadline, but we will not ignore you. We do not run a reward (bounty) programme.
+
+## Please do not
+
+* read, change or delete other people's information, or keep what you happened to see (stop as soon as you have shown the problem);
+* overload the site (no heavy automated attacks) or interfere with other visitors;
+* trick, threaten or pressure us or our visitors.
+
+## Good faith
+
+If you look for problems in good faith and follow this page, we will not take action against you for it.
+
+## The software behind this site
+
+This site runs VibePress. A problem in VibePress itself (not just on this site) can also be reported to its developers; see https://vibepress.tiedyesasquatch.online.
+`;

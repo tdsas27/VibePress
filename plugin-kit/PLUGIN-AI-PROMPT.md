@@ -25,6 +25,7 @@ server.js            (optional; only if the plugin truly needs server code)
   "name": "My Plugin",
   "version": "1.0.0",
   "author": "Name",
+  "license": "AGPL-3.0-or-later",
   "description": "One sentence.",
   "vibepress": "0.2.0",
   "permissions": [],
@@ -35,6 +36,8 @@ server.js            (optional; only if the plugin truly needs server code)
 ```
 - `id`: 3-30 lowercase letters, digits, hyphens. `pages[].path` is a file inside `public/`. Leave out `server` and `collections` if not needed.
 - `permissions` (ask for as few as possible, none is best): `"pages:read"` (list the site's published pages), `"site:read"` (site name and address), `"net:api.example.com"` (server code may call that one public https host).
+
+**Licence:** always include `"license"` in plugin.json. Use `AGPL-3.0-or-later` (the same as VibePress) unless I tell you to use another licence (for example `MIT`, `Apache-2.0` or `Proprietary`). Also give me a `LICENSE` file for the plugin with the full text of the licence you used, my name and the year. If you copy any third-party code into the plugin, tell me its name, licence and where it came from.
 
 ## Pages (public/*.html, *.js, *.css)
 Pages run in a browser sandbox. Rules:

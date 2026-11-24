@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content bundles | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Content bundles (add content made by an AI)</h1>
+<p class="lead">Where: <strong>Admin &gt; Content</strong>. An AI (or a person) prepares a zip of posts, pages, app listings, links and pictures. You upload it, look it over on a checklist, and tick only what you want. Nothing goes live until you say so, and nothing that already exists is ever replaced.</p>
+
+<h2>1. How it works</h2>
+<div class="card"><h3>Inbox, then checklist, then your site</h3>
+<p><strong>Upload</strong> puts the bundle in an inbox. The inbox is not part of the site: nothing in it is shown to visitors or put in search. The <strong>checklist</strong> shows each item with its type, title, where it will go, the address it will get, whether to publish or save as a draft, any warnings, a safe preview, and notes and sources from the author. <strong>Import ticked items</strong> adds only those.</p></div>
+<div class="card"><h3>Add-only</h3>
+<p>If the address an item wants is already used, the checklist suggests a free one (<code>about</code> becomes <code>about-2</code>). If you type an address that is taken, the item is refused with a plain sentence. Your existing pages, posts, links, apps and pictures are never changed. This is the difference from a backup restore.</p></div>
+<div class="card alt"><h3>What a bundle can and cannot add</h3>
+<p>Can: blog posts, pages (top level, Games, 3D Things or Tools), app <em>listings</em> (text and icon only), links and pictures. Cannot: settings, theme, menu, users, plugins, backups, firewall, or download files.</p></div>
+
+<h2>2. Giving the AI its instructions</h2>
+<p>On the Content page, download <strong>the specification</strong> and give it to the AI, along with the <strong>context pack</strong> (a list of the titles and addresses you already have, so the AI avoids duplicates and can link to real pages). A JSON Schema is there too for tools that check the manifest. Then ask the AI for a bundle, for example: "Following this specification, write six blog posts and an About page for my bakery."</p>
+
+<h2>3. Links between items</h2>
+<p>The AI can write <code>{{item:shop-photo}}</code> where an address belongs. When that item is added, VibePress fills in its real address. Items are added in the right order (a picture before the page that shows it). If you tick a page but not the picture it uses, the page waits and says why.</p>
+
+<div class="use"><strong>Use case: a month of posts.</strong> The AI sends a bundle with eight posts and three pictures. You open the checklist, glance at each preview, untick two you do not like, set the rest to <em>Save as draft</em>, and import. You publish them one by one from the Blog page when ready.</div>
+<div class="use"><strong>Use case: a bundle that was wrong.</strong> You imported a bundle and then changed your mind. Press <em>Take this bundle back out</em>. Everything still exactly as imported is removed. A page you edited since stays, and so does any picture a page still uses; both are listed.</div>
+<div class="use"><strong>Use case: the same bundle twice.</strong> You upload it again after the AI added three more items to the same bundle. Only the three new items appear; nothing is duplicated.</div>
+
+<h2>4. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Content</strong> and download the specification and the context pack. Give them to the AI.</li>
+<li>Upload the zip the AI gives you (or a single <code>manifest.json</code>).</li>
+<li>On the checklist, read the warnings, open any preview, and tick the items you want. For pages, pick the destination. Adjust the address and Publish or Draft.</li>
+<li>Press <strong>Import ticked items</strong>. The result lists what was added, with links.</li>
+</ol>
+
+<h2>5. Safety</h2>
+<ul>
+<li>The zip is never unpacked onto the server; files are read one at a time. Links inside the zip, odd file names, folder tricks, oversized contents and fake pictures are refused.</li>
+<li>HTML is cleaned: no scripts, frames, forms, event handlers or <code>javascript:</code> links. Previews are served in a locked-down mode.</li>
+<li>Text from the bundle (titles, notes, sources) is always shown as text.</li>
+<li>Every import, rejection and undo is written to a log.</li>
+</ul>
+
+<h2>6. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>That file was not accepted. Nothing was added to your site.</td><td>The zip or manifest broke a rule. The reasons are listed. Fix the bundle and upload again.</td></tr>
+<tr><td>invalid (on an item)</td><td>That item has a problem (for example a link that is not http or https). It cannot be imported; the problem is shown on the row.</td></tr>
+<tr><td>"x" is taken, so "x-2" is suggested.</td><td>Something already uses that address. Keep the new name or type another.</td></tr>
+<tr><td>It uses "X", which is not imported.</td><td>Tick the item it refers to as well, then import again.</td></tr>
+<tr><td>Left in place (changed since import or still in use)</td><td>Undo skipped it on purpose because you edited it, or something still uses it.</td></tr>
+</tbody></table></div>
+
+<h2>7. Limits</h2>
+<ul>
+<li>50 MB per zip, 500 items, 150 MB unpacked, 8 MB per picture, 1 MB per text file.</li>
+<li>Needs the <code>unzip</code> tool on the server (the installer adds it).</li>
+<li>Zip upload only for now; there is no direct AI connection.</li>
+</ul>
+</main>
+<footer><div class="in">VibePress documentation &middot; Content bundles &middot; version 0.8.0 &middot; <a href="index.html">All documentation</a></div></footer>
+</body>
+</html>

@@ -10,8 +10,9 @@
 * **Traffic**: visitors, page views, sources, campaigns, countries, devices and downloads, read from the server log (no tracking scripts or cookies).
 * **Firewall**: block by IP, range, subnet or country; allowlist; automatic bans; traffic report. Blocks also apply to the static site through Nginx.
 * **Maintenance mode** (Admin > Maintenance): close the whole public site with one switch and show your own message (headline, text, expected-back time, contact line). Visitors get a proper "503, back soon" signal so search engines keep your rankings; the admin stays open; a preview cookie lets you look at the real site meanwhile; optional automatic reopening; a live check tells you what visitors really get.
-* **Backup and restore**: data only or the entire site, daily automatic data backups, downloads and uploads.
+* **Backup and restore**: every backup includes `brand.json` (your saved look) and the data; choose data only, the entire site, or everything including app downloads. Plugin private files are an optional extra with a size warning. Restoring checks `brand.json` first, then rebuilds the pages. Daily automatic data backups, downloads and uploads. The Backup page lists what each kind holds and what is never inside (the `.env` file, certificates, Nginx config, the program itself).
 * **SEO**: sitemap, robots.txt, canonical and sharing tags, structured data, health check.
+* **Site search** (Admin > Search, off until you turn it on): visitors search the titles and text of your pages, blog posts and apps, and the text inside PDF files. You choose which pages show the search box. It runs in the visitor's browser from one index file; see `Documentation/site-search.html`.
 * **Footer builder**: social icons you choose, legal links, copyright, plus starter **Privacy Policy** and **Cookie Policy** pages.
 * **Menu editor** (Admin > Menu): add pages with one click, rename, re-order or remove top-menu links, add custom links, reset to the standard menu.
 * **Theme generator** (Admin > Theme): ready-made looks, a one-color palette generator (dark or light, full rainbow or shades of your color), 15 fonts, fine-tune every color, live preview, contrast warnings, one-click undo.
@@ -28,3 +29,5 @@
 * **Sections**: name, intro, uploaded picture and card layout for each main category.
 * **Layout**: width, card layout, picture shape, header layout, menu style and behaviour, footer layout.
 * **Changelog**: release history inside the admin.
+
+* **Open-source licence**: AGPL-3.0-or-later (`LICENSE.txt`), with every library and its licence listed in `THIRD-PARTY-LICENSES.md`.

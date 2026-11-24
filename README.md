@@ -11,26 +11,48 @@ A site can run an **edition** (a ready-made brand such as TieDyeSasquatch) and s
 2. A **domain name** with an **A record** pointing to the server's IP address (give it a few minutes to spread).
 3. A normal user on the server with **sudo** (do not log in as root).
 4. An **authenticator app** on your phone (Authy, Google Authenticator, 1Password, and so on) for the admin sign-in.
+5. **Node.js**: you do not have to install it yourself, the installer does (see below).
+
+### Node.js version (the one place this is stated)
+
+* **Required: Node.js 20.19 or newer.** The installer checks this. If the server's Node.js is older (Ubuntu's own packages are older), it installs **Node.js 22** from NodeSource's signed repository.
+* **Recommended: Node.js 22.13 or newer.** Plugins that run server code need it (their sandbox uses Node's permission model); page and collection plugins work on 20.19 and the admin says so when the sandbox is missing.
+* **Tested on:** Node.js 22 (every release, all test suites). Node.js 20.20 was run once when this requirement was set: 27 of the 28 test suites pass; the one that differs checks the server-plugin sandbox, which is built and tested for Node 22 (hence the recommendation above). Other versions are not tested. `node -v` shows what a server has.
+
+Every other document points here instead of repeating the numbers.
 
 ## Install (about 5 minutes)
 
-On your computer, send the package to the server (change the user and address):
+Download the release (`vibepress-X.Y.Z.zip`, where X.Y.Z is the version number in the file name). On your computer, send it to the server (change the user, the address and the version number):
 
 ```
-scp vibepress-0.1.1.tar.gz youruser@your-server-address:~
+scp vibepress-X.Y.Z.zip youruser@your-server-address:~
 ```
 
-On the server:
+On the server (the zip unpacks into a folder named `vibepress-X.Y.Z`; if `unzip` is missing, run `sudo apt install unzip` first):
 
 ```
-tar xzf vibepress-0.1.1.tar.gz
-cd vibepress
+unzip vibepress-X.Y.Z.zip
+cd vibepress-X.Y.Z
 sudo bash install.sh
 ```
 
 The installer asks three questions (your domain, your email, your site name), then does everything else: installs the web server and Node.js, copies the files, gets a free HTTPS certificate, starts VibePress as a background service, and finally asks you to **create your admin account** (a password and a QR code to scan with your authenticator app).
 
 When it finishes it prints your **site address** and your **hidden admin address**. Bookmark the admin address. It is also saved in `/var/www/vibepress/INSTALL-INFO.txt`.
+
+### The optional note to the developer (off unless you say yes)
+
+At the very end the installer asks whether it may send a **one-time note to the VibePress developer** (`sasquatch@tiedyesasquatch.online`, TieDyeSasquatch). **The default is No**: pressing Enter, answering anything other than `y` or `yes`, or running with no terminal sends nothing.
+
+If you say yes, the note contains exactly three things: **your site's address (the domain), the server's public IP address (looked up through ipify.org), and the VibePress version**. Nothing else is sent, and nothing is sent later. It goes out by `sendmail` or `mail` if the server has one, otherwise through the formsubmit.co mail relay. Sending is for the developer's information only; VibePress works the same either way.
+
+For scripted installs, answer the question in advance and it will not be asked:
+
+```
+sudo VP_NOTIFY_INSTALL=yes DOMAIN=example.com EMAIL=me@example.com SITE_NAME="My Site" bash install.sh   # send the note
+sudo VP_NOTIFY_INSTALL=no  DOMAIN=example.com EMAIL=me@example.com SITE_NAME="My Site" bash install.sh   # skip it (also the default)
+```
 
 > If the installer says your domain does not point at the server yet, create the A record, wait a few minutes, and run it again.
 
@@ -40,7 +62,7 @@ When it finishes it prints your **site address** and your **hidden admin address
 2. **Footer**: add your contact email, choose which social links show, then press **Create the missing policy pages** to make the Privacy Policy and Cookie Policy.
 3. **SEO**: check the health list, then submit `https://your-domain/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
 4. **Blog**: write your first post (tag it `games`, `3d` or `tools` to show it on those pages).
-5. **Backup**: press **Create backup now** once to see how it works. A data backup also runs by itself every day.
+5. **Backup**: press **Create backup now** once to see how it works. Every backup holds your saved look (`brand.json`) and your data; the page lists exactly what each kind contains. A data backup also runs by itself every day. To move to a new server: install VibePress there, then restore an **Entire site** backup (it brings back the look, the content and your pictures, and rebuilds the pages).
 
 ## Make it yours (branding)
 
@@ -57,16 +79,16 @@ You can change the name, tagline, colors, font, logo, menu, footer columns, home
 
 * **Blog, Links, Apps, Pages, Social posts, Feedback, Traffic, Firewall, Backup, Maintenance**: all in the admin dashboard. (Maintenance closes the whole site behind your own message while you work.)
 * **Settings, Sections, Layout, Changelog**: server IPv4/IPv6 addresses and DNS check; names, intro and uploaded pictures for each main category; page, card, header, menu and footer layout options; and the release history.
-* **Games, 3D Things, Tools**: upload a page or a folder (with an `index.html`) into `/var/www/vibepress/site/games/`, `.../other/` or `.../tools/` and it appears in the listing within 5 minutes. Or create pages straight from the admin **Pages** tool.
+* **Games, 3D Things, Tools**: upload a page or a folder (with an `index.html`) into `/var/www/vibepress/site/games/`, `.../other/` or `.../tools/` and it appears in the listing within 5 minutes. Or build pages straight from the admin **Pages** tool, which has a visual editor (type on the page itself; see `Documentation/page-editor.html`). **Admin > Content** adds posts, pages, links, app listings and pictures from an AI-made zip through an approval checklist, without ever replacing anything (see `Documentation/content-bundles.html`).
 
 * **Plugins**: add features from `.vpplugin` files in **Admin > Plugins**, or make your own with an AI using `plugin-kit/PLUGIN-AI-PROMPT.md`. See `docs/PLUGINS.md` for how they are kept safe.
 
 ## Updating
 
-Download the new release, unpack it, and run:
+Download the new release (`vibepress-X.Y.Z.zip`), unpack it with `unzip`, and run:
 
 ```
-cd vibepress
+cd vibepress-X.Y.Z
 sudo bash update.sh
 ```
 
@@ -94,10 +116,27 @@ sudo rm -r /var/www/vibepress        # deletes your site and data: make a backup
 
 ## Good to know
 
-* This is version 0.1.1 (a first release). The installer has been checked for syntax but should be tried on a fresh test server before you rely on it.
+* VibePress's security policy and how to report a problem are in `SECURITY.md`. Your own site can publish a `security.txt` (Admin > SEO > Security contact); see `Documentation/security-policy-and-security-txt.html`.
+* **Site search** (Admin > Search) is off until you turn it on. It can also search inside PDF files, which needs the optional `pdfjs-dist` library (installed by `npm install`, about 75 MB). See `Documentation/site-search.html`.
+* The current version is in the `VERSION` file and the newest section of `CHANGELOG.md` (also shown in **Admin > Changelog**). The automated tests do not run the installer on a real server, so try it on a fresh test server before you rely on it.
 * The font loads from Google Fonts by default (the privacy policy mentions this). Set `"font": {"import": ""}` in brand.json to use your device's fonts instead.
 * Section folders (`games`, `other`, `tools`) keep their addresses; you can rename their titles freely.
-* See `LICENSE.txt` for the terms.
+* VibePress is free software under the AGPL-3.0-or-later (see **Licence** below).
+
+## Documentation
+The **`Documentation/`** folder has one HTML page per feature (open `Documentation/index.html` in a browser): what it does, what is included, a use case, step by step instructions and what the messages mean. It starts with **Backup and restore**, and every new feature adds a page. Shorter Markdown references are in `docs/`.
+
+## Licence
+VibePress is free software, released under the **GNU Affero General Public License, version 3 or (at your option) any later version (AGPL-3.0-or-later)**. The full terms are in `LICENSE.txt`. In plain words (a summary only, the licence text is what counts):
+
+* You may use VibePress for any site, personal or commercial, and host it for other people.
+* You may change it and share your changes, as long as you pass them on under the same licence, keep the copyright and licence notices, and make your version's source available to the people you give it to.
+* **The network clause:** if you run a *modified* VibePress so that other people use it over the internet, you must also offer those users the source code of your modified version. Running an unmodified VibePress needs nothing extra.
+* There is no warranty.
+
+Libraries VibePress uses keep their own licences, all compatible with the AGPL; they are listed in `THIRD-PARTY-LICENSES.md`. Plugins you write for VibePress may use any licence you like (`AGPL-3.0-or-later` is the suggested default); see `docs/PLUGINS.md`.
+
+**Pictures:** the pictures in the package are plain placeholders (a letter in a rainbow ring and a sample share image) made for VibePress. Replace them with your own (see "Make it yours"). Nothing in the package comes from another brand.
 
 ## Credits
 See `CREDITS.md`.

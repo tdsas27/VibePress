@@ -9,6 +9,7 @@ const registry = require("./registry"), host = require("./host"), pdata = requir
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = "") => { cond ? pass++ : fail++; console.log(`${cond ? "  PASS" : "  FAIL"}  ${name}${extra && !cond ? "  -> " + extra : ""}`); };
 
+/* The code in EVIL is hostile ON PURPOSE (eval, new Function, child_process, ...). It is only ever written to a throw-away folder and run inside the plugin sandbox to prove each attempt is stopped; it never runs in the main process. Security scanners flag it for that reason: those findings are expected. */
 const EVIL = {
   "plugin.json": JSON.stringify({ id: "evil-test", name: "Evil Test", version: "1.0.0", author: "selftest", description: "Hostile on purpose", vibepress: "0.2.0", server: "server.js" }),
   "server.js": `

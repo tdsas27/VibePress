@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><strong>VibePress documentation</strong></div></header>
+<main>
+<h1>VibePress documentation</h1>
+<p class="lead">One page for each feature: what it does, how to use it, and a real situation where you would. Open these files in any browser; nothing here needs the internet.</p>
+
+<h2>Features</h2>
+<ul class="pages">
+  <li><a href="backup-and-restore.html">Backup and restore</a><br><span class="meta">Complete since 0.7.4 (brand.json, re-render after restore, plugin private files option). Every kind of backup, what is inside it, a use case for each, restoring, moving to a new server.</span></li>
+  <li><a href="security-policy-and-security-txt.html">Security policy and security.txt</a><br><span class="meta">New in 0.7.7. The project's <code>SECURITY.md</code> (how to report a problem in VibePress), and for your own site: a <code>security.txt</code> and a starter security policy page, with their settings, limits and messages.</span></li>
+  <li><a href="site-search.html">Site search</a><br><span class="meta">New in 0.7.8. Show or hide a search box, choose which pages it appears on, search titles, text and the text inside PDF files. Runs in the visitor's browser; off until you turn it on.</span></li>
+  <li><a href="content-bundles.html">Content bundles</a><br><span class="meta">New in 0.8.0. Let an AI prepare posts, pages, links, app listings and pictures; review them on a checklist in Admin &gt; Content; nothing is replaced and a whole bundle can be taken back out.</span></li>
+  <li><a href="page-editor.html">Visual page editor</a><br><span class="meta">New in 0.7.9. Build pages by typing on the page itself in Admin &gt; Pages, with page settings, pictures that go to your Images library, and old Markdown pages converted when you save them.</span></li>
+</ul>
+
+<h2>How this folder works</h2>
+<ul>
+  <li>Every new feature gets its own page here, in the same release that adds the feature, and a row in the list above. The release notes in <code>CHANGELOG.md</code> say which page was added or changed.</li>
+  <li>Each page has the same parts: what the feature is, what is included and left out, a use case, step by step instructions, limits, and what the messages mean.</li>
+  <li>Pages are plain HTML that share <code>style.css</code>. No scripts, no outside fonts or images, so they work offline and print cleanly.</li>
+  <li>To add a page: copy <code>backup-and-restore.html</code>, change the content, add it to the list above, and run <code>node plugin-kit/tests/documentation.unit.js</code>. The test checks that every page is listed, links back here, and loads nothing from another website.</li>
+  <li>Older reference pages in Markdown are in the <code>docs/</code> folder (branding, editions, plugins, features, cheat sheet).</li>
+</ul>
+</main>
+<footer><div class="in">VibePress is free software under the AGPL-3.0-or-later (see <code>LICENSE.txt</code>).</div></footer>
+</body>
+</html>

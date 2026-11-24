@@ -48,10 +48,29 @@ const TDS_BRAND = { name: "VibePress", logo: "/shared/img/logo.webp", tagline: "
   ensureMeta("property", "og:title", document.title); ensureMeta("property", "og:description", desc && desc.content);
   ensureMeta("property", "og:url", absUrl); ensureMeta("property", "og:type", "website"); ensureMeta("name", "twitter:card", "summary_large_image");
 
+  // ---- site search box (Admin > Search): drawn only on the pages the owner chose, never on admin pages, plugin pages or the search page itself
+  const addSearch = S => {
+    const body = document.body;
+    if (body.hasAttribute("data-admin") || body.hasAttribute("data-nosearch") || body.hasAttribute("data-search-page") || inPlugin || document.querySelector(".tds-search")) return;
+    const p = here.replace(/index\.html?$/, ""), first = p.split("/")[1] || "", depth = p.split("/").filter(Boolean).length;
+    const kind = p === "/" ? "home" : ["blog", "apps", "links", "feedback"].indexOf(first) >= 0 ? first : first === "go" ? "links" : ["games", "other", "tools"].indexOf(first) >= 0 ? (depth === 1 ? first : "items") : "rest";
+    const norm = u => String(u).replace(/index\.html?$/, "").replace(/(.)\/+$/, "$1");
+    const extra = (S.extra || []).some(a => /\*$/.test(a) ? p.indexOf(a.slice(0, -1)) === 0 : norm(a) === norm(p));
+    if (!(S.all || (S.show && S.show[kind]) || extra)) return;
+    const f = document.createElement("form"), i = document.createElement("input"), b = document.createElement("button");
+    f.className = "tds-search"; f.setAttribute("role", "search"); f.action = "/search/"; f.method = "get";
+    const nm = document.createElement("textarea"); nm.innerHTML = TDS_BRAND.name;   // the brand name is stored HTML-escaped; a placeholder wants plain text
+    i.type = "search"; i.name = "q"; i.maxLength = 200; i.placeholder = "Search " + nm.value; i.setAttribute("aria-label", "Search this site"); i.autocomplete = "off";
+    b.type = "submit"; b.textContent = "Search"; f.appendChild(i); f.appendChild(b);
+    const m = document.querySelector("main"), hd = document.querySelector(".tds-header");
+    if (m) m.insertBefore(f, m.firstChild); else if (hd) hd.parentNode.insertBefore(f, hd.nextSibling);
+  };
+
   // ---- footer settings published by the admin: social icons, legal and extra links, tagline, copyright
   fetch("/site.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(c => {
     if (!c) return;
     if (c.image) ensureMeta("property", "og:image", /^https?:/.test(c.image) ? c.image : location.origin + c.image);
+    if (c.search && c.search.on) { try { addSearch(c.search); } catch (e) { /* a broken setting must never break the page */ } }
     const external = (a, extra) => { if (/^https?:/.test(a.href)) { a.target = "_blank"; a.rel = "noopener noreferrer" + (extra || ""); } };
     const left = document.getElementById("tds-left"), soc = document.querySelector(".tds-social-row"), tag = document.querySelector(".tds-tag"), copy = document.querySelector(".tds-copy"), nameEl = document.querySelector(".tds-foot-logo .bubble");
     const std = ["/privacy/", "/cookies/"], legal = c.legal || [];

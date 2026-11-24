@@ -1,0 +1,32 @@
+// Test server for Admin > Content: the REAL blog, links, apps, pages, images and content modules behind real Express. Sign-in is faked.
+const fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
+const ROOT = path.join(__dirname, "..", "..", ".."), APP = path.join(ROOT, "app");
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vp-ct-")), SITE = tmp + "/site", port = parseInt(process.env.PORT, 10) || 8421;
+for (const d of ["site", "data", "posts", "downloads"]) fs.mkdirSync(path.join(tmp, d), { recursive: true });
+const brand = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "brand.example.json"), "utf8")); brand.name = "Test Site"; brand.domain = "localhost";
+fs.writeFileSync(tmp + "/brand.json", JSON.stringify(brand));
+Object.assign(process.env, { BRAND_FILE: tmp + "/brand.json", SITE_DIR: SITE, TEMPLATES_DIR: path.join(ROOT, "templates"), SITE_URL: "http://localhost:" + port, VP_DATA_DIR: tmp + "/data", VP_POSTS_DIR: tmp + "/posts", UPLOAD_DIR: SITE + "/uploads", DOWNLOAD_DIR: tmp + "/downloads" });
+execFileSync(process.execPath, [path.join(APP, "render-site.js")], { env: process.env, stdio: "ignore" });
+const NOW = new Date().toISOString();
+fs.writeFileSync(tmp + "/data/pages.json", JSON.stringify([{ id: "keep1", section: "tools", slug: "taken", title: "Taken (mine)", kind: "html", content: "<p>MY ORIGINAL</p>", wrap: true, status: "published", description: "", icon: "", created: NOW, updated: NOW }]));
+fs.mkdirSync(SITE + "/tools/taken", { recursive: true }); fs.writeFileSync(SITE + "/tools/taken/index.html", "MY ORIGINAL FILE");
+fs.writeFileSync(tmp + "/posts/mine.json", JSON.stringify({ title: "My post", slug: "mine", status: "published", body: "MY POST", tags: [], published: NOW, updated: NOW }));
+const express = require(path.join(APP, "node_modules", "express"));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TOKEN = "TESTTOKEN123", hidden = () => `<input type="hidden" name="_csrf" value="${TOKEN}">`;
+const verifyCsrf = (req, res, next) => (req.body && req.body._csrf === TOKEN) ? next() : res.status(403).send("<p>Form expired</p>");
+const page = (t, b, o) => `<!DOCTYPE html><html><head><title>${esc(t)}</title>${(o && o.head) || ""}</head><body>${b}</body></html>`, h1 = t => `<h1>${t}</h1>`, ld = () => "";
+const m = f => require(path.join(APP, f));
+const images = m("images.js")({ page, h1, esc, hidden, verifyCsrf }), blog = m("blog.js")({ page, h1, esc, hidden, verifyCsrf, ld }), links = m("links.js")({ page, h1, esc, hidden, verifyCsrf });
+const apps = m("apps.js")({ page, h1, esc, hidden, verifyCsrf, ld, SITE_URL: process.env.SITE_URL }), pages = m("pages.js")({ page, h1, esc, hidden, verifyCsrf, imagesApi: images });
+const content = m("content.js")({ page, h1, esc, hidden, verifyCsrf, importers: { blog: blog.importer, links: links.importer, apps: apps.importer, pages: pages.importer, images: images.importer } });
+const app = express();
+app.use(express.urlencoded({ extended: false, limit: "300kb" }));
+app.use("/admin/content", content.admin);
+app.use(express.static(SITE));
+const rd = f => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
+app.get("/__state", (req, res) => res.json({ site: SITE, tmp, pages: rd(tmp + "/data/pages.json") || [], links: rd(tmp + "/data/links.json") || [], apps: rd(tmp + "/data/apps.json") || [], uploadsJson: rd(tmp + "/data/uploads.json") || [],
+  posts: fs.readdirSync(tmp + "/posts").map(f => rd(tmp + "/posts/" + f)), uploads: fs.existsSync(SITE + "/uploads") ? fs.readdirSync(SITE + "/uploads") : [], inbox: fs.existsSync(tmp + "/data/inbox") ? fs.readdirSync(tmp + "/data/inbox") : [], log: rd(tmp + "/data/content-log.json") || [] }));
+app.post("/__edit-page/:id", (req, res) => { const l = rd(tmp + "/data/pages.json"), p = l.find(x => x.id === req.params.id); p.content += " USER EDIT"; fs.writeFileSync(tmp + "/data/pages.json", JSON.stringify(l)); res.json({ ok: true }); });
+app.listen(port, "127.0.0.1", () => console.log("READY " + port));
+process.on("SIGTERM", () => { fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0); });

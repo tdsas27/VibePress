@@ -1,0 +1,8 @@
+# security.txt for the VibePress project itself (RFC 9116).
+# Publish this at https://vibepress.tiedyesasquatch.online/.well-known/security.txt (for example in that site's Admin > Security contact,
+# or by uploading it). The text above the first "Contact" line is a comment. Renew the Expires date before it passes (about every 6 months).
+Contact: mailto:sasquatch@tiedyesasquatch.online
+Expires: 2027-05-21T00:00:00Z
+Preferred-Languages: en
+Policy: https://vibepress.tiedyesasquatch.online/security/
+Canonical: https://vibepress.tiedyesasquatch.online/.well-known/security.txt

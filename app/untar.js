@@ -38,12 +38,12 @@ module.exports = async function untar(file, dest) {
         const { full, parts } = safe(root, name); if (!parts.length) throw new Error("The backup contains an unsafe file name, so it was refused.");
         fs.mkdirSync(path.dirname(full), { recursive: true, mode: 0o755 });
         if (fs.existsSync(full) && fs.lstatSync(full).isSymbolicLink()) throw new Error("The backup contains links, so it was refused.");
-        fd = fs.openSync(full, "w", parts[0] === "data" ? 0o600 : 0o644); count++; cur = { meta: "file", size: sz };
+        fd = fs.openSync(full, "w", parts[0] === "data" ? 0o600 : 0o644); count++; cur = { meta: "file", size: sz, full, mtime: num(b, 136, 12) };
       } else throw new Error("The backup contains something that is not a plain file or folder, so it was refused.");
     }
     left = cur.size; pad = (512 - (cur.size % 512)) % 512; cur.chunks = []; state = left ? "body" : (pad ? "pad" : "header"); if (!left) after();
   };
-  const after = () => { if (cur && cur.meta === "file") finish(); cur = null; };
+  const after = () => { if (cur && cur.meta === "file") { finish(); if (cur.mtime > 0) { try { fs.utimesSync(cur.full, cur.mtime, cur.mtime); } catch { /* the time is a nicety, never a reason to fail */ } } } cur = null; };   // files keep the modification time they had when the backup was made
   const feed = () => {
     for (;;) {
       if (ended) return;

@@ -1,0 +1,57 @@
+// Licence: LICENSE.txt is the real AGPL-3.0-or-later, it is named in the docs, every library is listed, plugin authors are told what to use.
+//   node plugin-kit/tests/licence.unit.js
+const fs = require("fs"), path = require("path"), os = require("os"), { spawnSync } = require("child_process");
+const { makeCounter } = require("./harness");
+const ROOT = path.join(__dirname, "..", ".."), T = makeCounter(), ok = T.ok, rd = f => fs.readFileSync(path.join(ROOT, f), "utf8");
+(() => {
+  console.log("\n-- LICENSE.txt --");
+  const lic = rd("LICENSE.txt");
+  ok("it is no longer the placeholder", !/PLACEHOLDER/i.test(lic) && !/All rights reserved/i.test(lic));
+  ok("it names the licence with an SPDX identifier and a copyright holder", /SPDX-License-Identifier: AGPL-3\.0-or-later/.test(lic) && /^Copyright \(C\) \d{4} \S/m.test(lic));
+  ok("it holds the full GNU AGPL version 3 text", /GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3, 19 November 2007/.test(lic) && /END OF TERMS AND CONDITIONS/.test(lic) && /^\s*15\. Disclaimer of Warranty\./m.test(lic) && /^\s*13\. Remote Network Interaction; Use with the GNU General Public License\./m.test(lic) && lic.length > 30000, lic.length + " bytes");
+  ok("it has all 17 numbered sections", [...Array(17).keys()].every(i => new RegExp("^\\s*" + (i + 1) + "\\. [A-Z]", "m").test(lic.split("TERMS AND CONDITIONS")[1] || "")));
+  ok("it is not the plain GPL text", !/^\s*GNU GENERAL PUBLIC LICENSE\s*$/m.test(lic));
+  console.log("\n-- the licence is named where people look --");
+  ok("README.md names the licence and LICENSE.txt", /AGPL-3\.0-or-later/.test(rd("README.md")) && /network clause/i.test(rd("README.md")) && /LICENSE\.txt/.test(rd("README.md")));
+  ok("CREDITS.md names the licence and LICENSE.txt", /AGPL-3\.0-or-later/.test(rd("CREDITS.md")) && /LICENSE\.txt/.test(rd("CREDITS.md")));
+  const pkg = JSON.parse(rd("app/package.json"));
+  ok("app/package.json has the licence field", pkg.license === "AGPL-3.0-or-later");
+  ok("install.sh and update.sh copy LICENSE.txt and THIRD-PARTY-LICENSES.md to the server", ["install.sh", "update.sh"].every(f => /cp "\$SRC\/LICENSE\.txt" "\$SRC\/THIRD-PARTY-LICENSES\.md" "\$DIR\/"/.test(rd(f))));
+  console.log("\n-- libraries --");
+  const tp = rd("THIRD-PARTY-LICENSES.md"), lock = JSON.parse(rd("app/package-lock.json"));
+  const direct = Object.keys(pkg.dependencies || {}).concat(Object.keys(pkg.optionalDependencies || {}));
+  const missing = direct.filter(n => !new RegExp("^\\| " + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\| ", "m").test(tp));
+  ok("every library in app/package.json is listed with its licence", !missing.length, missing.join(", "));
+  const rows = Object.entries(lock.packages).filter(([k]) => k).map(([k, v]) => [k.split("node_modules/").pop(), v.version, v.license || ""]);
+  const notListed = rows.filter(([n, v]) => !tp.includes("| " + n + " | " + v + " |"));
+  ok("every package in app/package-lock.json is listed with its version", !notListed.length, notListed.slice(0, 5).map(r => r[0] + "@" + r[1]).join(", "));
+  const OKLIC = /^(MIT|ISC|0BSD|BSD-2-Clause|BSD-3-Clause|Apache-2\.0|LGPL-3\.0-or-later)( AND (MIT|Apache-2\.0|LGPL-3\.0-or-later))*$/;
+  const odd = rows.filter(([n, v, l]) => l && !OKLIC.test(l));
+  ok("no package has a licence that is not known to work with the AGPL-3.0-or-later (a new one needs a look)", !odd.length, odd.map(r => r[0] + ": " + r[2]).join("; "));
+  ok("the sharp/libvips LGPL note and the font note are present", /libvips/.test(tp) && /LGPL-3\.0-or-later/.test(tp) && /Open Font License/.test(tp));
+  const cdn = [];
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(html|js)$/.test(e.name) && !/\.min\./.test(e.name)) for (const m of fs.readFileSync(p, "utf8").matchAll(/<script[^>]+src="(https:\/\/[^"]+)"/g)) cdn.push(m[1]); });
+  walk(path.join(ROOT, "templates")); walk(path.join(ROOT, "editions"));
+  ok("every script that pages load from another website is listed in THIRD-PARTY-LICENSES.md", cdn.every(u => tp.includes(u)), cdn.filter(u => !tp.includes(u)).join(", "));
+  ok("it says plainly whether there is an editor library", /Editor library/.test(tp) && /no separate editor library/i.test(tp));
+  console.log("\n-- artwork --");
+  const sha = f => require("crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex");
+  const pics = []; const wp = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== "fixtures" && e.name !== "node_modules") wp(p); } else if (/\.(png|jpe?g|webp|gif|svg|ico)$/i.test(e.name)) pics.push(path.relative(ROOT, p).split(path.sep).join("/")); });
+  wp(ROOT);
+  ok("no edition ships pictures (the TieDyeSasquatch artwork is not in the package)", !pics.some(p => p.startsWith("editions/")), pics.filter(p => p.startsWith("editions/")).join(", "));
+  const allowed = ["templates/static/shared/img/3d.webp", "templates/static/shared/img/apps.webp", "templates/static/shared/img/blog.webp", "templates/static/shared/img/games.webp", "templates/static/shared/img/logo.webp", "templates/static/shared/img/og.jpg", "templates/static/shared/img/support.webp", "templates/static/shared/img/tools.webp"];
+  ok("the only pictures in the package are the eight VibePress placeholders (plus test fixtures)", pics.length === allowed.length && allowed.every(a => pics.includes(a)), pics.join(", "));
+  ok("README says the pictures are VibePress placeholders", /placeholders?/i.test(rd("README.md")) && /VibePress placeholder pictures/.test(rd("docs/EDITIONS.md")));
+  console.log("\n-- plugin authors --");
+  ok("docs/PLUGINS.md says which licence to use and that plugins may use any", /Choosing a licence for your plugin/.test(rd("docs/PLUGINS.md")) && /Recommended default: `AGPL-3\.0-or-later`/.test(rd("docs/PLUGINS.md")));
+  ok("plugin-kit/README.md and PLUGIN-AI-PROMPT.md say it too", /AGPL-3\.0-or-later/.test(rd("plugin-kit/README.md")) && /"license": "AGPL-3\.0-or-later"/.test(rd("plugin-kit/PLUGIN-AI-PROMPT.md")) && /LICENSE. file/.test(rd("plugin-kit/PLUGIN-AI-PROMPT.md")));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vplic-"));
+  const mk = spawnSync(process.execPath, [path.join(ROOT, "plugin-kit", "vp-plugin.js"), "new", "lic-test"], { cwd: tmp, encoding: "utf8" });
+  let made = {}; try { made = JSON.parse(fs.readFileSync(path.join(tmp, "lic-test", "plugin.json"), "utf8")); } catch {}
+  ok("`vp-plugin.js new` starts a plugin with license AGPL-3.0-or-later", mk.status === 0 && made.license === "AGPL-3.0-or-later", mk.stderr);
+  const ex = fs.readdirSync(path.join(ROOT, "plugin-kit", "examples"));
+  ok("every example plugin states a licence", ex.every(d => JSON.parse(rd("plugin-kit/examples/" + d + "/plugin.json")).license), ex.join(","));
+  ok("every example plugin still passes `vp-plugin.js check`", ex.every(d => spawnSync(process.execPath, [path.join(ROOT, "plugin-kit", "vp-plugin.js"), "check", path.join(ROOT, "plugin-kit", "examples", d)], { encoding: "utf8" }).status === 0));
+  fs.rmSync(tmp, { recursive: true, force: true });
+  process.exit(T.done());
+})();

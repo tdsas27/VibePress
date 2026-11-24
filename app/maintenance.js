@@ -69,7 +69,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, A = "/admin" }) => {
   const probe = (base, host) => new Promise(resolve => {
     const go = (u, hops) => {
       let U; try { U = new URL(u); } catch (e) { return resolve({ error: e.message }); }
-      const tls = U.protocol === "https:", req = (tls ? https : http).request({ hostname: U.hostname, port: U.port || (tls ? 443 : 80), path: "/", method: "GET", servername: host.replace(/:\d+$/, ""), rejectUnauthorized: false, timeout: 4000,
+      const tls = U.protocol === "https:", req = (tls ? https : http).request({ hostname: U.hostname, port: U.port || (tls ? 443 : 80), path: "/", method: "GET", servername: host.replace(/:\d+$/, ""), timeout: 4000,
         headers: { Host: host, "User-Agent": "vibepress-maintenance-check", "Cache-Control": "no-cache" } }, res => {
         let b = ""; res.setEncoding("utf8"); res.on("data", d => { if (b.length < 80000) b += d; });
         res.on("end", () => {

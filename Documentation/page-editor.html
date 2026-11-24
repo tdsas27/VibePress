@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visual page editor | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Visual page editor</h1>
+<p class="lead">Where: <strong>Admin &gt; Pages</strong>, then <em>New page</em> or <em>Edit</em>. Build a page by typing on the page itself, with a toolbar for headings, lists, links, images and tables, and a design panel for colours, spacing, menus and more. It replaces the plain text box that Admin &gt; Pages used before 0.7.9.</p>
+
+<h2>1. What it is</h2>
+<div class="card">
+<h3>One screen, two columns</h3>
+<p>The big area is your page, shown as visitors will see it, and you type straight into it. The left column holds the <strong>page settings</strong>: where it goes (Games, 3D Things, Tools or the top level), title, web address name, short description, card icon, status (published or draft) and whether the site header, footer and theme are added. Press <strong>Save page</strong> (or Ctrl+S / Cmd+S) to publish. Save is off until something changes, and the browser warns you if you try to leave with unsaved work.</p>
+</div>
+<div class="card">
+<h3>Visual and HTML views</h3>
+<p><strong>Visual</strong> is the page itself. <strong>HTML</strong> is the page's code, for people who want it; changes made in either view carry over to the other. <strong>Desktop / Tablet / Phone</strong> changes only how wide the preview is, so you can check small screens.</p>
+</div>
+<div class="card alt">
+<h3>What it keeps and what it does not run</h3>
+<p>The editor keeps a page's own scripts, styles and attributes exactly as they are, but it never <em>runs</em> them while you edit: the page is shown in a locked box that cannot run scripts. Header and footer appear as empty spaces while editing and fill in on the live page. Pictures with relative addresses (such as <code>img/logo.png</code>) may not show in the editor, though they show on the live page.</p>
+</div>
+
+<h2>2. Markdown pages</h2>
+<p>Pages made before 0.7.9 in the old text box may be written in Markdown. They still show on your site. Opening one in the editor shows its rendered page, and saving turns it into an HTML page. The original Markdown is kept in the page's record, so nothing is lost. New pages are always HTML pages; there is no Markdown option any more.</p>
+
+<h2>3. Pictures</h2>
+<p>The <strong>Image</strong> button takes a web address or a file from your computer. An uploaded file goes into <strong>Admin &gt; Images</strong> (JPG, PNG, WebP or GIF, up to 8 MB; resized and stripped of hidden location data when the image tools are installed) and the page links to it, instead of the picture being packed into the page.</p>
+
+<div class="use"><strong>Use case: a quick "About us" page.</strong> You choose <em>Site (top level)</em>, type the title, write two paragraphs, drop in a photo of the shop, and press Save. The page is live at <code>/about-us/</code> with your header and footer, and the photo is in your Images library.</div>
+<div class="use"><strong>Use case: a page you are not ready to show.</strong> Set Status to <em>Draft</em>. It is saved but not published. Change it to <em>Published</em> when it is ready.</div>
+<div class="use"><strong>Use case: an old Markdown policy page.</strong> You want to add a table. Open it in the editor, insert the table, save. It becomes an HTML page; the old Markdown stays in its record.</div>
+
+<h2>4. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Pages</strong> and press <strong>New page</strong> (or <strong>Edit</strong> beside an existing page).</li>
+<li>Fill in the page settings on the left. The title is required; the web address name is made from the title if you leave it blank.</li>
+<li>Click in the page and type. Use the toolbar for headings, bold, lists, links, images and tables. Click anything to restyle it in the design panel.</li>
+<li>Press <strong>Save page</strong>. The address appears under the settings, with a <strong>View page</strong> link.</li>
+</ol>
+
+<h2>5. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>Another page already uses that address.</td><td>Two pages in the same section cannot share a web address name. Change the name.</td></tr>
+<tr><td>Something already exists at that address on the site.</td><td>A folder or file you uploaded by hand is there. Pick another name.</td></tr>
+<tr><td>That top-level name is reserved by the site.</td><td>Names such as <code>admin</code>, <code>blog</code> or <code>search</code> belong to VibePress.</td></tr>
+<tr><td>This form expired. Copy your work, reload the page, and save again.</td><td>Your sign-in session or form token ran out. Your text is still on screen; copy it first.</td></tr>
+<tr><td>You may have been signed out.</td><td>Sign in again in another tab, then press Save.</td></tr>
+</tbody></table></div>
+
+<h2>6. Limits</h2>
+<ul>
+<li>A page can hold up to 2,000,000 characters.</li>
+<li>Linked stylesheet files (such as the site theme) are <strong>not</strong> editable here, because they are shared by the whole site and replaced on updates. Styles inside the page itself are editable.</li>
+<li>Pages are not cleaned of scripts when saved, the same as before: only someone signed in to the admin can save a page, and the editor never runs a page's scripts.</li>
+</ul>
+</main>
+<footer><div class="in">VibePress documentation &middot; Visual page editor &middot; version 0.7.9 &middot; <a href="index.html">All documentation</a></div></footer>
+</body>
+</html>

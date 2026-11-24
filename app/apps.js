@@ -148,5 +148,21 @@ ${(a.releases || []).map(r => `<h3 class="cat">Version ${esc(r.version)} <span c
     if (a && a.screens) { const s = a.screens.find(x => x.name === req.body.name); if (s) { a.screens = [s].concat(a.screens.filter(x => x !== s)); store.write(FILE, list); } }
     res.redirect("/admin/apps/" + (a ? "manage/" + a.slug : ""));
   });
-  return { pub, get, admin };
+  // Add-only import used by Admin > Content (content bundles). Imports the listing only: bundles never carry downloadable files.
+  const hsha = o => require("crypto").createHash("sha256").update(JSON.stringify(o)).digest("hex");
+  const hashOf = a => hsha([a.name, a.tagline || "", a.description || "", a.icon || "", a.webUrl || ""]);
+  const importer = {
+    max: 50, exists: slug => all().some(x => x.slug === slug), url: ref => "/apps/" + ref,
+    add(it) {
+      const a = { name: clip(it.title, 60), tagline: clip(it.tagline, 120), description: clip(it.description, 3000), icon: clip(it.icon, 200), webUrl: clip(it.webUrl, 300), releases: [], slug: String(it.slug) };
+      if (!a.name) return { ok: false, error: "A name is required." };
+      if (!iconOk(a.icon)) a.icon = "";                                  // not an emoji, /uploads/ picture or https picture: leave the default icon
+      if (a.webUrl && !/^https?:\/\/\S+$/.test(a.webUrl)) return { ok: false, error: "The web address must start with http:// or https://" };
+      if (!/^[a-z0-9-]{1,50}$/.test(a.slug)) return { ok: false, error: "That is not a usable short address name." };
+      const list = all(); if (list.some(x => x.slug === a.slug)) return { ok: false, error: "That short address name is already used." };
+      store.write(FILE, list.concat(a)); return { ok: true, ref: a.slug, hash: hashOf(a), url: "/apps/" + a.slug };
+    },
+    remove(ref, hash) { const list = all(), a = list.find(x => x.slug === ref); if (!a) return "missing"; if (hashOf(a) !== hash || (a.releases || []).length || (a.screens || []).length) return "changed"; store.write(FILE, list.filter(x => x !== a)); return "removed"; }
+  };
+  return { pub, get, admin, importer };
 };

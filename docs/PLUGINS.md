@@ -47,7 +47,7 @@ Press **Export to share** on an installed plugin to get the exact file you insta
 `node plugin-kit/vp-plugin.js new my-plugin` creates a starter folder. Three working examples are in `plugin-kit/examples/`.
 
 ## Reference
-**plugin.json**: `id`, `name`, `version` (1.0.0), `author`, `description`, `vibepress` (oldest version it works with), optional `license`, `permissions`, `pages` (`[{title, path}]`, files in `public/`), `collections`, `server`.
+**plugin.json**: `id`, `name`, `version` (1.0.0), `author`, `description`, `vibepress` (oldest version it works with), optional `license` (an SPDX name such as `AGPL-3.0-or-later`; see **Choosing a licence for your plugin**), `permissions`, `pages` (`[{title, path}]`, files in `public/`), `collections`, `server`.
 
 **Permissions**: `pages:read`, `site:read`, `files:private`, `net:<public hostname>`.
 
@@ -76,10 +76,19 @@ What these add to the honest limits:
 * Private files and plugin data sit on the server's disk and are readable by the VibePress service user and anyone with server access; server plugins themselves cannot read them.
 
 ## Requirements and troubleshooting
-* `unzip` (the installer and updater add it) and, for server plugins, Node 22.13 or newer (`node -v`). Without it, page and collection plugins still work and the admin says so.
+* `unzip` (the installer and updater add it) and, for server plugins, Node 22.13 or newer (`node -v`; the Node.js versions are listed in one place, *Node.js version* in `README.md`). Without it, page and collection plugins still work and the admin says so.
 * "Plugin pages show unstyled or the header is missing": the Nginx plugin settings are missing. Re-run `sudo bash update.sh`.
-* "The plugin stopped" (the plugin's page says there is a technical problem): its server part cannot start. Open **Status** on the plugin's card: it runs a live test and the messages below it say why. VibePress tries each Node.js option before relying on it, because Node changes them between versions (Node 24 removed `--no-experimental-fetch`, which broke 0.3.5 and earlier). The kit's tests run on Node 22 and Node 24; to test another version, run `VP_EXTRA_NODES=/path/to/node node plugin-kit/tests/run-all.js`.
+* "The plugin stopped" (the plugin's page says there is a technical problem): its server part cannot start. Open **Status** on the plugin's card: it runs a live test and the messages below it say why. VibePress tries each Node.js option before relying on it, because Node changes them between versions (Node 24 removed `--no-experimental-fetch`, which broke 0.3.5 and earlier). The kit's tests run on Node 22 (and Node 20.20; earlier releases were also run on Node 24); to test another version, run `VP_EXTRA_NODES=/path/to/node node plugin-kit/tests/run-all.js`.
 * "A server plugin switched itself off": open its **Status** page for the last messages from the plugin.
 
 ## Ideas for later
 Plugin settings screens in the admin, widgets for the home page, admin-only plugin routes, signed packages and a shared plugin directory, and an optional separate network-less service for an even harder wall around server code.
+
+## Choosing a licence for your plugin
+VibePress is licensed under the AGPL-3.0-or-later (see `LICENSE.txt`). A plugin is a separate package that runs in its own sandbox and talks to VibePress only through the documented plugin API, so **VibePress does not require your plugin to use any particular licence.** The choice is yours.
+
+* **Recommended default: `AGPL-3.0-or-later`.** It matches VibePress, so anyone can use, host and adapt your plugin together with it, and improvements stay open. (`GPL-3.0-or-later` is a good choice too if you do not want the network clause.) `node plugin-kit/vp-plugin.js new <id>` and `PLUGIN-AI-PROMPT.md` both start new plugins with `AGPL-3.0-or-later`.
+* **Permissive alternatives** such as `MIT` or `Apache-2.0` are fine if you want others to be able to reuse your code in closed projects. The `crypto-downloads` example is MIT.
+* **A paid or closed plugin** can use `"license": "Proprietary"` (and say what buyers may do in a `LICENSE` file inside the plugin folder).
+* Put the **same name in `plugin.json`** (`"license": "AGPL-3.0-or-later"`) and include the licence text in a `LICENSE` file next to it. If your plugin includes someone else's code (a library you copied into `public/` or `lib/`), keep that library's licence notice with it and check it allows what you are doing.
+* The plugin's licence is yours to state. It does not change the licence of VibePress itself, and VibePress's licence does not change yours.

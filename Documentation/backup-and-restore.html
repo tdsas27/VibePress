@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup and restore | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Backup and restore</h1>
+<p class="lead">Where: <strong>Admin &gt; Backup</strong>. A backup is one <code>.tar.gz</code> file kept on your server, outside the public web folder. You can download it, keep it somewhere else, and restore it later on the same server or on a new one. VibePress writes and reads these files itself, so it does not depend on the server's <code>tar</code> program. This page describes version 0.7.4 and later.</p>
+
+<h2>1. The kinds of backup at a glance</h2>
+<div class="scroll"><table>
+<thead><tr><th>Kind</th><th>File name starts with</th><th class="c">Saved look<br>(brand.json)</th><th class="c">Data</th><th class="c">Site files and uploads</th><th class="c">App download files</th><th>Made when</th></tr></thead>
+<tbody>
+<tr><td><strong>Data only</strong></td><td><code>tds-data-</code></td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c no">no</td><td class="c no">no</td><td>You press <em>Create backup now</em></td></tr>
+<tr><td><strong>Entire site + data</strong></td><td><code>tds-full-</code></td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c no">no</td><td>You press <em>Create backup now</em></td></tr>
+<tr><td><strong>Everything</strong></td><td><code>tds-everything-</code></td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c yes">yes</td><td>You press <em>Create backup now</em></td></tr>
+<tr><td><strong>Daily automatic</strong> (a Data only backup)</td><td><code>auto-data-</code></td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c no">no</td><td class="c no">no</td><td>By itself, about once a day; the newest 7 are kept</td></tr>
+<tr><td><strong>Safety copy before a restore</strong></td><td><code>prerestore-</code></td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c">only if the restored file has a site folder</td><td class="c no">no</td><td>Automatically, just before any restore</td></tr>
+</tbody></table></div>
+<p>Two extras can be added to the first three kinds with a choice on the same page:</p>
+<ul>
+<li><strong>Admin login file</strong> (<code>-login</code> in the name): your password hash and two-step secret. Off by default.</li>
+<li><strong>Plugin private files</strong> (<code>-pfiles</code> in the name): the files you uploaded under Plugins &gt; Files, such as shop downloads. Off by default.</li>
+</ul>
+<p>A name looks like <code>tds-full-login-pfiles-20261121-0635.tar.gz</code>: kind, the extras that were chosen, then the date and time (UTC). The saved-backups list also spells out what is inside each file, so you do not have to read the name.</p>
+
+<div class="note"><strong>Never inside any backup:</strong> the <code>.env</code> settings file (secrets and addresses), your HTTPS certificates, the Nginx configuration, the VibePress program itself, and other backup files. These belong to the server, not the site. A new server gets them from <code>install.sh</code>.</div>
+
+<h2>2. What is inside, item by item</h2>
+<div class="scroll"><table>
+<thead><tr><th>Item</th><th>What it covers</th><th>Data only</th><th>Entire site</th><th>Everything</th></tr></thead>
+<tbody>
+<tr><td><strong>Saved look</strong><br><code>brand.json</code></td><td>Site name, tagline, colours, font, menu, section names, layout, footer, home cards, support page, 404 page, banner</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td></tr>
+<tr><td><strong>Data</strong><br>the app's <code>data/</code> folder</td><td>Blog posts, links, feedback, apps list, pages, SEO and footer settings, firewall rules, image list, installed plugins and their data</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td></tr>
+<tr><td><strong>Site files</strong><br>the <code>site/</code> folder</td><td>Uploaded pictures (blog images, section pictures), your games, 3D things and tools pages, the built pages and plugin pages</td><td class="no">no</td><td class="yes">yes</td><td class="yes">yes</td></tr>
+<tr><td><strong>App download files</strong></td><td>The files people download from your Apps page (can be large)</td><td class="no">no</td><td class="no">no</td><td class="yes">yes</td></tr>
+<tr><td><strong>Admin login file</strong></td><td>Password hash and two-step secret</td><td colspan="3">only if you choose it</td></tr>
+<tr><td><strong>Plugin private files</strong></td><td>Files plugins keep outside the web folder (shop downloads and similar)</td><td colspan="3">only if you choose it</td></tr>
+</tbody></table></div>
+<p>Plugin uploads that were staged for review and temporary files are never included.</p>
+
+<h2>3. Each kind, with a use case</h2>
+
+<div class="card">
+<h3>Data only</h3>
+<p><strong>What it is:</strong> your look and your content, without any pictures or site pages. It is small and quick, so you can make one whenever you like.</p>
+<p><strong>Restoring it:</strong> puts back the look and the data, then rebuilds the pages from the restored look. Pictures and pages that are not in the file are left as they are.</p>
+<div class="use"><strong>Use case: before you experiment.</strong> It is Friday evening and you want to try a new colour theme, reorder the menu and rename two sections. You make a Data only backup first (a few seconds). If the result is worse, you restore it and the old look returns, with the menu, section names and colours exactly as before. Because every backup now includes <code>brand.json</code>, this works for look changes too, not only posts.</div>
+<p class="meta">Keep in mind: a Data only backup keeps the <em>names</em> of the pictures your look uses, not the pictures. If a section picture you uploaded is deleted, a Data only backup cannot bring it back.</p>
+</div>
+
+<div class="card">
+<h3>Entire site + data</h3>
+<p><strong>What it is:</strong> everything in Data only, plus the whole public site folder: uploaded pictures, your games, 3D things and tools pages, and the built pages. App download files are left out because they can be large.</p>
+<p><strong>Restoring it:</strong> brings back the site file for file, then restores the data and the look, then rebuilds the pages.</p>
+<div class="use"><strong>Use case: moving to a new server.</strong> You are changing hosts. On the new server you run the VibePress installer, then restore your latest Entire site backup. Your look, content, pictures and pages come back, and the pages are rebuilt automatically. Details are in section 6.</div>
+<div class="use"><strong>Use case: before an update or a big clean-up.</strong> You are about to delete old uploads or install a plugin you are unsure about. An Entire site backup lets you undo it completely.</div>
+</div>
+
+<div class="card">
+<h3>Everything</h3>
+<p><strong>What it is:</strong> Entire site + data, and also the app download files (the installers and archives behind your Apps page). It can be large.</p>
+<p><strong>Restoring it:</strong> same as Entire site, plus the download files.</p>
+<div class="use"><strong>Use case: retiring a server.</strong> You host your own app builds (for example an APK and a Windows installer) on the Apps page and you do not keep the originals elsewhere. Before you close the old server you make an Everything backup and download it. It is the one file that holds the whole public side of the site.</div>
+<p class="meta">If your build files are already stored somewhere else (a Git release, your computer), use Entire site instead and upload the builds again; it is much smaller.</p>
+</div>
+
+<div class="card alt">
+<h3>Daily automatic backup</h3>
+<p><strong>What it is:</strong> a Data only backup that VibePress makes by itself. About a minute after the app starts, and then every six hours, it checks whether the newest automatic backup is more than 23 hours old; if so it makes a new one. It keeps the newest 7 and deletes older automatic ones. Backups you make yourself are never deleted automatically. It never includes the admin login file or plugin private files.</p>
+<div class="use"><strong>Use case: you did not know you needed one.</strong> You delete a blog post on Tuesday and realise on Thursday that you needed it. You open Admin &gt; Backup, find the automatic backup from Tuesday morning, and restore it. (Restoring never deletes anything that is not in the backup, so your other posts stay as they are. The deleted post comes back.)</div>
+<p class="meta">Automatic backups live on the same server. They protect you from mistakes, not from losing the server. Download a backup now and then and keep it somewhere else.</p>
+</div>
+
+<div class="card alt">
+<h3>Safety copy before a restore</h3>
+<p><strong>What it is:</strong> every restore first saves the current state as a <code>prerestore-</code> backup, so a restore can itself be undone. It is a Data only copy when the file you restore has no site folder, otherwise an Entire site copy. It includes your admin login file (so that undoing also brings back your current login), so keep these private. Safety copies are not deleted automatically; remove old ones yourself on the Backup page.</p>
+<div class="use"><strong>Use case: wrong file.</strong> You restore last month's backup by mistake and your newest posts are replaced. You restore the <code>prerestore-</code> file that was saved a moment before, and everything is back as it was.</div>
+</div>
+
+<h2>4. The two extras</h2>
+<div class="card">
+<h3>Admin login file</h3>
+<p>Choose <em>Include my admin login file</em> to put your password hash and two-step secret in the backup. Leave it out (the default) for backups you will download or share.</p>
+<div class="use"><strong>Use case:</strong> moving to a new server and you want to sign in with the same password and authenticator app. Include the login file in the backup you restore on the new server. If you leave it out, you create a new admin account during the install and it stays as it is.</div>
+<p class="note">The file holds a secret that lets someone sign in if they also know your password. Download it only over a connection you trust and store it privately.</p>
+</div>
+
+<div class="card">
+<h3>Plugin private files</h3>
+<p>Some plugins keep files outside the web folder so that only the right person can download them, for example a shop plugin with a paid download. These files are not in a backup unless you choose <em>Include plugin private files</em>.</p>
+<div class="use"><strong>Use case:</strong> you sell a download through the Crypto Downloads plugin. The plugin's records (products, orders, settings) are in the data folder and are always backed up. The files that buyers download are not. Before moving servers you make an Entire site backup with plugin private files included, so that the products still have their files after the restore.</div>
+<p><strong>The size warning.</strong> The Backup page shows how much space these files use right now. Above 200 MB it warns that the backup will be about that big and will need that much free disk space and some time. If they are close to 1 GB it also warns that the backup is too big for the upload form (restoring it from the saved-backups list still works). If the backup folder does not have enough free disk space, the backup stops with a message and leaves nothing behind.</p>
+<p><strong>If you leave them out:</strong> after a restore the plugin knows about the files but they are gone, so paid or protected downloads fail until you upload the files again under Plugins &gt; Files. Restored plugin files are set to owner-only again.</p>
+</div>
+
+<h2>5. Making and restoring a backup, step by step</h2>
+<h3>Make a backup</h3>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Backup</strong> and read the table at the top once; it lists what each kind holds.</li>
+<li>Choose <em>What to back up</em> (Data only, Entire site, or Everything).</li>
+<li>Choose whether to include the admin login file and plugin private files. Leave both off unless you need them.</li>
+<li>Press <strong>Create backup now</strong>. The file appears under <em>Saved backups</em> with its size, date and a line saying what is inside.</li>
+<li>Press <strong>Download</strong> and keep a copy away from the server.</li>
+</ol>
+
+<h3>Restore a backup</h3>
+<ol class="steps">
+<li>Under <em>Saved backups</em> press <strong>Restore</strong> next to the file. To use a file from your computer, use <em>Restore from a file on your computer</em> (a <code>.tar.gz</code> made by this page, up to 1 GB).</li>
+<li>Type <code>RESTORE</code> to confirm and press the button.</li>
+<li>VibePress opens the file and checks it. If it contains <code>brand.json</code>, that is checked first: if the file is damaged, too large (over 512 KB) or holds an unsafe address, the restore stops with the message <em>nothing was changed</em>.</li>
+<li>It saves a <code>prerestore-</code> safety copy of the current state.</li>
+<li>It copies the files in the backup over the current ones and keeps their original file times. Files that are not in the backup are left alone, nothing is deleted.</li>
+<li>It writes the restored <code>brand.json</code> (the previous one is kept as <code>brand.json.prev</code>) and rebuilds the branded pages and the section lists from it.</li>
+<li>The app restarts. After a few seconds reload the Backup page, and hard-refresh your browser to see the restored look. The <em>Restored</em> page tells you what happened: whether the look was restored, whether the pages were rebuilt, and any settings the site ignores.</li>
+</ol>
+<div class="tip"><strong>Older backups still work.</strong> A backup made before 0.7.4 has no <code>brand.json</code>. It restores as before, your current look is kept, and the pages are rebuilt from it. The saved-backups list marks these files <em>no brand.json (made before 0.7.4)</em>.</div>
+
+<h2>6. Moving to a new server</h2>
+<div class="use"><strong>Use case:</strong> your site runs on an old VPS and you are moving to a new one with the same VibePress version or newer.</div>
+<ol class="steps">
+<li>On the old server make an <strong>Entire site</strong> backup (or <strong>Everything</strong> if you host app downloads). Include the plugin private files if you use a shop plugin. Include the admin login file if you want to keep your password and authenticator. Download the file.</li>
+<li>On the new server install VibePress as usual (<code>sudo bash install.sh</code>) with your domain, and point the domain's A record at the new server. The installer creates the <code>.env</code> file, the Nginx site and the HTTPS certificate, which are not part of a backup.</li>
+<li>Sign in on the new server, go to <strong>Admin &gt; Backup</strong>, and use <em>Restore from a file on your computer</em> with the file you downloaded. (A file over 1 GB cannot be uploaded here: copy it into the new server's backup folder, normally <code>/var/www/vibepress/backups</code>, and restore it from the saved-backups list. The file must be readable by the user VibePress runs as, and its name must end in <code>.tar.gz</code>.)</li>
+<li>When the app is back, check the home page, the menu, a section page and one of your pictures. Reinstall nothing: the installed plugins and their data came back with the data folder.</li>
+</ol>
+<p>This sequence is tested: the test suite backs up a customised install, deletes it, installs a fresh one with a different look, restores, and checks that the site is the same file for file.</p>
+
+<h2>7. Limits and good habits</h2>
+<ul>
+<li><strong>Same disk.</strong> Backups are stored on the server itself. Download copies regularly and keep them elsewhere.</li>
+<li><strong>Private files.</strong> Backup files are readable only by the app's user. Treat downloaded ones as private, especially those with the admin login file.</li>
+<li><strong>Upload limit.</strong> The upload form accepts files up to 1 GB.</li>
+<li><strong>Restore does not delete.</strong> It overwrites files that are in the backup and leaves everything else. Restoring onto a server that has other content mixes the two.</li>
+<li><strong>Automatic backups</strong> are Data only and the newest 7 are kept. Your own backups and <code>prerestore-</code> copies stay until you delete them.</li>
+<li><strong>Update copies.</strong> <code>update.sh</code> also saves its own <code>before-update-...tar.gz</code> in the same folder before each update. It includes the <code>.env</code> file, and it is in a different layout, so the Backup page lists it but cannot restore it. To use one, unpack it by hand on the server: <code>sudo tar xzf before-update-YYYYMMDD-HHMM.tar.gz -C /var/www/vibepress</code>.</li>
+<li><strong>By hand.</strong> <code>docs/CHEATSHEET.md</code> has a one-line <code>tar</code> command that also saves the <code>.env</code> file, which Admin &gt; Backup never does.</li>
+</ul>
+
+<h2>8. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>brand.json in this backup is damaged / is too large / was refused ... nothing was changed</td><td>The saved look in the file cannot be trusted. Nothing was overwritten and no safety copy was made.</td><td>Use another backup. If you know the file is yours, repair <code>brand.json</code> inside it, or restore without it.</td></tr>
+<tr><td>This backup file is empty: it contains no files</td><td>The file was made while the server's <code>tar</code> program was failing (older versions).</td><td>Make a new backup with this version and use that.</td></tr>
+<tr><td>This does not look like a VibePress backup. It contains: ...</td><td>The file holds something other than <code>brand.json</code> and the folders <code>site</code> and <code>data</code>.</td><td>Use a file made by this page. For a <code>before-update-</code> file, unpack it by hand (section 7).</td></tr>
+<tr><td>The backup contains links, so it was refused</td><td>Links inside a backup could point outside the site, so they are never restored.</td><td>Make a fresh backup from a clean source.</td></tr>
+<tr><td>Not enough free disk space for the plugin private files</td><td>The backup folder lacks room for the files plus a margin.</td><td>Delete old backups, or make the backup without plugin private files.</td></tr>
+<tr><td>The pages could not be rebuilt automatically</td><td>The restore worked, but <code>render-site.js</code> failed.</td><td>Run <code>cd /var/www/vibepress/app &amp;&amp; node render-site.js</code> and read what it says.</td></tr>
+<tr><td>Some look settings are ignored by the site</td><td>For example a colour that is not a hex colour. They were restored but the renderer skips them.</td><td>Fix them in Admin &gt; Theme or Menu.</td></tr>
+</tbody></table></div>
+
+<h2>9. Quick answers</h2>
+<ul>
+<li><strong>Which one should I make before changing my theme or menu?</strong> Data only.</li>
+<li><strong>Which one for moving to a new server?</strong> Entire site (or Everything with your app downloads), with plugin private files if you use them.</li>
+<li><strong>Does a backup include my site name and colours?</strong> Yes, every kind includes <code>brand.json</code> since 0.7.4.</li>
+<li><strong>Does it include my pictures?</strong> Only Entire site and Everything do.</li>
+<li><strong>Does it include my HTTPS certificate or <code>.env</code>?</strong> No. The installer on a new server makes those.</li>
+<li><strong>Can I undo a restore?</strong> Yes: restore the <code>prerestore-</code> file. A restored look can also be undone with the <em>Undo</em> button in Admin &gt; Theme or Layout, because the previous <code>brand.json</code> is kept as <code>brand.json.prev</code>.</li>
+</ul>
+</main>
+<footer><div class="in">VibePress documentation &middot; Backup and restore &middot; version 0.7.4 &middot; <a href="index.html">All documentation</a></div></footer>
+</body>
+</html>

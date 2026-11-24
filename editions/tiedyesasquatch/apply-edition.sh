@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Apply the TieDyeSasquatch edition to an installed VibePress:   sudo bash editions/tiedyesasquatch/apply-edition.sh
-# An edition is only a brand.json plus a few site files (pictures, signpost page). The VibePress program files are
+# An edition is only a brand.json plus a few site files (signpost page, and pictures if it ships any). The VibePress program files are
 # untouched, so the site keeps receiving ordinary VibePress updates (update.sh keeps brand.json and shared/img).
 # Options:  --reset-brand   put the edition's brand.json back (default: applied once, then your edits are kept)
 set -euo pipefail
@@ -26,10 +26,14 @@ fi
 DOMAIN="$(node -e 'try{process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).domain||"")}catch(e){}' "$DIR/brand.json")"
 BNAME="$(node -e 'try{process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).name||"")}catch(e){}' "$DIR/brand.json")"
 
-say "Site files (pictures and signpost page)"
+say "Site files (signpost page, and pictures if the edition ships any)"
 mkdir -p "$DIR/site/shared/img" "$DIR/site/signpost"
-if [ "$FIRST" = 1 ] || [ "$RESET" = 1 ]; then cp -a "$HERE/site-overlay/shared/img/." "$DIR/site/shared/img/"; else
-  for f in "$HERE"/site-overlay/shared/img/*; do [ -e "$DIR/site/shared/img/$(basename "$f")" ] || cp -a "$f" "$DIR/site/shared/img/"; done   # never overwrite pictures you changed
+# This edition ships no pictures: the site keeps whatever is in site/shared/img (the VibePress placeholders, or your own).
+# An edition that does ship pictures puts them in site-overlay/shared/img/; they never overwrite pictures you changed.
+if [ -d "$HERE/site-overlay/shared/img" ]; then
+  if [ "$FIRST" = 1 ] || [ "$RESET" = 1 ]; then cp -a "$HERE/site-overlay/shared/img/." "$DIR/site/shared/img/"; else
+    for f in "$HERE"/site-overlay/shared/img/*; do [ -e "$f" ] || continue; [ -e "$DIR/site/shared/img/$(basename "$f")" ] || cp -a "$f" "$DIR/site/shared/img/"; done
+  fi
 fi
 if [ "$FIRST" = 1 ] || [ "$RESET" = 1 ] || [ ! -f "$DIR/site/signpost/index.html" ]; then
   cp "$HERE/site-overlay/signpost/index.html" "$DIR/site/signpost/index.html"

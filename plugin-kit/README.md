@@ -4,6 +4,7 @@
 * `tests/` the plugin test suites. `node plugin-kit/tests/run-all.js` runs all of them.
 * `vp-plugin.js` the author's tool: `new <id>`, `check <folder>`, `pack <folder>`. Needs only Node.
 * `PLUGIN-AI-PROMPT.md` paste it into an AI, add your idea, and get a ready-to-pack plugin.
+* **Licence:** new plugins start as `AGPL-3.0-or-later` (the same as VibePress). You may choose another licence, such as MIT; see "Choosing a licence for your plugin" in `../docs/PLUGINS.md`.
 * Full guide: `../docs/PLUGINS.md`.
 
 Try it: `node vp-plugin.js pack examples/guestbook` then upload the `.vpplugin` file in Admin > Plugins.

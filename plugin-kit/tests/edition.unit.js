@@ -31,7 +31,7 @@ ok("404: 'Lost in the woods' with the four buttons and the games picture", /Lost
 ok("support: heading, picture, description, both quick buttons and three coins", /Support the projects<\/h1>/.test(sup) && /support\.webp/.test(sup) && /Support TieDyeSasquatch with a tip/.test(sup) && /buymeacoffee\.com\/tiedyesasquatch/.test(sup) && /venmo\.com\/u\/tiedyesasquatch/.test(sup) && ["TON", "BTC", "ETH"].every(c => sup.includes("<h3>" + c + "</h3>")));
 ok("support: second button keeps its purple shadow", /background:var\(--blue\);--c:var\(--purple\)/.test(sup));
 ok("header/footer script: Support in the menu, the support button, the TieDyeSasquatch logo, credit still on", /"label": "Support"/.test(js) && /Support the projects/.test(js) && /"logo": "\/shared\/img\/tools\.webp"/.test(js) && /"credit": true/.test(js));
-ok("signpost page and pictures come with the edition", ex(ED + "/site-overlay/signpost/index.html") && ["games", "3d", "tools", "apps", "blog", "support"].every(n => ex(ED + "/site-overlay/shared/img/" + n + ".webp")) && ex(ED + "/site-overlay/shared/img/og.jpg"));
+ok("the signpost page comes with the edition, and no TieDyeSasquatch pictures are shipped", ex(ED + "/site-overlay/signpost/index.html") && !ex(ED + "/site-overlay/shared/img"));
 ok("edition brand.json is a plain VibePress brand (every key is one render-site.js reads)", ["name", "tagline", "domain", "logo", "colors", "font", "nav", "footer", "sections", "home", "support", "notFound"].every(k => k in B));
 ok("edition links all point at pages the site really has", [].concat(B.nav, ...B.footer.groups.map(g => g.links)).every(l => /^\/(games|other|tools|apps|blog|links|feedback|support)\/$/.test(l.href)));
 
@@ -130,7 +130,7 @@ ok("migrate: running it again refuses (already installed)", (() => { const r = s
 /* later VibePress update on the migrated site keeps the edition */
 const u = spawnSync("bash", [path.join(ROOT, "update.sh")], { env: envFor(o), encoding: "utf8", cwd: ROOT });
 ok("update.sh on the migrated site succeeds", u.status === 0 && /Updated to version/.test(u.stdout), u.stdout.slice(-500) + u.stderr);
-ok("after the update the site is still TieDyeSasquatch (brand, 404, home, pictures)", JSON.parse(rd(N + "/brand.json")).name === "TieDyeSasquatch" && /Lost in the woods/.test(rd(N + "/site/404.html")) && /<h1 class="bubble">TieDyeSasquatch<\/h1>/.test(rd(N + "/site/index.html")) && ex(N + "/site/shared/img/support.webp") && ex(N + "/site/signpost/index.html"));
+ok("after the update the site is still TieDyeSasquatch (brand, 404, home, signpost)", JSON.parse(rd(N + "/brand.json")).name === "TieDyeSasquatch" && /Lost in the woods/.test(rd(N + "/site/404.html")) && /<h1 class="bubble">TieDyeSasquatch<\/h1>/.test(rd(N + "/site/index.html")) && ex(N + "/site/signpost/index.html"));
 ok("after the update the uploads and data are untouched", ex(N + "/site/uploads/pic.png") && rd(N + "/app/data/admin.json").includes("SECRET"));
 
 /* apply-edition: applied once, owner's edits kept, --reset-brand puts it back */
@@ -138,8 +138,8 @@ const b0 = JSON.parse(rd(N + "/brand.json")); b0.tagline = "My own line"; put(N 
 const a2 = spawnSync("bash", [path.join(ED, "apply-edition.sh")], { env: envFor(o), encoding: "utf8", cwd: ROOT });
 ok("apply-edition again keeps the owner's brand.json edits", a2.status === 0 && JSON.parse(rd(N + "/brand.json")).tagline === "My own line", a2.stdout + a2.stderr);
 fs.writeFileSync(N + "/site/shared/img/games.webp", "MINE");
-spawnSync("bash", [path.join(ED, "apply-edition.sh")], { env: envFor(o), encoding: "utf8", cwd: ROOT });
-ok("apply-edition again never overwrites pictures the owner changed", rd(N + "/site/shared/img/games.webp") === "MINE");
+const a2b = spawnSync("bash", [path.join(ED, "apply-edition.sh")], { env: envFor(o), encoding: "utf8", cwd: ROOT });
+ok("apply-edition again never overwrites pictures the owner changed (and works with no pictures in the edition)", a2b.status === 0 && rd(N + "/site/shared/img/games.webp") === "MINE", a2b.stdout + a2b.stderr);
 const a3 = spawnSync("bash", [path.join(ED, "apply-edition.sh"), "--reset-brand"], { env: envFor(o), encoding: "utf8", cwd: ROOT });
 ok("apply-edition --reset-brand puts the edition brand back (old one saved)", a3.status === 0 && /Games to play/.test(JSON.parse(rd(N + "/brand.json")).tagline) && ex(N + "/brand.json.before-edition"));
 

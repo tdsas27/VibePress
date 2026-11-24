@@ -26,19 +26,24 @@ ${all().map(i => { const snip = `![${i.alt.replace(/[\[\]\n]/g, " ")}](/uploads/
 <script src="/shared/admin-copy.js"></script>`, { head: UI });
 
   admin.get("/", (req, res) => res.send(library(req)));
+  const saveImage = async (input, alt) => {                    // shared by this page and the page editor's image button; throws {code: "type" | "read"}
+    const k = Buffer.isBuffer(input) && kind(input);
+    if (!k) throw Object.assign(new Error("type"), { code: "type" });
+    let buf = input, ext = k;
+    if (sharp && k !== "gif") {                                // resize and strip hidden metadata (like GPS) when sharp is installed
+      try { buf = await sharp(input).rotate().resize({ width: 1600, withoutEnlargement: true }).webp({ quality: 82 }).toBuffer(); ext = "webp"; }
+      catch { throw Object.assign(new Error("read"), { code: "read" }); }
+    }
+    const name = crypto.randomBytes(8).toString("hex") + "." + ext;
+    fs.writeFileSync(inside(DIR, name), buf, { mode: 0o644 });
+    if (sharp && ext !== "gif") { try { await sharp(input).rotate().resize({ width: 480, withoutEnlargement: true }).webp({ quality: 75 }).toFile(inside(DIR, name.replace(/\.\w+$/, "") + "-t.webp")); } catch {} }   // small version for teasers
+    store.write("uploads.json", [{ name, alt: String(alt || "").slice(0, 150), created: new Date().toISOString(), size: buf.length }].concat(all()));
+    return { name, url: "/uploads/" + name };
+  };
   admin.post("/upload", (req, res, next) => up.single("image")(req, res, err => err ? res.status(400).send(library(req, err.code === "LIMIT_FILE_SIZE" ? "That image is over 8 MB." : "Upload failed.")) : next()),
     verifyCsrf, async (req, res) => {
-      const f = req.file, k = f && kind(f.buffer);
-      if (!k) return res.status(400).send(library(req, "Please choose a JPG, PNG, WebP or GIF image."));
-      let buf = f.buffer, ext = k;
-      if (sharp && k !== "gif") {                                // resize and strip hidden metadata (like GPS) when sharp is installed
-        try { buf = await sharp(f.buffer).rotate().resize({ width: 1600, withoutEnlargement: true }).webp({ quality: 82 }).toBuffer(); ext = "webp"; }
-        catch { return res.status(400).send(library(req, "That image could not be read.")); }
-      }
-      const name = crypto.randomBytes(8).toString("hex") + "." + ext;
-      fs.writeFileSync(inside(DIR, name), buf, { mode: 0o644 });
-      if (sharp && ext !== "gif") { try { await sharp(f.buffer).rotate().resize({ width: 480, withoutEnlargement: true }).webp({ quality: 75 }).toFile(inside(DIR, name.replace(/\.\w+$/, "") + "-t.webp")); } catch {} }   // small version for teasers
-      store.write("uploads.json", [{ name, alt: String(req.body.alt || "").slice(0, 150), created: new Date().toISOString(), size: buf.length }].concat(all()));
+      try { await saveImage(req.file && req.file.buffer, req.body.alt); }
+      catch (e) { return res.status(400).send(library(req, e.code === "read" ? "That image could not be read." : "Please choose a JPG, PNG, WebP or GIF image.")); }
       res.redirect("/admin/images/");
     });
   admin.post("/delete", verifyCsrf, (req, res) => {
@@ -46,5 +51,26 @@ ${all().map(i => { const snip = `![${i.alt.replace(/[\[\]\n]/g, " ")}](/uploads/
     if (/^[0-9a-f]{16}\.(jpg|png|webp|gif)$/.test(n)) { try { fs.unlinkSync(inside(DIR, n)); } catch {} try { fs.unlinkSync(inside(DIR, n.replace(/\.\w+$/, "") + "-t.webp")); } catch {} store.write("uploads.json", all().filter(i => i.name !== n)); }
     res.redirect("/admin/images/");
   });
-  return { admin };
+  // Add-only import used by Admin > Content (content bundles). Undo removes a picture only while it is unchanged and no page, post or app uses it.
+  const sha = b => crypto.createHash("sha256").update(b).digest("hex");
+  const used = name => {
+    const pd = process.env.VP_POSTS_DIR || path.join(__dirname, "data", "posts"), hay = [JSON.stringify(store.read("pages.json", [])), JSON.stringify(store.read("apps.json", []))];
+    try { for (const f of fs.readdirSync(pd)) if (f.endsWith(".json")) hay.push(fs.readFileSync(inside(pd, f), "utf8")); } catch { /* no posts */ }
+    return hay.some(h => h.includes("/uploads/" + name));
+  };
+  const importer = {
+    url: ref => "/uploads/" + ref,
+    async add(buf, alt) {
+      let r; try { r = await saveImage(buf, alt); } catch (e) { return { ok: false, error: e.code === "read" ? "That image could not be read." : "That is not a JPG, PNG, WebP or GIF picture." }; }
+      return { ok: true, ref: r.name, hash: sha(fs.readFileSync(inside(DIR, r.name))), url: r.url };
+    },
+    remove(ref, hash) {
+      let f; try { f = inside(DIR, ref); } catch { return "missing"; }
+      if (!all().some(i => i.name === ref) || !fs.existsSync(f)) return "missing";
+      if (sha(fs.readFileSync(f)) !== hash || used(ref)) return "changed";
+      fs.rmSync(f, { force: true }); fs.rmSync(inside(DIR, ref.replace(/\.\w+$/, "") + "-t.webp"), { force: true });
+      store.write("uploads.json", all().filter(i => i.name !== ref)); return "removed";
+    }
+  };
+  return { admin, saveImage, importer };
 };

@@ -62,7 +62,7 @@ app.use((req, res, next) => {                        // makes every internal /ad
   next();
 });
 const formParser = express.urlencoded({ extended: false, limit: "300kb" });
-app.use((req, res, next) => req.originalUrl.startsWith(A + "/pages/save") ? next() : formParser(req, res, next));   // big page forms use their own larger parser
+app.use(formParser);
 
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: "Too many attempts. Wait 15 minutes." });
 const verifyCsrf = (req, res, next) => safeEq((req.body && req.body._csrf) || "", csrf(req)) ? next()
@@ -98,7 +98,7 @@ r.post("/verify", limiter, verifyCsrf, (req, res) => {
   }
   if (ok) {
     req.session = { ok: true, at: Date.now(), csrf: token() };
-    res.cookie("tds_admin", A, { maxAge: SESSION_MS, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production", httpOnly: false });   // only the signed-in browser gets this; it just holds the dashboard address
+    res.cookie("tds_admin", A, { maxAge: SESSION_MS, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production", httpOnly: false });   // NOT a login cookie (the session is the separate httpOnly "tds_admin" session above); this one only holds the dashboard address so the shared header script can show a Dashboard link. It cannot sign anyone in. Only the signed-in browser gets this; it just holds the dashboard address
     return res.redirect("/admin/");
   }
   s.tries = (s.tries || 0) + 1;
@@ -107,7 +107,7 @@ r.post("/verify", limiter, verifyCsrf, (req, res) => {
 });
 
 r.get("/", requireAuth, (req, res) => {
-  const tiles = [["✍️", "Blog", "var(--purple)", "/admin/blog/"], ["🔗", "Links", "var(--blue)", "/admin/links/"], ["💬", "Feedback", "var(--green)", "/admin/feedback/"], ["📣", "Social posts", "var(--orange)", "/admin/social/"], ["📱", "Apps", "var(--red)", "/admin/apps/"], ["🛡️", "Firewall", "var(--yellow)", "/admin/firewall/"], ["💾", "Backup", "var(--green)", "/admin/backup/"], ["📝", "Pages", "var(--blue)", "/admin/pages/"], ["🦶", "Footer", "var(--orange)", "/admin/site/footer"], ["🔎", "SEO", "var(--green)", "/admin/site/seo"], ["📈", "Traffic", "var(--blue)", "/admin/traffic/"], ["🏷️", "Site name", "var(--yellow)", "/admin/site/name"], ["🧭", "Menu", "var(--purple)", "/admin/menu/"], ["🎨", "Theme", "var(--orange)", "/admin/theme/"], ["🧩", "Plugins", "var(--green)", "/admin/plugins/"], ["🗂️", "Sections", "var(--green)", "/admin/sections/"], ["📐", "Layout", "var(--blue)", "/admin/layout/"], ["⚙️", "Settings", "var(--purple)", "/admin/settings/"], ["🚧", "Maintenance", "var(--red)", "/admin/maintenance/"], ["⬆️", "Updates", "var(--red)", "/admin/updates/"], ["📜", "Changelog", "var(--yellow)", "/admin/changelog/"]]
+  const tiles = [["✍️", "Blog", "var(--purple)", "/admin/blog/"], ["🔗", "Links", "var(--blue)", "/admin/links/"], ["💬", "Feedback", "var(--green)", "/admin/feedback/"], ["📣", "Social posts", "var(--orange)", "/admin/social/"], ["📱", "Apps", "var(--red)", "/admin/apps/"], ["🛡️", "Firewall", "var(--yellow)", "/admin/firewall/"], ["💾", "Backup", "var(--green)", "/admin/backup/"], ["📝", "Pages", "var(--blue)", "/admin/pages/"], ["📥", "Content", "var(--orange)", "/admin/content/"], ["🦶", "Footer", "var(--orange)", "/admin/site/footer"], ["🔎", "SEO", "var(--green)", "/admin/site/seo"], ["🔍", "Search", "var(--blue)", "/admin/search/"], ["🔐", "Security contact", "var(--red)", "/admin/site/security"], ["📈", "Traffic", "var(--blue)", "/admin/traffic/"], ["🏷️", "Site name", "var(--yellow)", "/admin/site/name"], ["🧭", "Menu", "var(--purple)", "/admin/menu/"], ["🎨", "Theme", "var(--orange)", "/admin/theme/"], ["🧩", "Plugins", "var(--green)", "/admin/plugins/"], ["🗂️", "Sections", "var(--green)", "/admin/sections/"], ["📐", "Layout", "var(--blue)", "/admin/layout/"], ["⚙️", "Settings", "var(--purple)", "/admin/settings/"], ["🚧", "Maintenance", "var(--red)", "/admin/maintenance/"], ["⬆️", "Updates", "var(--red)", "/admin/updates/"], ["📜", "Changelog", "var(--yellow)", "/admin/changelog/"]]
     .map(([i, n, c, href]) => `<li>${href ? `<a class="card" href="${href}"` : '<div class="card"'} style="--c:${c}"><span class="ico">${i}</span><h2>${n}</h2><p>${href === "/admin/maintenance/" && maint.isOn() ? "ON: site closed" : href ? "Open" : "Coming next"}</p>${href ? "</a>" : "</div>"}</li>`).join("");
   res.send(page("Dashboard", `${h1("Dashboard")}${maint.isOn() ? '<p class="err">🚧 Maintenance mode is ON: visitors see your closed-site message. <a href="/admin/maintenance/">Manage</a></p>' : ""}<p style="color:var(--muted)">You are signed in. Pick a section to manage.</p><ul class="grid">${tiles}</ul><form method="post" action="/admin/logout" style="margin-top:2rem">${hidden(req)}<button>Sign out</button></form>`));
 });
@@ -142,8 +142,10 @@ r.use("/social", requireAuth, social.admin);
 const bk = require("./backup")({ page, h1, esc, hidden, verifyCsrf });
 r.use("/backup", requireAuth, bk.admin);
 bk.start();
-const pages = require("./pages")({ page, h1, esc, hidden, verifyCsrf });
+const pages = require("./pages")({ page, h1, esc, hidden, verifyCsrf, imagesApi: images });
 r.use("/pages", requireAuth, pages.admin);
+const content = require("./content")({ page, h1, esc, hidden, verifyCsrf, importers: { blog: blog.importer, links: links.importer, apps: apps.importer, pages: pages.importer, images: images.importer } });   // add-only content bundles: Admin > Content
+r.use("/content", requireAuth, content.admin);
 const menu = require("./menu")({ page, h1, esc, hidden, verifyCsrf });
 r.use("/menu", requireAuth, menu.admin);
 const theme = require("./theme")({ page, h1, esc, hidden, verifyCsrf });
@@ -153,6 +155,8 @@ const plugins = require("./plugins")({ page, h1, esc, hidden, verifyCsrf, siteIn
 r.use("/plugins", requireAuth, plugins.admin);
 app.use("/x-api", plugins.pub);
 const site = require("./site")({ page, h1, esc, hidden, verifyCsrf, pagesApi: pages, SITE_URL });
+const search = require("./search")({ page, h1, esc, hidden, verifyCsrf, SITE_URL, publish: () => site.publishFooter() });   // site search: Admin > Search, /search-index.json and /search/
+r.use("/search", requireAuth, search.admin);
 const updater = require("./updater")({ page, h1, esc, hidden, verifyCsrf });
 r.use("/updates", requireAuth, updater.admin);
 const sections = require("./sections")({ page, h1, esc, hidden, verifyCsrf });
@@ -165,6 +169,7 @@ const changelog = require("./changelog")({ page, h1, esc, hidden, verifyCsrf });
 r.use("/changelog", requireAuth, changelog.admin);
 r.use("/site", requireAuth, site.admin);
 site.start();
+search.start();
 maint.start();
 app.use(A, r);
 app.use((req, res) => res.status(404).send(page("Not found", "<p>Not found.</p>")));

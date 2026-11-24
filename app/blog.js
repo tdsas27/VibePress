@@ -6,12 +6,12 @@ const sanitizeHtml = require("sanitize-html");
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld }) => {
   const brand = require("./brand");
-  const DIR = path.join(__dirname, "data", "posts");
+  const DIR = process.env.VP_POSTS_DIR || path.join(__dirname, "data", "posts");
   fs.mkdirSync(DIR, { recursive: true, mode: 0o700 });
   const SITE = process.env.SITE_URL || "http://localhost";
 
   const slugify = s => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
-  const file = slug => path.join(DIR, slug + ".json");
+  const file = slug => inside(DIR, String(slug) + ".json");   // refuses "..", slashes and anything outside the posts folder
   const get = slug => { if (!/^[a-z0-9-]+$/.test(slug)) return null; try { return JSON.parse(fs.readFileSync(file(slug), "utf8")); } catch { return null; } };
   const all = () => fs.readdirSync(DIR).filter(f => f.endsWith(".json"))
     .map(f => { try { return JSON.parse(fs.readFileSync(inside(DIR, f), "utf8")); } catch { return null; } }).filter(Boolean)
@@ -103,5 +103,21 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld }) => {
     res.redirect("/admin/blog/");
   });
 
-  return { pub, admin };
+  // Add-only import used by Admin > Content (content bundles). Never replaces a post: the file is created with the "wx" flag, which fails if it exists.
+  const sha = o => require("crypto").createHash("sha256").update(JSON.stringify(o)).digest("hex");
+  const hashOf = p => sha([p.title, p.body, p.tags || [], p.status]);
+  const importer = {
+    max: 80, exists: slug => !!get(slug), url: ref => "/blog/" + ref,
+    add(it) {
+      const now = new Date().toISOString(), published = it.status === "published";
+      const rec = { title: String(it.title).trim().slice(0, 140), slug: String(it.slug), status: published ? "published" : "draft", body: String(it.body).slice(0, 200000), tags: (it.tags || []).slice(0, 10), published: published ? (it.published || now) : null, updated: now };
+      if (!/^[a-z0-9-]{1,80}$/.test(rec.slug)) return { ok: false, error: "That is not a usable address name." };
+      if (!rec.title || !rec.body.trim()) return { ok: false, error: "A title and some text are required." };
+      try { fs.writeFileSync(file(rec.slug), JSON.stringify(rec, null, 2), { mode: 0o600, flag: "wx" }); }
+      catch (e) { return { ok: false, error: e.code === "EEXIST" ? "That address is already used by another post." : "The post could not be written." }; }
+      return { ok: true, ref: rec.slug, hash: hashOf(rec), url: "/blog/" + rec.slug };
+    },
+    remove(ref, hash) { const p = get(ref); if (!p) return "missing"; if (hashOf(p) !== hash) return "changed"; fs.unlinkSync(file(ref)); return "removed"; }
+  };
+  return { pub, admin, importer };
 };

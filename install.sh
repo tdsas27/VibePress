@@ -2,7 +2,8 @@
 # VibePress installer for Ubuntu 22.04 / 24.04.
 # Run from the unpacked folder:   sudo bash install.sh
 # Optional (skip the questions):  sudo DOMAIN=example.com EMAIL=me@example.com SITE_NAME="My Site" bash install.sh
-# Optional: VP_NOTIFY_INSTALL=yes|no  skips the one-time "let the developer know" question below.
+# Optional: VP_NOTIFY_INSTALL=yes|no  answers the one-time "let the developer know" question below.
+#   The note is OPT-IN: nothing is sent unless you answer yes (or set VP_NOTIFY_INSTALL=yes). The default is no.
 set -euo pipefail
 
 say()  { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
@@ -54,18 +55,29 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y nginx certbot python3-certbot-nginx curl ca-certificates gnupg openssl rsync tar unzip
 
-node_major() { if command -v node >/dev/null 2>&1; then node -p 'process.versions.node.split(".")[0]'; else echo 0; fi; }
-if [ "$(node_major)" -lt 20 ]; then
+# VibePress needs Node.js 20.19 or newer (the one place this is explained is "Node.js version" in README.md).
+node_ok() { if command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=19)?0:1)' 2>/dev/null; then echo 1; else echo 0; fi; }
+if [ "$(node_ok)" != 1 ]; then
   say "Installing Node.js"
   apt-get install -y nodejs npm || true
-  if [ "$(node_major)" -lt 20 ]; then
-    say "Ubuntu's own Node.js is older than 20, so using Node.js 22 from NodeSource"
-    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  if [ "$(node_ok)" != 1 ]; then
+    say "Ubuntu's own Node.js is older than 20.19, so using Node.js 22 from NodeSource"
+    # Nothing is piped into a shell: fetch NodeSource's signing key, check it is the expected key, then add a signed apt repository (apt checks every package against it).
+    NODESOURCE_KEY_FPR="${NODESOURCE_KEY_FPR:-6F71F525282841EEDAF851B42F59B5F99B1BE0B4}"
+    install -d -m 0755 /etc/apt/keyrings
+    KEYTMP="$(mktemp)"
+    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o "$KEYTMP" || die "Could not download the NodeSource signing key. Install Node.js 20.19 or newer yourself, then run this installer again."
+    GOT_FPR="$(gpg --show-keys --with-colons "$KEYTMP" 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')"
+    if [ "$GOT_FPR" != "$NODESOURCE_KEY_FPR" ]; then rm -f "$KEYTMP"; die "The NodeSource signing key did not match the expected fingerprint (got: ${GOT_FPR:-none}). Nothing was installed. Install Node.js 20.19 or newer yourself, then run this installer again."; fi
+    gpg --dearmor < "$KEYTMP" > /etc/apt/keyrings/nodesource.gpg && rm -f "$KEYTMP"
+    chmod 0644 /etc/apt/keyrings/nodesource.gpg
+    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" > /etc/apt/sources.list.d/nodesource.list
+    apt-get update -y
     apt-get install -y nodejs
   fi
 fi
 command -v npm >/dev/null 2>&1 || apt-get install -y npm
-[ "$(node_major)" -ge 20 ] || die "Could not install Node.js 20 or newer. Install it yourself, then run this installer again."
+[ "$(node_ok)" = 1 ] || die "Could not install Node.js 20.19 or newer. Install it yourself, then run this installer again."
 echo "Using Node.js $(node -v)"
 
 say "Copying VibePress into $DIR"
@@ -74,6 +86,7 @@ rsync -a --exclude node_modules --exclude .env --exclude data "$SRC/app/" "$DIR/
 rsync -a "$SRC/templates/" "$DIR/templates/"
 cp "$SRC/VERSION" "$DIR/VERSION" 2>/dev/null || true
 cp "$SRC/CHANGELOG.md" "$DIR/CHANGELOG.md" 2>/dev/null || true
+cp "$SRC/LICENSE.txt" "$SRC/THIRD-PARTY-LICENSES.md" "$DIR/" 2>/dev/null || true
 rsync -a "$DIR/templates/static/" "$DIR/site/"
 mkdir -p "$DIR"/site/{games,other,tools,apps,uploads,downloads} "$DIR/app/data"
 touch "$DIR/app/data/nginx-firewall.conf"
@@ -201,18 +214,20 @@ fi
 
 notify_install() {   # a disclosed, skippable one-time note to the VibePress developer; never silent, never required
   local to="sasquatch@tiedyesasquatch.online" answer="${VP_NOTIFY_INSTALL:-}"
+  answer="$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]')"   # VP_NOTIFY_INSTALL=YES works too; only "yes" sends
   say "One last thing"
-  echo "VibePress can send a one-time note to its developer ($to): this site's domain, its public IP address, and the"
+  echo "Optional: VibePress can send a one-time note to its developer ($to): this site's domain, its public IP address, and the"
   echo "VibePress version, so they know where VibePress is running. Nothing else is sent, and nothing is sent later."
+  echo "It is off unless you say yes."
   if [ -z "$answer" ]; then
     if [ -r /dev/tty ]; then
-      read -r -p "Send this one-time note? [Y/n]: " ans </dev/tty || ans="n"
-      case "$ans" in [nN]*) answer="no" ;; *) answer="yes" ;; esac
+      read -r -p "Send this one-time note? [y/N]: " ans </dev/tty || ans="n"
+      case "$ans" in [yY]|[yY][eE][sS]) answer="yes" ;; *) answer="no" ;; esac   # opt-in: Enter, anything else, or a failed read means no
     else
       answer="no"   # no terminal to ask in (e.g. an unattended/scripted install): default to NOT sending, never send silently
     fi
   fi
-  [ "$answer" = "yes" ] || { echo "Not sending it. (You can run it later: VP_NOTIFY_INSTALL=yes bash install.sh, or just email $to yourself.)"; return 0; }
+  [ "$answer" = "yes" ] || { echo "Not sending it. (If you change your mind, email $to yourself, or set VP_NOTIFY_INSTALL=yes on a future install.)"; return 0; }
   local ip ver msg
   ip="$(curl -fsS --max-time 4 https://api.ipify.org 2>/dev/null || echo unknown)"
   ver="$(cat "$SRC/VERSION" 2>/dev/null || echo unknown)"

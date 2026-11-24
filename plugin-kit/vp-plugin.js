@@ -30,6 +30,6 @@ else if (cmd === "pack" && arg) {
   if (!/^[a-z][a-z0-9-]{2,29}$/.test(arg)) die("The id must be 3-30 lowercase letters, digits or hyphens, starting with a letter.");
   const to = path.resolve(arg); if (fs.existsSync(to)) die(`${to} already exists.`);
   fs.cpSync(path.join(__dirname, "examples", "hello-world"), to, { recursive: true });
-  const f = path.join(to, "plugin.json"), m = JSON.parse(fs.readFileSync(f, "utf8")); m.id = arg; m.name = arg.replace(/-/g, " ").replace(/^./, c => c.toUpperCase()); m.author = "Your name"; m.description = "Describe what this plugin does."; fs.writeFileSync(f, JSON.stringify(m, null, 2) + "\n");
+  const f = path.join(to, "plugin.json"), m = JSON.parse(fs.readFileSync(f, "utf8")); m.id = arg; m.name = arg.replace(/-/g, " ").replace(/^./, c => c.toUpperCase()); m.author = "Your name"; m.license = "AGPL-3.0-or-later"; m.description = "Describe what this plugin does."; fs.writeFileSync(f, JSON.stringify(m, null, 2) + "\n");
   say(`\nCreated ${to}\nEdit it (or paste PLUGIN-AI-PROMPT.md into an AI and describe what you want), then:  node vp-plugin.js pack ${arg}`);
 } else say("Usage:\n  node vp-plugin.js new <id>\n  node vp-plugin.js check <folder>\n  node vp-plugin.js pack <folder>");
