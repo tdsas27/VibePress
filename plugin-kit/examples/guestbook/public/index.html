@@ -9,8 +9,9 @@
 <script src="guestbook.js" defer></script>
 </head>
 <body>
+<a class="tds-skip" href="#main">Skip to main content</a>
 <div id="tds-header"></div>
-<main>
+<main id="main" tabindex="-1">
 <h1 class="bubble" style="font-size:clamp(2rem,7vw,3.5rem)">Guestbook</h1>
 <form id="f" class="card" style="--c:var(--blue);display:grid;gap:.7rem;max-width:34rem">
   <label>Your name <input name="name" maxlength="40" required></label>

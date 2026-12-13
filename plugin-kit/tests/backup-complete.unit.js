@@ -12,7 +12,7 @@ const rd = f => fs.readFileSync(f, "utf8");
 const tree = d => { const o = {}; const w = (x, rel) => { for (const e of fs.readdirSync(x, { withFileTypes: true })) { const f = path.join(x, e.name), r = rel ? rel + "/" + e.name : e.name; if (e.isDirectory()) w(f, r); else { let b = fs.readFileSync(f); if (/\.json$/.test(e.name)) b = Buffer.from(b.toString("utf8").replace(/(\d{2}:\d{2}:\d{2})\.\d{3}Z/g, "$1Z")); o[r] = crypto.createHash("sha256").update(b).digest("hex"); } } }; if (fs.existsSync(d)) w(d, ""); return o; };   // a tar archive stores times to the second, so "updated" dates in the lists are compared to the second
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const diff = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k]).slice(0, 6).join(", ");
-const FILES = ["backup.js", "untar.js", "targz.js", "safepath.js", "brandfile.js", "brandcheck.js", "render-site.js", "ui.js", "brand.js"];
+const FILES = ["backup.js", "untar.js", "targz.js", "safepath.js", "brandfile.js", "brandcheck.js", "render-site.js", "ui.js", "brand.js", "sectionlist.js"];
 
 /* An "install" is a folder like /var/www/vibepress: app/ (the files backup.js needs), templates/, site/, brand.json, backups/. */
 const install = (name, brand) => {

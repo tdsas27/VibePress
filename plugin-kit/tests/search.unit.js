@@ -142,7 +142,7 @@ const settle = async () => { for (let i = 0; i < 400; i++) { await new Promise(r
   ok("robots.txt keeps the results page out of Google", /Disallow: \/search\//.test(rd(path.join(S, "robots.txt"))));
   ok("the shared script and its style exist in the release", fs.existsSync(path.join(ROOT, "templates/static/shared/search.js")) && /tds-search/.test(rd(path.join(ROOT, "templates/shared/tds.base.css"))) && /addSearch/.test(rd(path.join(ROOT, "templates/shared/tds.template.js"))));
   ok("the client script builds results with textContent, never innerHTML, and only follows addresses on this site", !/innerHTML|insertAdjacentHTML|document\.write|eval\(/.test(rd(path.join(ROOT, "templates/static/shared/search.js"))) && /\^\\\//.test(rd(path.join(ROOT, "templates/static/shared/search.js"))));
-  ok("the search page name is reserved so a page cannot be made over it", /RESERVED = \[[^\]]*"search"/.test(rd(path.join(APP, "pages.js"))));
+  ok("the search page name is reserved so a page cannot be made over it", /FIXED = \[[^\]]*"search"/.test(rd(path.join(APP, "pages.js"))));
   res = await call("GET", "/");
   ok("the admin page shows the counts, the notes and the skipped files with their reasons, escaped", /pages/.test(res.body) && /password-protected/.test(res.body) && /Files that could not be searched/.test(res.body) && /Rebuild the index now/.test(res.body) && !/<button disabled>Rebuild/.test(res.body));
 
@@ -162,7 +162,7 @@ const settle = async () => { for (let i = 0; i < 400; i++) { await new Promise(r
   const posts = search.admin.stack.filter(l => l.m === "POST");
   ok("every POST route checks the forgery token first", posts.length === 2 && posts.every(l => l.fns[0] === vc), posts.map(l => l.p).join());
   const srv = rd(path.join(APP, "server.js"));
-  ok("the admin page is mounted behind the sign-in check, has a dashboard tile, and the module is started", /r\.use\("\/search", requireAuth, search\.admin\)/.test(srv) && /"\/admin\/search\/"/.test(srv) && /search\.start\(\)/.test(srv));
+  ok("the admin page is mounted behind the sign-in check, has a dashboard tile, and the module is started", /r\.use\("\/search", requireAuth, search\.admin\)/.test(srv) && /"\/admin\/search\/"/.test(require("fs").readFileSync(require("path").join(__dirname, "..", "..", "app", "adminnav.js"), "utf8")) && /search\.start\(\)/.test(srv));
   res = await call("POST", "/save", { body: { enabled: "1", show_home: "1", extra: "/" + "a".repeat(200) } });
   ok("an over-long address is refused", res.code === 400);
   ok("nothing the admin page prints for an odd file name can run as HTML", await (async () => { W(path.join(S, "files", "a<img src=x onerror=alert(1)>.pdf"), "x"); await save({ enabled: "1", show_home: "1", pdf: "1" }); await settle(); await search.rebuild(true); const p = await call("GET", "/"); return !/<img src=x/.test(p.body) && /&lt;img|%3Cimg/.test(p.body); })());

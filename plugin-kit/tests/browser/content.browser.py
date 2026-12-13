@@ -43,7 +43,7 @@ with sync_playwright() as p:
     pg.goto(B + "/admin/content/")
     ok("the Content page loads with an upload form", pg.locator("input[type=file]").count() == 1)
     spec = api.get(B + "/admin/content/spec"); schema = api.get(B + "/admin/content/schema.json"); ctxp = api.get(B + "/admin/content/context.json")
-    ok("the specification, the JSON Schema and the context pack download", spec.ok and "VibePress content bundle" in spec.text() and schema.ok and "$defs" in schema.text() and ctxp.ok)
+    ok("the specification, the JSON Schema and the context pack download", spec.ok and "VIBEPRESS CONTENT BUNDLE SPECIFICATION" in spec.text() and "attachment" in spec.headers.get("content-disposition", "") and spec.headers.get("content-type", "").startswith("text/plain") and schema.ok and "$defs" in schema.text() and ctxp.ok)
     cj = ctxp.json()
     ok("the context pack lists what exists (so an AI avoids duplicates) and the page destinations", any(x["slug"] == "taken" for x in cj["existing"]["pages"]) and any(x["slug"] == "mine" for x in cj["existing"]["posts"]) and {d["key"] for d in cj["page_destinations"]} >= {"root", "tools"}, cj)
 
@@ -70,7 +70,8 @@ with sync_playwright() as p:
     ok("no form token means no upload (403)", upload(mkzip(FILES), tok="wrong").status == 403)
 
     # ---- good upload: nothing goes live until ticked
-    r = upload(mkzip(FILES)); ok("a good bundle is accepted and goes to the checklist", r.status in (302, 303) and "/admin/content/bundle/bakery-launch" in r.headers.get("location", ""), (r.status, r.headers))
+    ZIP1 = mkzip(FILES)                                          # the very same bytes are re-uploaded later (zip timestamps would otherwise differ)
+    r = upload(ZIP1); ok("a good bundle is accepted and goes to the checklist", r.status in (302, 303) and "/admin/content/bundle/bakery-launch" in r.headers.get("location", ""), (r.status, r.headers))
     s = state()
     ok("uploading adds NOTHING to the site", len(s["pages"]) == 1 and len(s["posts"]) == 1 and not s["links"] and not s["apps"] and not s["uploads"])
     pg.goto(B + "/admin/content/bundle/bakery-launch")
@@ -104,11 +105,19 @@ with sync_playwright() as p:
     ok("every import was logged", sum(1 for x in s["log"] if x["action"] == "imported") >= 7, len(s["log"]))
 
     # ---- re-upload is safe
-    r = upload(mkzip(FILES)); loc = r.headers.get("location", "")
+    r = upload(ZIP1); loc = r.headers.get("location", "")
     ok("uploading the same file again changes nothing", "already%20uploaded" in loc and len(state()["pages"]) == len(s["pages"]), loc)
     more = dict(FILES); more["manifest.json"] = manifest(GOOD_ITEMS + [{"id": "extra", "type": "link", "title": "Extra", "url": "https://example.org/"}])
     r = upload(mkzip(more)); loc = r.headers.get("location", "")
     ok("a second upload with the same bundle id adds only the new item", "1%20new%20item" in loc, loc)
+
+    # ---- mutual links (two items that link to each other) import fine
+    upload(mkzip({"manifest.json": manifest([{"id": "pa", "type": "page", "title": "Page A", "destination": "tools", "body": "Go to [B]({{item:pb}})"}, {"id": "pb", "type": "post", "title": "Post B", "body": "Back to [A]({{item:pa}})"}], bid="cycle-test")}))
+    pg.goto(B + "/admin/content/bundle/cycle-test?sel=all"); pg.click('button[value=import]'); pg.wait_for_selector("text=Import result")
+    cs = state(); ca = [x for x in cs["pages"] if x["slug"] == "page-a"]; cb = [x for x in cs["posts"] if x and x["slug"] == "post-b"]
+    ok("two items that link to each other are both imported with each other's real address", ca and cb and "/blog/post-b" in ca[0]["content"] and "/tools/page-a/" in cb[0]["body"], (ca, cb))
+    api.post(B + "/admin/content/bundle/cycle-test/undo", form={"_csrf": TOK}); 
+    api.post(B + "/admin/content/bundle/cycle-test/delete", form={"_csrf": TOK})
 
     # ---- address clash on an explicit choice is refused, never overwritten
     r = upload(mkzip({"manifest.json": manifest([{"id": "t2", "type": "page", "title": "Another", "slug": "taken", "destination": "tools", "body": "X"}], bid="clash-test")}))

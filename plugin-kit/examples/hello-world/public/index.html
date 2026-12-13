@@ -9,8 +9,9 @@
 <script src="hello.js" defer></script>
 </head>
 <body>
+<a class="tds-skip" href="#main">Skip to main content</a>
 <div id="tds-header"></div>
-<main>
+<main id="main" tabindex="-1">
 <h1 class="bubble" style="font-size:clamp(2rem,7vw,3.5rem)">Hello from a plugin!</h1>
 <p style="color:var(--muted)">This page lives in a plugin. It cannot see your admin area or cookies, and has no server code.</p>
 <p><button class="btn" id="go" style="--c:var(--purple);border:0;cursor:pointer;font:inherit;font-weight:700">Say hi</button></p>

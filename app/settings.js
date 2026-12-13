@@ -48,7 +48,7 @@ const factory = ({ page, h1, esc, hidden, verifyCsrf, A, SITE_URL }, deps = {}) 
     if (d.v4 && !d.v4.length && d.v6 && !d.v6.length && !d.skipped) f.push(["err", `DNS has no A or AAAA record for ${d.host}. The domain does not point at any server yet.`]);
     return f; };
 
-  const row = (a, label) => `<tr><td><code>${esc(a.addr)}</code></td><td>${esc(label)}</td></tr>`;
+  const row = (a, label) => `<tr><th scope="row"><code>${esc(a.addr)}</code></th><td>${esc(label)}</td></tr>`;
   const view = async (req, msg, ok) => {
     const loc = local(), d = await dnsOf(host()), pub = store.read("server-ips.json", null), fs_ = findings(loc, d, pub);
     const when = pub && pub.at ? new Date(pub.at).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "";
@@ -56,25 +56,25 @@ const factory = ({ page, h1, esc, hidden, verifyCsrf, A, SITE_URL }, deps = {}) 
     const dnsRows = v => v === null ? [`<tr><td colspan="2">DNS did not answer in time.</td></tr>`] : (v || []).map(a => row({ addr: a }, "set in DNS"));
     return page("Settings", `${h1("Settings")}<p><a href="/admin/">&larr; Dashboard</a></p>
 ${msg ? `<p class="err">${esc(msg)}</p>` : ""}${ok ? `<p class="note" style="margin-top:0">${esc(ok)}</p>` : ""}
-<h3 class="cat">Server addresses</h3>
+<h2 class="cat">Server addresses</h2>
 <p class="meta">The addresses of the server this site runs on. IPv4 looks like <code>203.0.113.7</code>; IPv6 looks like <code>2001:db8::7</code>.</p>
 <div class="ipgrid">
-<section><h4>IPv4</h4><p class="meta" style="margin:0 0 .3rem">Seen by the server itself</p>${table(loc.v4.map(a => row(a, `${a.kind} · ${a.nic}`)), "No IPv4 address found on this server.")}
+<section><h3>IPv4</h3><p class="meta" style="margin:0 0 .3rem">Seen by the server itself</p>${table(loc.v4.map(a => row(a, `${a.kind} · ${a.nic}`)), "No IPv4 address found on this server.")}
 <p class="meta" style="margin:.8rem 0 .3rem">Seen from the internet${when ? ` (checked ${esc(when)})` : ""}</p>${table(pub && pub.v4 ? [row({ addr: pub.v4 }, "public")] : [], pub ? "The internet could not reach this server over IPv4 (or the check failed)." : "Not checked yet. Press the button below.")}
 <p class="meta" style="margin:.8rem 0 .3rem">Your domain's A record${d.host ? ` (${esc(d.host)})` : ""}</p>${d.skipped ? '<p class="meta" style="margin:.2rem 0">Your site address is an IP address, not a domain name.</p>' : table(dnsRows(d.v4), "No A record found.")}</section>
-<section><h4>IPv6</h4><p class="meta" style="margin:0 0 .3rem">Seen by the server itself</p>${table(loc.v6.map(a => row(a, `${a.kind} · ${a.nic}`)), "No IPv6 address found on this server.")}
+<section><h3>IPv6</h3><p class="meta" style="margin:0 0 .3rem">Seen by the server itself</p>${table(loc.v6.map(a => row(a, `${a.kind} · ${a.nic}`)), "No IPv6 address found on this server.")}
 <p class="meta" style="margin:.8rem 0 .3rem">Seen from the internet${when ? ` (checked ${esc(when)})` : ""}</p>${table(pub && pub.v6 ? [row({ addr: pub.v6 }, "public")] : [], pub ? "The internet could not reach this server over IPv6 (this is normal if the server has no IPv6)." : "Not checked yet. Press the button below.")}
 <p class="meta" style="margin:.8rem 0 .3rem">Your domain's AAAA record${d.host ? ` (${esc(d.host)})` : ""}</p>${d.skipped ? '<p class="meta" style="margin:.2rem 0">Your site address is an IP address, not a domain name.</p>' : table(dnsRows(d.v6), "No AAAA record found.")}</section>
 </div>
 ${fs_.map(([k, t]) => `<p class="${k === "err" ? "err" : "note"}" style="margin:.6rem 0${k === "err" ? "" : ";"}">${k === "ok" ? "&#10003; " : k === "err" ? "&#9888; " : ""}${esc(t)}</p>`).join("")}
 <form class="inline" method="post" action="/admin/settings/detect">${hidden(req)}<button>Detect public addresses</button></form>
 <p class="meta">This button asks <strong>ipify.org</strong> (a free "what is my address" service) what address it sees you at, once for IPv4 and once for IPv6. Only your server's own address is shared with them, and only when you press the button. The result is kept so you can compare it with DNS.</p>
-<h3 class="cat">This installation</h3>
-<table class="ips"><tbody><tr><td>VibePress version</td><td><code>${esc(currentVersion())}</code> &middot; <a href="/admin/changelog/">what changed</a></td></tr><tr><td>Site address</td><td><code>${esc(SITE_URL)}</code></td></tr><tr><td>Admin address</td><td><code>${esc(A || "/admin")}/</code></td></tr><tr><td>Site name</td><td>${esc(brand.name)}</td></tr><tr><td>Server name</td><td><code>${esc(os.hostname())}</code></td></tr><tr><td>Node.js</td><td><code>${esc(process.version)}</code></td></tr></tbody></table>
-<h3 class="cat">All settings</h3>
-<ul class="grid" style="grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))">${[["🏷️", "Site name", "/admin/site/name"], ["🗂️", "Sections", "/admin/sections/"], ["📐", "Layout and menu", "/admin/layout/"], ["🧭", "Menu links", "/admin/menu/"], ["🎨", "Theme", "/admin/theme/"], ["🦶", "Footer", "/admin/site/footer"], ["🔎", "SEO", "/admin/site/seo"], ["🚧", "Maintenance", "/admin/maintenance/"], ["🛡️", "Firewall", "/admin/firewall/"], ["⬆️", "Updates", "/admin/updates/"], ["📜", "Changelog", "/admin/changelog/"]]
+<h2 class="cat">This installation</h2>
+<table class="ips"><tbody><tr><th scope="row">VibePress version</th><td><code>${esc(currentVersion())}</code> &middot; <a href="/admin/changelog/">what changed</a></td></tr><tr><th scope="row">Site address</th><td><code>${esc(SITE_URL)}</code></td></tr><tr><th scope="row">Admin address</th><td><code>${esc(A || "/admin")}/</code></td></tr><tr><th scope="row">Site name</th><td>${esc(brand.name)}</td></tr><tr><th scope="row">Server name</th><td><code>${esc(os.hostname())}</code></td></tr><tr><th scope="row">Node.js</th><td><code>${esc(process.version)}</code></td></tr></tbody></table>
+<h2 class="cat">All settings</h2>
+<ul class="grid" style="grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))">${[["🏷️", "Site name", "/admin/site/name"], ["🗂️", "Sections", "/admin/sections/"], ["📐", "Layout and menu", "/admin/layout/"], ["🧭", "Menu links", "/admin/menu/"], ["🎨", "Theme", "/admin/theme/"], ["🦶", "Footer", "/admin/site/footer"], ["🔎", "SEO", "/admin/site/seo"], ["🩺", "Link check", "/admin/site/links"], ["🚧", "Maintenance", "/admin/maintenance/"], ["🛡️", "Firewall", "/admin/firewall/"], ["⬆️", "Updates", "/admin/updates/"], ["📜", "Changelog", "/admin/changelog/"]]
   .map(([i, n, h], k) => `<li><a class="card" style="--c:var(--${["purple", "blue", "green", "orange", "red", "yellow"][k % 6]})" href="${h}"><span class="ico">${i}</span><h2>${n}</h2></a></li>`).join("")}</ul>
-<style>.ipgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(19rem,1fr));gap:1.2rem 2rem;max-width:56rem}.ipgrid h4{margin:0 0 .4rem;font-size:1.2rem;color:var(--blue)}table.ips{border-collapse:collapse;max-width:100%}table.ips td{padding:.3rem 1rem .3rem 0;vertical-align:top;border-bottom:1px solid var(--line)}table.ips code{word-break:break-all}</style>`, { head: UI });
+<style>.ipgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(19rem,100%),1fr));gap:1.2rem 2rem;max-width:56rem}.ipgrid h3{margin:0 0 .4rem;font-size:1.2rem;color:var(--blue)}table.ips{border-collapse:collapse;max-width:100%}table.ips td,table.ips th{padding:.3rem 1rem .3rem 0;vertical-align:top;border-bottom:1px solid var(--line)}table.ips code{word-break:break-all}</style>`, { head: UI });
   };
 
   const admin = express.Router();

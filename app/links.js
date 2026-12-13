@@ -15,7 +15,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
     const groups = {};
     all().forEach(l => (groups[l.category || "Other"] = groups[l.category || "Other"] || []).push(l));
     let n = 0;
-    const body = Object.keys(groups).sort().map(cat => `<h3 class="cat">${esc(cat)}</h3><ul class="grid">${groups[cat].map(l =>
+    const body = Object.keys(groups).sort().map(cat => `<h2 class="cat">${esc(cat)}</h2><ul class="grid">${groups[cat].map(l =>
       `<li><a class="card" style="--c:${COLORS[n++ % 6]}" href="/go/${esc(l.slug)}" target="_blank" rel="noopener noreferrer"><h2>${esc(l.title)}</h2><p>${esc(l.description || "")}</p><p class="meta">${esc(host(l.url))}</p></a></li>`).join("")}</ul>`).join("");
     res.set("Cache-Control", "public, max-age=60");
     res.send(page("Links", `${h1("Links")}<p class="meta">Friends, tools and things worth a visit.</p>${body || '<p class="note">No links yet.</p>'}`, { index: true, head: UI }));

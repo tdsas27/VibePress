@@ -7,9 +7,9 @@ A site can run an **edition** (a ready-made brand such as TieDyeSasquatch) and s
 
 ## What you need
 
-1. An **Ubuntu 22.04 or newer** server (a small VPS with 1 GB of memory is enough).
+1. An **Ubuntu 22.04 / 24.04 or Debian 12 / 13** server (a small VPS with 1 GB of memory is enough), or any computer that runs **Docker** (see "Run it in Docker" below).
 2. A **domain name** with an **A record** pointing to the server's IP address (give it a few minutes to spread).
-3. A normal user on the server with **sudo** (do not log in as root).
+3. A normal user on the server with **sudo**, or (Debian) root: the installer then creates a service user. The app itself never runs as root.
 4. An **authenticator app** on your phone (Authy, Google Authenticator, 1Password, and so on) for the admin sign-in.
 5. **Node.js**: you do not have to install it yourself, the installer does (see below).
 
@@ -20,6 +20,19 @@ A site can run an **edition** (a ready-made brand such as TieDyeSasquatch) and s
 * **Tested on:** Node.js 22 (every release, all test suites). Node.js 20.20 was run once when this requirement was set: 27 of the 28 test suites pass; the one that differs checks the server-plugin sandbox, which is built and tested for Node 22 (hence the recommendation above). Other versions are not tested. `node -v` shows what a server has.
 
 Every other document points here instead of repeating the numbers.
+
+## Run it in Docker
+
+An image for `linux/amd64` and `linux/arm64` is built from the `Dockerfile`. Your data lives in five volumes; HTTPS comes from a proxy in front (Caddy is included as an option).
+
+```
+cp docker/env.example .env            # set VP_SITE_URL, VP_DOMAIN, VP_SITE_NAME
+docker compose up -d --build
+docker compose exec -it vibepress vp setup-admin
+docker compose exec vibepress vp info # shows your admin address
+```
+
+Automatic HTTPS: `docker compose -f docker-compose.yml -f docker-compose.https.yml up -d`. Whole backup: `bash docker/backup.sh`; put one back: `bash docker/restore.sh FILE`. Upgrading writes a safety copy first. Full guide: `Documentation/docker-and-debian.html`.
 
 ## Install (about 5 minutes)
 
@@ -62,7 +75,7 @@ sudo VP_NOTIFY_INSTALL=no  DOMAIN=example.com EMAIL=me@example.com SITE_NAME="My
 2. **Footer**: add your contact email, choose which social links show, then press **Create the missing policy pages** to make the Privacy Policy and Cookie Policy.
 3. **SEO**: check the health list, then submit `https://your-domain/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
 4. **Blog**: write your first post (tag it `games`, `3d` or `tools` to show it on those pages).
-5. **Backup**: press **Create backup now** once to see how it works. Every backup holds your saved look (`brand.json`) and your data; the page lists exactly what each kind contains. A data backup also runs by itself every day. To move to a new server: install VibePress there, then restore an **Entire site** backup (it brings back the look, the content and your pictures, and rebuilds the pages).
+5. **Backup**: press **Create backup now** once to see how it works. For a copy that survives losing the server, **Off-site backups** (next to Backup) send an encrypted copy to an SFTP server or an S3-compatible bucket after the daily backup. Every backup holds your saved look (`brand.json`) and your data; the page lists exactly what each kind contains. A data backup also runs by itself every day. To move to a new server: install VibePress there, then restore an **Entire site** backup (it brings back the look, the content and your pictures, and rebuilds the pages).
 
 ## Make it yours (branding)
 
@@ -78,7 +91,7 @@ You can change the name, tagline, colors, font, logo, menu, footer columns, home
 ## Adding content
 
 * **Blog, Links, Apps, Pages, Social posts, Feedback, Traffic, Firewall, Backup, Maintenance**: all in the admin dashboard. (Maintenance closes the whole site behind your own message while you work.)
-* **Settings, Sections, Layout, Changelog**: server IPv4/IPv6 addresses and DNS check; names, intro and uploaded pictures for each main category; page, card, header, menu and footer layout options; and the release history.
+* **Settings, Sections, Layout, Changelog**: server IPv4/IPv6 addresses and DNS check; add, rename, reorder and delete sections (names, intros, uploaded pictures) and blog categories; page, card, header, menu and footer layout options; and the release history.
 * **Games, 3D Things, Tools**: upload a page or a folder (with an `index.html`) into `/var/www/vibepress/site/games/`, `.../other/` or `.../tools/` and it appears in the listing within 5 minutes. Or build pages straight from the admin **Pages** tool, which has a visual editor (type on the page itself; see `Documentation/page-editor.html`). **Admin > Content** adds posts, pages, links, app listings and pictures from an AI-made zip through an approval checklist, without ever replacing anything (see `Documentation/content-bundles.html`).
 
 * **Plugins**: add features from `.vpplugin` files in **Admin > Plugins**, or make your own with an AI using `plugin-kit/PLUGIN-AI-PROMPT.md`. See `docs/PLUGINS.md` for how they are kept safe.
@@ -92,7 +105,13 @@ cd vibepress-X.Y.Z
 sudo bash update.sh
 ```
 
-It makes a backup first, keeps your settings, data, uploads and custom images, and restarts the app.
+It makes a backup first (program files, templates, site, data and `.env`), keeps your settings, data, uploads and custom images, restarts the app and checks the site. Add `--rollback-on-failure` to have it put the backup back if the check fails; `sudo bash update.sh --rollback` puts the newest backup back at any time.
+
+**Home page:** Admin > Home page lets you keep the default home page or upload one complete HTML page of your own (with or without the site header, menu and footer). See `Documentation/home-page.html`.
+
+**Themes:** Admin > Themes installs theme packages (`.vptheme`) through a review screen that shows what a theme changes, lets you switch and go back without touching your content, and shows each theme's licence. Three themes ship with VibePress. See `Documentation/themes.html` and `docs/THEMES.md`.
+
+**Automatic updates (optional, off by default):** Admin > Updates can install patch releases by itself, check the site afterwards and undo the update if the check fails. See `Documentation/automatic-updates.html`. **Publishing a release** that can be installed this way: attach `vibepress-X.Y.Z.zip` **and** `vibepress-X.Y.Z.zip.sha256` (made with `node plugin-kit/release-checksum.js vibepress-X.Y.Z.zip`) to the GitHub release, and keep a short plain-language `RELEASE-NOTE.txt` in the zip.
 
 ## Handy commands
 

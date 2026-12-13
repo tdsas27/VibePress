@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Responsive images | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Responsive images</h1>
+<p class="lead">New in 0.11.0. Every picture you upload now comes in several widths, so phones download a small file and big screens a large one. Upload many pictures at once, see where each one is used, find the ones nobody uses, and be told when a picture has no description for screen readers.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Several sizes and srcset</h3>
+<p>The main picture is still at most 1600 px wide and keeps its file name. Beside it VibePress makes extra widths (default 480, 800 and 1200 px; you can choose from 320, 480, 640, 800, 1024 and 1200). A size is made only when the picture is clearly larger than it. Posts and Markdown pages then carry <code>srcset</code>, <code>sizes</code>, <code>width</code> and <code>height</code> on each picture, and the browser picks the smallest file that still looks sharp.</p></div>
+<div class="card alt"><h3>Optional AVIF</h3>
+<p>Switch it on in <strong>Admin &gt; Images &gt; Sizes and settings</strong>. AVIF files are made for the main picture and every size. Posts and Markdown pages offer them to browsers that can show AVIF and fall back to the WebP for the rest. Uploads take a little longer.</p></div>
+<div class="card"><h3>Upload many at once</h3>
+<p>Choose up to 20 pictures (8 MB each). Each one gets a row with a preview, its own description box and a <strong>Decorative</strong> tick. Without scripts, one description covers all of them.</p></div>
+<div class="card alt"><h3>Descriptions (alt text)</h3>
+<p><strong>Required</strong> (the default): a picture without a description is refused unless you tick Decorative; nothing from that upload is saved. <strong>Allowed but warned about</strong>: it is saved and flagged. Pictures that arrive another way (the page editor, content bundles, the WordPress import) are always saved and flagged <em>No description</em>. The tab <em>Needs a description</em> lists them and you can edit a description in place.</p></div>
+<div class="card"><h3>Where is it used?</h3>
+<p>Each picture lists the posts, pages, apps, links, categories, settings and hand-made site files that show it, with a link to edit each, and warns where a place shows it with an empty description. Pictures shown only by an earlier version (Revision history) are marked as such.</p></div>
+<div class="card alt"><h3>Unused-picture report</h3>
+<p>Lists pictures nothing uses, with the disk space they take (every size counted), as a page and as a CSV file. Delete the ticked ones after a confirmation page. A picture that is in use is never deleted by this form, even if the form says so.</p></div>
+<div class="card"><h3>Update sizes for existing pictures</h3>
+<p>Older pictures have only one size. One button makes their sizes from the stored picture (the main file is never changed), about 20 seconds at a time, then refreshes the pages made in Admin &gt; Pages.</p></div>
+
+<div class="use"><strong>Use case: a travel blog that is slow on phones.</strong> Every post shows 1600 px pictures, even on a small screen. After updating, press <em>Update sizes for existing pictures</em> once. Posts now send the 480 px file to a phone, which is roughly a tenth of the bytes.</div>
+<div class="use"><strong>Use case: twelve photos from an event.</strong> Choose all twelve at once, type a short description under each preview, tick Decorative for the two that are only a texture, and upload. They all arrive with their sizes.</div>
+<div class="use"><strong>Use case: clean up before a move.</strong> Open the Unused-picture report, see that 63 pictures take 410 MB, look through the list, and delete them. Pictures that a post only used in an older version are listed but not ticked, because restoring that version would show a broken picture.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Images &gt; Sizes and settings</strong>. Choose the widths you want, decide about AVIF and whether descriptions are required, and save.</li>
+<li>If you already have pictures, press <strong>Update sizes for existing pictures</strong> (again until it says all done).</li>
+<li>On <strong>Admin &gt; Images</strong>, choose several files, describe each (or tick Decorative) and upload.</li>
+<li>Paste the line from the list into a post, as before. The sizes are added when the post is shown.</li>
+<li>Now and then open <strong>Unused-picture report</strong> and clean up.</li>
+</ol>
+
+<h2>3. How it behaves</h2>
+<ul>
+<li><strong>Nothing you wrote is changed.</strong> The srcset is added when a post is shown, or into the published page file; your text keeps pointing at <code>/uploads/&hellip;.webp</code>.</li>
+<li><strong>Text typed by hand is not trusted.</strong> A <code>srcset</code> you type into a post is dropped; only library pictures get one.</li>
+<li><strong>Pages from the visual editor</strong> get <code>srcset</code> and <code>sizes</code> but no AVIF and no forced <code>width</code>/<code>height</code>, because the page owns its own layout.</li>
+<li><strong>GIFs</strong> are never resized or converted (they may be animated).</li>
+<li><strong>The &ldquo;sizes&rdquo; hint</strong> says how wide the picture is drawn. The default fits the blog column; change it in the settings if your layout is wider.</li>
+<li><strong>Apps and sections</strong> (icons, screenshots, section and banner pictures) keep their own single-size files.</li>
+</ul>
+
+<h2>4. Limits</h2>
+<ul>
+<li>20 pictures per upload, 8 MB each. They are processed one after another, so a large batch with AVIF on takes a while.</li>
+<li>The main picture is at most 1600 px wide. The original upload is not kept, so sizes of older pictures are made from that stored picture.</li>
+<li>The where-used list reads VibePress content and the page, style and script files in the site folder that VibePress did not make. It cannot see other websites that show your pictures by address, or files outside the site folder. Check before deleting such pictures.</li>
+<li>If the look-through is incomplete (more than 4,000 site files, or a file over 2 MB) the report says so and bulk delete is switched off.</li>
+<li>Pictures deleted by hand from the uploads folder leave their entries and any srcset behind; delete from this page instead.</li>
+</ul>
+
+<h2>5. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>Nothing was saved. Please describe these pictures (or tick Decorative): &hellip;</td><td>Descriptions are required and some files have none. Add them (the files must be chosen again).</td></tr>
+<tr><td>2 of 3 pictures saved</td><td>One file was not a JPG, PNG, WebP or GIF, or could not be read. It is named in the list.</td></tr>
+<tr><td>AVIF could not be made, WebP is used</td><td>The picture is saved normally; only the AVIF copy failed.</td></tr>
+<tr><td>It is still used. Deleting it leaves a broken picture</td><td>You tried to delete a picture that a post, page or other place shows. Cancel, or choose Delete anyway.</td></tr>
+<tr><td>This report may be incomplete&hellip; Bulk delete is switched off</td><td>The look-through stopped early, so VibePress will not guess which pictures are unused.</td></tr>
+<tr><td>The picture tool (sharp) is not installed</td><td>Pictures are saved exactly as uploaded: one size, no AVIF.</td></tr>
+</tbody></table></div>
+</main>
+<footer><div class="in">VibePress documentation &middot; Responsive images &middot; version 0.11.0 &middot; <a href="index.html">All documentation</a></div></footer>
+</body>
+</html>

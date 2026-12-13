@@ -1,7 +1,7 @@
 /* Traffic monitor: summaries built from the Nginx access log (no tracking scripts, no cookies, no visitor profiles).
    Shows visitors, page views, top pages, where visitors come from, countries, devices, downloads, and social post campaigns. Times are UTC. */
 const fs = require("fs"), path = require("path"), zlib = require("zlib"), express = require("express");
-const store = require("./store"), UI = require("./ui");
+const store = require("./store"), UI = require("./ui"), previewlink = require("./previewlink");
 
 module.exports = ({ page, h1, esc, A, SITE_URL, country }) => {
   const LOG = process.env.NGINX_ACCESS_LOG || "/var/log/nginx/access.log", OWN = (() => { try { return new URL(SITE_URL).hostname; } catch { return ""; } })();
@@ -56,7 +56,7 @@ module.exports = ({ page, h1, esc, A, SITE_URL, country }) => {
       if (r.method !== "GET") continue;
       if (r.path.startsWith("/get/") && r.status === 302) { R.downloads++; inc(R.dls, r.path.split("?")[0]); continue; }
       const p = r.path.split("?")[0];
-      if (!(r.status === 200 || r.status === 304) || STATIC.test(r.path) || p.startsWith(A) || p.startsWith("/go/") || p.startsWith("/shared/")) continue;
+      if (!(r.status === 200 || r.status === 304) || STATIC.test(r.path) || p.startsWith(A) || p.startsWith("/go/") || p.startsWith("/shared/") || p.startsWith("/blog/preview/")) continue;   // a private draft preview is not a page view, and its secret address is never listed
       R.pv++; inc(R.pages, p);
       const day = new Date(r.t).toISOString().slice(0, 10), vid = r.ip + "|" + r.ua.slice(0, 80) + "|" + day;
       inc(R.days, day);
@@ -72,6 +72,25 @@ module.exports = ({ page, h1, esc, A, SITE_URL, country }) => {
     return R;
   };
 
+
+  /* Most-requested missing pages (404 answers) from the same log, for Admin > Redirects. Keyed by the decoded address; private draft-preview
+     and admin addresses are never listed. n = requests, people = different addresses (IPs), eng = asked by a search engine, ref = most common referrer. */
+  const ENGINE = /googlebot|bingbot|duckduckbot|yandex|baiduspider|applebot|slurp/i;
+  const missing = days => {
+    const rows = load(); if (!rows) return null;
+    const from = Date.now() - days * 864e5, M = new Map();
+    for (const r of rows) {
+      if (r.t < from || r.status !== 404 || (r.method !== "GET" && r.method !== "HEAD")) continue;
+      const raw = r.path.split("?")[0]; if (raw[0] !== "/" || raw.length > 200) continue;
+      let p; try { p = decodeURIComponent(raw); } catch { continue; }
+      if (p === A || p.startsWith(A + "/") || p.startsWith("/blog/preview/") || /[\u0000-\u001f\u007f]/.test(p)) continue;
+      let o = M.get(p); if (!o) { if (M.size >= 20000) continue; o = { path: p, n: 0, ips: new Set(), last: 0, eng: 0, refs: {} }; M.set(p, o); }
+      o.n++; if (o.ips.size < 1000) o.ips.add(r.ip); if (r.t > o.last) o.last = r.t; if (ENGINE.test(r.ua)) o.eng++;
+      if (r.ref && r.ref !== "-") { const k = previewlink.mask(r.ref.split(/[?#]/)[0]).slice(0, 80); o.refs[k] = (o.refs[k] || 0) + 1; }
+    }
+    return [...M.values()].map(o => ({ path: o.path, n: o.n, people: o.ips.size, last: o.last, eng: o.eng, ref: (top(o.refs, 1)[0] || [""])[0] })).sort((a, b) => b.n - a.n || b.last - a.last);
+  };
+
   const bars = (list, total, color = "var(--blue)") => list.map(([n, c]) => `<div class="row" style="gap:.4rem 1rem"><span style="flex:1;min-width:9rem;word-break:break-all">${esc(n)}</span><span class="meta" style="min-width:3.5rem;text-align:right">${c}</span><span style="flex:2;min-width:8rem;display:block;height:.7rem;background:var(--card);border-radius:1rem"><span style="display:block;height:100%;width:${Math.max(2, Math.round(100 * c / Math.max(total, 1)))}%;background:${color};border-radius:1rem"></span></span></div>`).join("") || '<p class="meta">Nothing yet.</p>';
   const stat = (n, label, c) => `<div class="card" style="--c:${c};text-align:center"><div style="font-size:2rem;font-weight:700">${n}</div><p>${label}</p></div>`;
 
@@ -84,17 +103,17 @@ module.exports = ({ page, h1, esc, A, SITE_URL, country }) => {
     const chart = days > 1 && dayKeys.length ? `<div style="display:flex;gap:4px;align-items:flex-end;height:120px;margin:.5rem 0">${dayKeys.map(d => `<div title="${d}: ${R.days[d]} page views" style="flex:1;height:${Math.max(2, Math.round(100 * R.days[d] / max))}%;background:var(--purple);border-radius:4px 4px 0 0"></div>`).join("")}</div><div style="display:flex;gap:4px;font-size:.7rem;color:var(--muted)">${dayKeys.map(d => `<span style="flex:1;text-align:center">${d.slice(5)}</span>`).join("")}</div>` : "";
     const tot = o => Object.values(o).reduce((a, b) => a + b, 0);
     res.send(page("Traffic", `${h1("Traffic")}<p><a href="/admin/">&larr; Dashboard</a> &nbsp; Showing the last ${tabs}</p>
-<p class="meta">Built from the server's access log, so there are no tracking scripts or cookies. Browsers that block referrers show as "Direct". Search bots and scanners are filtered out. Times are UTC. The log keeps about two weeks.</p>
+<p class="meta">Built from the server's access log, so there are no tracking scripts or cookies. Browsers that block referrers show as "Direct". Search bots and scanners are filtered out. Times are UTC. The log keeps about two weeks. Pages that were asked for but not found are listed in <a href=\"/admin/redirects/missing\">Admin &gt; Redirects</a>.</p>
 <ul class="grid">${[["Visitors", R.visitors.size, "var(--green)"], ["Page views", R.pv, "var(--blue)"], ["Downloads", R.downloads, "var(--orange)"], ["On the site now (15 min)", R.now.size, "var(--purple)"], ["Bots filtered", R.bots, "var(--red)"]].map(([l, n, c]) => `<li>${stat(n, l, c)}</li>`).join("")}</ul>
-${chart ? `<h3 class="cat">Page views per day</h3>${chart}` : ""}
-<h3 class="cat">Where visitors come from</h3>${bars(top(R.cats, 6), tot(R.cats), "var(--green)")}
-<h3 class="cat">Top sources</h3>${bars(top(R.srcs, 12), tot(R.srcs))}
-${Object.keys(R.camps).length ? `<h3 class="cat">Social post campaigns</h3>${bars(top(R.camps, 10), tot(R.camps), "var(--orange)")}` : ""}
-<h3 class="cat">Top pages</h3>${bars(top(R.pages, 15), R.pv, "var(--purple)")}
-${Object.keys(R.countries).length ? `<h3 class="cat">Countries</h3>${bars(top(R.countries, 12), tot(R.countries), "var(--yellow)")}` : `<p class="meta">Countries appear once the GeoIP database is set up (see the firewall notes).</p>`}
-<h3 class="cat">Devices</h3>${bars(top(R.devs, 4), tot(R.devs), "var(--blue)")}<h3 class="cat">Browsers</h3>${bars(top(R.brs, 6), tot(R.brs), "var(--blue)")}<h3 class="cat">Systems</h3>${bars(top(R.oss, 6), tot(R.oss), "var(--blue)")}
-${R.downloads ? `<h3 class="cat">Downloads</h3>${bars(top(R.dls, 8), R.downloads, "var(--orange)")}` : ""}
-<h3 class="cat">Total downloads by app file (all time)</h3>${store.read("apps.json").flatMap(a => (a.releases || []).flatMap(r => r.files.map(f => `<div class="row"><strong>${esc(a.name)} ${esc(r.version)}</strong><span class="meta">${esc(f.label)}</span><span class="meta">${f.downloads || 0} downloads</span></div>`))).join("") || '<p class="meta">No app files yet.</p>'}`, { head: UI }));
+${chart ? `<h2 class="cat">Page views per day</h2>${chart}` : ""}
+<h2 class="cat">Where visitors come from</h2>${bars(top(R.cats, 6), tot(R.cats), "var(--green)")}
+<h2 class="cat">Top sources</h2>${bars(top(R.srcs, 12), tot(R.srcs))}
+${Object.keys(R.camps).length ? `<h2 class="cat">Social post campaigns</h2>${bars(top(R.camps, 10), tot(R.camps), "var(--orange)")}` : ""}
+<h2 class="cat">Top pages</h2>${bars(top(R.pages, 15), R.pv, "var(--purple)")}
+${Object.keys(R.countries).length ? `<h2 class="cat">Countries</h2>${bars(top(R.countries, 12), tot(R.countries), "var(--yellow)")}` : `<p class="meta">Countries appear once the GeoIP database is set up (see the firewall notes).</p>`}
+<h2 class="cat">Devices</h2>${bars(top(R.devs, 4), tot(R.devs), "var(--blue)")}<h2 class="cat">Browsers</h2>${bars(top(R.brs, 6), tot(R.brs), "var(--blue)")}<h2 class="cat">Systems</h2>${bars(top(R.oss, 6), tot(R.oss), "var(--blue)")}
+${R.downloads ? `<h2 class="cat">Downloads</h2>${bars(top(R.dls, 8), R.downloads, "var(--orange)")}` : ""}
+<h2 class="cat">Total downloads by app file (all time)</h2>${store.read("apps.json").flatMap(a => (a.releases || []).flatMap(r => r.files.map(f => `<div class="row"><strong>${esc(a.name)} ${esc(r.version)}</strong><span class="meta">${esc(f.label)}</span><span class="meta">${f.downloads || 0} downloads</span></div>`))).join("") || '<p class="meta">No app files yet.</p>'}`, { head: UI }));
   });
-  return { admin, _build: build };
+  return { admin, missing, _build: build };
 };

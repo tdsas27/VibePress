@@ -5,7 +5,7 @@ const RESERVED = new Set(["admin", "api", "x", "x-api", "shared", "blog", "apps"
 const FIELD_TYPES = new Set(["string", "number", "boolean", "choice"]);
 
 // The running version. app/package.json always travels with the app; the VERSION file at the top of the package is only a fallback.
-const PLATFORM = "0.8.0";
+const PLATFORM = "0.25.0";
 const current = () => {
   for (const f of [["..", "package.json"], ["..", "..", "VERSION"]]) {
     try { const t = fs.readFileSync(path.join(__dirname, ...f), "utf8"), v = f[1] === "package.json" ? JSON.parse(t).version : t.trim(); if (/^\d+\.\d+\.\d+$/.test(String(v))) return v; } catch { /* try the next place */ }
@@ -17,6 +17,8 @@ const cmp = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map
 /* Plain-English description of every permission an admin is asked to approve. */
 const describePerm = p => p === "pages:read" ? "See the titles and addresses of your published pages"
   : p === "site:read" ? "See your site name and address"
+  : p === "mail:owner" ? "Send you (the site owner) short emails, for example that a comment is waiting. It cannot email anyone else"
+  : p === "posts:read" ? "See the title and address of your published blog posts, and whether new comments are allowed on each (nothing else about them)"
   : p === "files:private" ? "Keep private files that you upload, and give visitors short-lived download links (the plugin can never read or change the files themselves)"
   : p.startsWith("net:") ? `Make requests from your server to ${p.slice(4)} (https only; nothing else on the internet)` : p;
 
@@ -54,9 +56,9 @@ function validate(m, version = current()) {
   if (m.permissions !== undefined) {
     if (!Array.isArray(m.permissions) || m.permissions.length > 8) e(`"permissions" must be a list of up to 8 items.`);
     else for (const p of m.permissions) {
-      if (p === "pages:read" || p === "site:read" || p === "files:private") c.permissions.push(p);
+      if (p === "pages:read" || p === "site:read" || p === "posts:read" || p === "mail:owner" || p === "files:private") c.permissions.push(p);
       else if (typeof p === "string" && /^net:[a-z0-9][a-z0-9.-]{2,98}[a-z0-9]$/.test(p) && p.includes(".") && !/^net:[\d.]+$/.test(p) && !/localhost|\.local$|\.internal$/.test(p)) c.permissions.push(p);
-      else e(`Unknown or unsafe permission "${String(p).slice(0, 60)}". Allowed: pages:read, site:read, files:private, net:<public hostname>.`);
+      else e(`Unknown or unsafe permission "${String(p).slice(0, 60)}". Allowed: pages:read, site:read, posts:read, mail:owner, files:private, net:<public hostname>.`);
     }
     c.permissions = [...new Set(c.permissions)];
   }
@@ -93,8 +95,20 @@ function validate(m, version = current()) {
         fields[fn] = o;
       }
       const lb = {}; if (spec.labels && typeof spec.labels === "object") for (const k of ["on", "off", "approve", "hide"]) if (typeof spec.labels[k] === "string") lb[k] = plain(spec.labels[k], 24);
-      c.collections[name] = { labels: lb, fields, approval: spec.approval === "auto" ? "auto" : "manual", publicRead: spec.publicRead !== false, publicWrite: spec.publicWrite !== false, maxItems: Math.min(Math.max(parseInt(spec.maxItems, 10) || 500, 1), 2000) };
+      let postField = "";
+      if (spec.postField !== undefined) { if (typeof spec.postField === "string" && fields[spec.postField] && fields[spec.postField].type === "string") postField = spec.postField; else { e(`Collection "${name}": "postField" must name one of its text fields.`); continue; } }
+      let parentField = "", hidden = [];
+      if (spec.parentField !== undefined) { if (typeof spec.parentField === "string" && fields[spec.parentField] && fields[spec.parentField].type === "string") parentField = spec.parentField; else { e(`Collection "${name}": "parentField" must name one of its text fields.`); continue; } }
+      if (spec.hidden !== undefined) { if (Array.isArray(spec.hidden) && spec.hidden.length <= 10 && spec.hidden.every(k => typeof k === "string" && fields[k])) hidden = spec.hidden.slice(); else { e(`Collection "${name}": "hidden" must list field names of the collection.`); continue; } }
+      c.collections[name] = { labels: lb, postField, parentField, hidden, fields, approval: spec.approval === "auto" ? "auto" : "manual", publicRead: spec.publicRead !== false, publicWrite: spec.publicWrite !== false, maxItems: Math.min(Math.max(parseInt(spec.maxItems, 10) || 500, 1), 2000) };
     }
+  }
+  c.dashboard = null;                                                    // an optional tile on the admin dashboard that opens a collection's waiting list
+  if (m.dashboard !== undefined) {
+    const d = m.dashboard;
+    if (!d || typeof d !== "object" || Array.isArray(d) || typeof d.label !== "string" || !d.label.trim() || d.label.length > 24 || !c.collections[d.collection]) e(`"dashboard" needs a short "label" and the name of one of the plugin's collections.`);
+    else if (d.icon !== undefined && (typeof d.icon !== "string" || !/^[\p{Extended_Pictographic}\uFE0F\u200D]{1,8}$/u.test(d.icon))) e(`"dashboard.icon" must be a single emoji.`);
+    else c.dashboard = { label: plain(d.label.trim(), 24), collection: d.collection, icon: d.icon || "🧩" };
   }
   c.settings = null;
   if (m.settings !== undefined) {

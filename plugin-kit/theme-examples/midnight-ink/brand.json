@@ -1,0 +1,35 @@
+{
+  "colors": {
+    "bg": "#0d1321",
+    "card": "#162036",
+    "ink": "#eef2ff",
+    "muted": "#aab4d0",
+    "red": "#ff6b8a",
+    "orange": "#ffa94d",
+    "yellow": "#ffe066",
+    "green": "#5be0a0",
+    "blue": "#6cc4ff",
+    "purple": "#b69cff",
+    "line": "#2d3a5a",
+    "bar": "#09101d",
+    "foot": "#09101d",
+    "onaccent": "#0d1321",
+    "glow1": "#16294d",
+    "glow2": "#0b1f3a",
+    "scheme": "dark"
+  },
+  "font": {
+    "family": "Lora",
+    "import": "https://fonts.googleapis.com/css2?family=Lora:wght@400;600;700&display=swap"
+  },
+  "layout": {
+    "width": "standard",
+    "cards": "compact",
+    "shape": "square",
+    "header": "split",
+    "menu": "solid",
+    "menuMode": "auto",
+    "sticky": true,
+    "footer": "centered"
+  }
+}

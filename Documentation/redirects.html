@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redirects and the 404 log | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Redirects and the 404 log</h1>
+<p class="lead">New in 0.8.6. When a page moves, send visitors and search engines to its new address with a 301 or 302 redirect. <strong>Admin &gt; Redirects</strong> also lists the pages people asked for that were not found, most requested first, so you can fix the ones that matter with one click.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Add, edit and delete redirects</h3>
+<p>Each rule has an old address on this site, a new address (a page on this site, or a full <code>https://</code> address on another website) and a type: <strong>301 Permanent</strong> (the page moved for good) or <strong>302 Temporary</strong>. Options: also redirect the same address with or without a trailing slash (on by default), and keep a <code>?query</code> such as <code>?utm_source=news</code> when visitors are sent on (on by default). You can add a note for yourself.</p></div>
+<div class="card alt"><h3>Nginx answers them</h3>
+<p>Rules are saved in <code>data/redirects.json</code> and written as plain Nginx <code>location</code> lines, like the firewall and maintenance files. Nginx sends the redirect itself, so it costs nothing at runtime and also works for pages the app does not serve. Up to 2000 redirects.</p></div>
+<div class="card"><h3>Checked before Nginx reloads</h3>
+<p>The app writes <code>data/redirects-pending.conf</code>. A small checker that runs as root (<code>vibepress-apply-redirects</code>, started by the systemd unit <code>vibepress-redirects.path</code> when that file changes) accepts only lines in the exact generated shape, puts the file where Nginx reads it (<code>data/nginx-redirects.conf</code>), runs <code>nginx -t</code>, and reloads Nginx only if the test passes. If Nginx refuses the rules, the previous file is put straight back and the old redirects keep working. The Redirects page shows the answer: <em>Live</em>, <em>Nginx refused...</em> with Nginx's own message, or <em>Waiting</em>.</p></div>
+<div class="card alt"><h3>Loops are rejected</h3>
+<p>A redirect that would send visitors round in a circle is refused with the whole round trip shown, for example <code>/c &rarr; /a &rarr; /b &rarr; /c</code>. That covers a page redirected to itself, loops through several rules, the trailing-slash twin, and a full address of this site. A chain longer than 10 redirects is refused. A chain of two or more is allowed, and the list marks it with the final address so you can point the first rule straight at it.</p></div>
+<div class="card"><h3>The 404 log</h3>
+<p>The <strong>Missing pages</strong> tab reads the same Nginx access log as Traffic and lists addresses that answered 404 in the last 24 hours, 7 days or 14 days, most requested first, with the number of requests, different visitors, how many requests came from search engines, the last time, and the page that linked to it. Each row has a box for the new address and a <strong>Redirect</strong> button that adds a 301 straight away; when a page with a similar name exists on the site, the box is filled in for you (shown as <em>suggested</em>). <strong>Hide</strong> removes an address from the list (and <strong>Show again</strong> brings it back). Pages that already have a rule are not listed.</p></div>
+
+<div class="use"><strong>Use case: you renamed a blog post.</strong> Search engines still ask for <code>/blog/my-old-post</code>. Open Missing pages, check the suggested <code>/blog/my-new-post</code> and choose Redirect. Search engines learn the new address and keep the post's ranking.</div>
+<div class="use"><strong>Use case: a short link for a campaign.</strong> Add <code>/sale</code> &rarr; <code>/shop/summer-offer</code> as a 302. When the campaign ends, edit or delete it. The visitor's <code>?utm_source=...</code> is kept.</div>
+<div class="use"><strong>Use case: you moved to a new domain for one section.</strong> Add <code>/podcast</code> &rarr; <code>https://podcast.example.com/</code> as a 301.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Redirects</strong>. The first time after an update, the page may say a one-time setup is needed: run the updater (<code>sudo bash update.sh</code>) once. It installs the checker and adds the include line to Nginx.</li>
+<li>Type the old address, the new address and the type, then choose <strong>Add redirect</strong>. Or open <strong>Missing pages</strong>, type or accept the new address on a row and choose <strong>Redirect</strong>.</li>
+<li>Wait a second or two and reload the page: it should say <em>Live</em>.</li>
+<li>Test it in a private browser window. Edit or delete a rule from the list at any time.</li>
+</ol>
+
+<h2>3. How it behaves</h2>
+<ul>
+<li><strong>Exact addresses.</strong> A rule matches one address exactly (capital letters count: <code>/About</code> is not <code>/about</code>) and, if the box is ticked, the same address with or without a trailing slash. There are no wildcards or patterns. The ?query part of the address is not part of the match.</li>
+<li><strong>Percent codes.</strong> Type the address as your browser shows it. <code>/caf%C3%A9</code> and <code>/caf&eacute;</code> are the same rule; the new address is stored in safe ASCII form.</li>
+<li><strong>A page that exists is replaced.</strong> If the old address currently has a page, the redirect wins. Nginx checks redirects before it looks for files.</li>
+<li><strong>Not on this list.</strong> The admin address, <code>/shared/</code>, <code>/x-api/</code>, <code>/scripts/</code>, <code>/.well-known/</code>, <code>/404.html</code>, <code>/blog</code> and <code>/site.json</code> cannot be redirected, because the site or Nginx already uses them (a second rule for the same address would stop Nginx loading its settings).</li>
+<li><strong>Maintenance mode comes first.</strong> While the site is closed, visitors see the closed-site message instead of redirects.</li>
+<li><strong>Blocked addresses.</strong> A blocked visitor can still be sent a redirect (Nginx answers redirects before it checks the block list) but never gets the page itself at the new address.</li>
+<li><strong>Hand edits.</strong> Every saved rule is checked again when the app starts. A rule edited by hand into something unsafe, a loop or a clash is left out of the Nginx file and listed under <em>Not in use</em> with the reason.</li>
+<li><strong>Missing pages list.</strong> Likely scanner requests (<code>.php</code> files, <code>wp-admin</code>, <code>.env</code>, favicons and similar) are left out unless you choose to show them. Draft preview links and the admin address are never listed, and a referrer that holds a preview link is shown masked.</li>
+</ul>
+
+<h2>4. Backups</h2>
+<p>The rules and the hidden-address list are in <code>data/redirects.json</code>, which is part of every data backup and is restored with it. The three generated files (<code>redirects-pending.conf</code>, <code>nginx-redirects.conf</code>, <code>redirects-status.txt</code>) are not backed up: the app rebuilds the pending file when it starts after a restore, and the checker then tests and loads it, so a restore on a new server brings the redirects back without a manual step.</p>
+
+<h2>5. Limits</h2>
+<ul>
+<li>Exact matches only: no patterns such as "everything under /old/", no redirects based on the visitor's country or the query string.</li>
+<li>Only types 301 and 302 (not 307, 308 or 410).</li>
+<li>Up to 10000 redirects (2000 before 0.8.9); notes up to 100 characters; the old address up to 200 and the new address up to 500 characters.</li>
+<li>The 404 log shows what the access log still holds (about two weeks) and needs the app user to be allowed to read it (the same setting Traffic needs). It counts different addresses, not people, and shows up to the 50 most requested pages.</li>
+<li>The checker runs in a systemd unit, so it needs the one-time update on a server installed before 0.8.6. Without it, rules are saved but not active, and the page says so.</li>
+<li>Redirects are not applied while Nginx has another problem in its own settings: the page then shows Nginx's message and the previous redirects stay in use.</li>
+</ul>
+
+<h2>6. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>One-time setup needed.</td><td>The checker or the Nginx include is not installed yet. Run <code>sudo bash update.sh</code>.</td></tr>
+<tr><td>Waiting for Nginx to check and load the rules.</td><td>The rules are saved; the checker has not answered yet. Reload the page.</td></tr>
+<tr><td>Live. Nginx checked and loaded n redirects.</td><td>Done. The time is when the checker last answered.</td></tr>
+<tr><td>Nginx refused the current rules, so the previous set is still in use.</td><td>Nginx's own message follows. The old redirects keep working. Fix the cause (often an address Nginx already handles) and save again.</td></tr>
+<tr><td>The web server has not answered for over a minute.</td><td>On the server: <code>sudo systemctl status vibepress-redirects.path vibepress-redirects.service</code>.</td></tr>
+<tr><td>That would create a redirect loop: ...</td><td>The new rule would send visitors in a circle. Choose a different new address or change the rule it runs into.</td></tr>
+<tr><td>... already has a redirect (to ...). Edit that one instead.</td><td>An address can have only one rule.</td></tr>
+<tr><td>The admin address cannot be redirected, so you can never lock yourself out.</td><td>Addresses under your admin path are protected.</td></tr>
+<tr><td>Not in use</td><td>A saved rule that was left out of the Nginx file, with the reason (a loop, a clash, or a value that is not allowed).</td></tr>
+</tbody></table></div>
+</main>
+</body>
+</html>

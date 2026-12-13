@@ -1,0 +1,11 @@
+**/node_modules
+.git
+*.zip
+*.sha256
+Documentation
+docs
+editions
+plugin-kit
+security-ignore.json
+SECURITY-REPORT-*.md
+vibepress-continuation-notes.md

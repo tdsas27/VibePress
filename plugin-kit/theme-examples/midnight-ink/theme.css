@@ -1,0 +1,3 @@
+/* Midnight Ink: squarer corners, a thin accent line under the hero. */
+.card{border-radius:.5rem}
+.hero.ink{border-bottom:2px solid var(--line);padding-bottom:1.5rem}

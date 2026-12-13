@@ -71,8 +71,8 @@ a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--c,var(--p
 .tds-social-row:empty{display:none}
 .tds-ico{display:inline-flex;align-items:center;justify-content:center;width:2.8rem;height:2.8rem;border-radius:50%;border:2px solid var(--line);background:color-mix(in srgb,var(--card) 70%,transparent);font-size:1.3rem;line-height:1;text-decoration:none;color:var(--ink);transition:transform .15s,border-color .15s,background .15s}
 .tds-ico:hover{transform:translateY(-3px);border-color:var(--yellow);background:var(--card)}
-.tds-foot-col h3{position:relative;margin:.3rem 0 1rem;padding-bottom:.6rem;font-size:.85rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.tds-foot-col h3::after{content:"";position:absolute;left:0;bottom:0;width:2.2rem;height:3px;border-radius:3px;background:var(--rainbow)}
+.tds-foot-col .tds-foot-h{position:relative;margin:.3rem 0 1rem;padding-bottom:.6rem;font-size:.85rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tds-foot-col .tds-foot-h::after{content:"";position:absolute;left:0;bottom:0;width:2.2rem;height:3px;border-radius:3px;background:var(--rainbow)}
 .tds-links{list-style:none;margin:0;padding:0}
 .tds-links a{display:inline-block;padding:.28rem 0;color:var(--ink);text-decoration:none;background:linear-gradient(90deg,var(--yellow),var(--green),var(--blue)) left bottom/0 2px no-repeat;transition:background-size .25s,color .2s}
 .tds-links a:hover{background-size:100% 2px;color:var(--ink)}
@@ -160,7 +160,7 @@ a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--c,var(--p
 .tds-footer.ft-centered .tds-foot-top{grid-template-columns:1fr;text-align:center;justify-items:center}
 .tds-footer.ft-centered .tds-foot-logo,.tds-footer.ft-centered .tds-social-row{justify-content:center}
 .tds-footer.ft-centered .tds-tag{margin-left:auto;margin-right:auto}
-.tds-footer.ft-centered .tds-foot-col h3::after{left:50%;transform:translateX(-50%)}
+.tds-footer.ft-centered .tds-foot-col .tds-foot-h::after{left:50%;transform:translateX(-50%)}
 .tds-footer.ft-centered .tds-foot-bar{justify-content:center;text-align:center}
 .tds-footer.ft-centered .tds-copy{margin:0}
 .tds-footer.ft-minimal .tds-foot-top{display:none}
@@ -184,3 +184,112 @@ a.card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--c,var(--p
 .sr-filters[hidden],.sr-more[hidden]{display:none}
 .sr-chip{font:inherit;padding:.3rem .85rem;border-radius:2rem;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .sr-chip.on{background:var(--purple);border-color:var(--purple);color:var(--onaccent)}
+
+/* ---- drop-down menus (0.12.0): a link with children gets a small button that opens its sub-menu. The first level is a floating panel under the link;
+   deeper levels open in place inside the panel. While the Menu button is showing (phones, or "always a Menu button") every level opens in place. ---- */
+.tds-nav>li{position:relative}
+.tds-has-sub{display:flex;flex-wrap:wrap;align-items:center;gap:.15rem}
+.tds-sub-btn{font:inherit;font-weight:700;cursor:pointer;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:2rem;padding:.3rem .55rem;line-height:1.2}
+.tds-sub-btn:hover,.tds-sub-btn[aria-expanded="true"]{border-color:var(--yellow);color:var(--yellow)}
+.tds-sub-btn:focus-visible,.tds-sub a:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.tds-sub-btn .car{display:inline-block;transition:transform .15s}
+.tds-sub-btn[aria-expanded="true"] .car{transform:rotate(180deg)}
+.tds-sub-label{padding:.3rem .8rem}
+.tds-sub[hidden]{display:none}
+.tds-sub{list-style:none;margin:0;padding:.35rem;flex-basis:100%}
+.tds-sub li{display:block}
+.tds-sub .tds-has-sub{display:flex}
+.tds-nav>li>.tds-sub{position:absolute;top:calc(100% + .35rem);left:0;z-index:60;min-width:14rem;max-width:min(22rem,calc(100vw - 1.6rem));background:var(--card);border:2px solid var(--line);border-radius:1rem;box-shadow:0 .6rem 1.6rem rgba(0,0,0,.35)}
+.tds-nav>li>.tds-sub.tds-flip{left:auto;right:0}
+.tds-sub .tds-sub{padding:0 0 0 .8rem;margin:.1rem 0 .3rem .5rem;border-left:2px solid var(--line)}
+.tds-sub .tds-has-sub>a{flex:1}
+.tds-header.tds-header .tds-nav .tds-sub a{display:block;border:0;border-radius:.6rem;padding:.45rem .7rem;margin:0;background:none;color:var(--ink);font-weight:600;font-size:1rem;white-space:normal;overflow-wrap:anywhere}
+.tds-header.tds-header .tds-nav .tds-sub a:hover{background:color-mix(in srgb,var(--yellow) 18%,transparent);color:var(--yellow);text-decoration:none}
+.tds-header.tds-header .tds-nav .tds-sub a[aria-current="page"]{background:none;box-shadow:inset 3px 0 var(--purple)}
+.tds-sub .tds-sub-btn{border:0;border-radius:.6rem;padding:.45rem .6rem;font-size:1rem}
+.tds-sub .tds-sub-label{flex:1;display:flex;justify-content:space-between;align-items:center;text-align:left;padding:.45rem .7rem}
+/* the branch that holds the page you are on */
+.tds-nav>li.tds-here>a:not([aria-current]),.tds-nav>li.tds-here>.tds-sub-label{border-color:var(--purple)}
+/* top-level look for each menu style */
+.tds-header.mn-underline .tds-nav>li>.tds-sub-btn{border:0;border-radius:0;border-bottom:3px solid transparent;padding:.3rem .3rem}
+.tds-header.mn-underline .tds-nav>li>.tds-sub-label{margin:0 .5rem;padding:.3rem .2rem}
+.tds-header.mn-underline .tds-nav>li>.tds-sub-btn:hover,.tds-header.mn-underline .tds-nav>li>.tds-sub-btn[aria-expanded="true"]{border-bottom-color:var(--yellow)}
+.tds-header.mn-underline .tds-nav>li.tds-here>a:not([aria-current]),.tds-header.mn-underline .tds-nav>li.tds-here>.tds-sub-label{border-color:transparent;border-bottom-color:var(--purple)}
+.tds-header.mn-plain .tds-nav>li>.tds-sub-btn{border:0;border-radius:.4rem;padding:.3rem .45rem}
+.tds-header.mn-plain .tds-nav>li>.tds-sub-label{padding:.3rem .6rem}
+.tds-header.mn-plain .tds-nav>li.tds-here>a:not([aria-current]),.tds-header.mn-plain .tds-nav>li.tds-here>.tds-sub-label{border-color:transparent;color:var(--yellow)}
+.tds-header.mn-solid .tds-nav>li>.tds-sub-btn{background:var(--purple);border-color:var(--purple);color:var(--onaccent)}
+.tds-header.mn-solid .tds-nav>li>.tds-sub-btn:hover,.tds-header.mn-solid .tds-nav>li>.tds-sub-btn[aria-expanded="true"]{background:var(--yellow);border-color:var(--yellow);color:var(--onaccent)}
+.tds-header.mn-solid .tds-nav>li.tds-here>a:not([aria-current]),.tds-header.mn-solid .tds-nav>li.tds-here>.tds-sub-label{background:var(--yellow);border-color:var(--yellow)}
+@media (prefers-reduced-motion:reduce){.tds-sub-btn .car{transition:none}}
+/* while the Menu button is showing: one long list, scrolls if it is taller than the screen, every branch opens in place */
+@media (max-width:700px){
+  .tds-header:not(.mm-never) nav{max-height:calc(100vh - 4.5rem);max-height:calc(100dvh - 4.5rem);overflow-y:auto}
+  .tds-header:not(.mm-never) .tds-nav>li>.tds-sub{position:static;min-width:0;max-width:none;margin:.3rem 0 .2rem .4rem;background:none;box-shadow:none;border:0;border-left:2px solid var(--line);border-radius:0}
+  .tds-header:not(.mm-never) .tds-has-sub>a{flex:1}
+  .tds-header:not(.mm-never) .tds-nav>li>.tds-sub-btn{padding:.7rem 1rem;font-size:1.15rem}
+  .tds-header:not(.mm-never) .tds-nav>li>.tds-sub-label{flex:1;display:flex;justify-content:space-between}
+  .tds-header.tds-header:not(.mm-never) .tds-nav .tds-sub a{padding:.65rem .8rem;font-size:1.05rem}
+}
+.tds-header.mm-always nav{max-height:calc(100vh - 4.5rem);max-height:calc(100dvh - 4.5rem);overflow-y:auto}
+.tds-header.mm-always .tds-nav>li>.tds-sub{position:static;min-width:0;max-width:none;margin:.3rem 0 .2rem .4rem;background:none;box-shadow:none;border:0;border-left:2px solid var(--line);border-radius:0}
+.tds-header.mm-always .tds-has-sub>a{flex:1}
+.tds-header.mm-always .tds-nav>li>.tds-sub-btn{padding:.7rem 1rem;font-size:1.15rem}
+.tds-header.mm-always .tds-nav>li>.tds-sub-label{flex:1;display:flex;justify-content:space-between}
+.tds-header.tds-header.mm-always .tds-nav .tds-sub a{padding:.65rem .8rem;font-size:1.05rem}
+
+/* accessibility: skip link, focus after a skip, high-contrast mode, admin shell (0.18.0) */
+.tds-skip{position:absolute;left:.75rem;top:-8rem;z-index:1000;padding:.7rem 1.1rem;border-radius:.8rem;background:var(--card);color:var(--ink);border:3px solid var(--yellow);font-weight:700;text-decoration:none}
+.tds-skip:focus,.tds-skip:focus-visible{top:.75rem}
+[tabindex="-1"]:focus{outline:none}
+@media (forced-colors:active){.bubble{background:none;-webkit-text-fill-color:currentcolor;color:LinkText;animation:none}.tds-skip{border-color:Highlight}.card,.tds-nav a,.tds-sub-btn{border:2px solid CanvasText}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.adm-shell{display:grid;grid-template-columns:16rem minmax(0,1fr);gap:1.5rem;width:100%;max-width:84rem;margin:0 auto;padding:1.5rem 1.25rem 3rem;flex:1;align-items:start}
+.adm-shell main{max-width:none;margin:0;padding:0;min-width:0}
+.adm-side{position:sticky;top:5.5rem;max-height:calc(100vh - 6.5rem);overflow-y:auto;padding:.5rem;border:2px solid var(--muted);border-radius:1.1rem;background:var(--card)}
+.adm-side a{display:flex;gap:.55rem;align-items:center;padding:.42rem .7rem;border-radius:.7rem;color:var(--ink);text-decoration:none;font-size:1rem}
+.adm-side a:hover{background:var(--bg)}
+.adm-side a[aria-current="page"]{background:var(--bg);box-shadow:inset 4px 0 0 var(--purple);font-weight:700}
+.adm-side .adm-home{font-weight:700;margin-bottom:.2rem}
+.adm-grp{border-top:1px solid var(--line)}
+.adm-grp summary{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.6rem .7rem;font-weight:700;cursor:pointer;list-style:none;border-radius:.7rem;color:var(--ink)}
+.adm-grp summary::-webkit-details-marker{display:none}
+.adm-grp summary::after{content:"\25B8";transition:transform .15s}
+.adm-grp[open]>summary::after{transform:rotate(90deg)}
+.adm-grp summary:hover{background:var(--bg)}
+.adm-grp ul{list-style:none;margin:0 0 .4rem;padding:0 0 0 .3rem}
+.adm-sec{margin:1.8rem 0 0}.adm-sec-h{margin:0;font-size:1.5rem;color:var(--yellow)}.adm-sec>.meta{margin:.1rem 0 .9rem}
+@media (max-width:52rem){.adm-shell{grid-template-columns:minmax(0,1fr)}.adm-side{position:static;max-height:none}}
+@media (prefers-reduced-motion:reduce){.adm-grp summary::after{transition:none}}
+.vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.badge{padding:.1rem .6rem;border-radius:2rem;font-size:.85rem;font-weight:700;color:var(--onaccent)}
+.adm-shell main{overflow-wrap:anywhere}
+body[data-admin] form{grid-template-columns:minmax(0,1fr)}
+body[data-admin] table.ips{table-layout:fixed;width:100%}body[data-admin] table.ips td,body[data-admin] table.ips th{overflow-wrap:anywhere;text-align:left}
+body[data-admin] main :is(input,select,textarea){max-width:100%;box-sizing:border-box}
+body[data-admin] label{grid-template-columns:minmax(0,1fr)}
+
+/* ---- language switcher and right-to-left layout (0.22.0). Flex and grid already follow the page direction; these are the rules that named a side. ---- */
+.tds-langsw{position:relative;list-style:none}
+.tds-lang>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:.35rem;padding:.45rem .9rem;border-radius:2rem;border:2px solid var(--line);color:var(--ink);font-weight:700;background:var(--card)}
+.tds-lang>summary::-webkit-details-marker{display:none}
+.tds-lang>summary::after{content:"\25BE";font-size:.8em}
+.tds-lang>summary:focus-visible,.tds-lang a:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.tds-lang>ul{position:absolute;top:calc(100% + .35rem);inset-inline-end:0;z-index:70;min-width:11rem;max-height:70vh;overflow-y:auto;margin:0;padding:.35rem;list-style:none;background:var(--card);border:2px solid var(--line);border-radius:1rem;box-shadow:0 .6rem 1.6rem rgba(0,0,0,.35)}
+.tds-lang>ul a{display:block;padding:.45rem .7rem;border-radius:.7rem;color:var(--ink);text-decoration:none}
+.tds-lang>ul a:hover,.tds-lang>ul a[aria-current]{background:var(--bg)}
+.tds-lang>ul a[aria-current]{font-weight:700}
+@media (max-width:700px){.tds-lang>ul{position:static;box-shadow:none;margin-top:.3rem}}
+[dir="rtl"] .tds-foot-col .tds-foot-h::after{left:auto;right:0}
+[dir="rtl"] .tds-skip{left:auto;right:.75rem}
+[dir="rtl"] .tds-nav>li>.tds-sub{left:auto;right:0}
+[dir="rtl"] .tds-nav>li>.tds-sub.tds-flip{right:auto;left:0}
+[dir="rtl"] .tds-sub .tds-sub{padding:0 .8rem 0 0;margin:.1rem .5rem .3rem 0;border-left:0;border-right:2px solid var(--line)}
+[dir="rtl"] .tds-sub .tds-sub-label{text-align:right}
+@media (max-width:700px){[dir="rtl"] .tds-header:not(.mm-never) .tds-nav>li>.tds-sub{margin:.3rem .4rem .2rem 0;border-left:0;border-right:2px solid var(--line)}}
+[dir="rtl"] .tds-header.mm-always .tds-nav>li>.tds-sub{margin:.3rem .4rem .2rem 0;border-left:0;border-right:2px solid var(--line)}
+[dir="rtl"] .adm-side a[aria-current="page"]{box-shadow:inset -4px 0 0 var(--purple)}
+[dir="rtl"] .adm-grp summary::after{content:"\25C2"}
+[dir="rtl"] .adm-grp[open]>summary::after{transform:rotate(-90deg)}
+[dir="rtl"] body[data-admin] table.ips td,[dir="rtl"] body[data-admin] table.ips th{text-align:right}
+[dir="rtl"] input[type="email"],[dir="rtl"] input[type="url"],[dir="rtl"] input[type="password"],[dir="rtl"] code,[dir="rtl"] pre{direction:ltr;text-align:left}   /* addresses, passwords and code read left to right even in a right-to-left page */

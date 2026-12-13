@@ -25,7 +25,7 @@ function Router() {
   return r;
 }
 const express = Object.assign(() => ({}), { Router, json: () => (req, res, next) => next() });
-const multer = Object.assign(() => ({ single: () => (req, res, next) => next() }), { memoryStorage: () => ({}), diskStorage: () => ({}) });
+const multer = Object.assign(() => ({ single: () => (req, res, next) => next(), array: () => (req, res, next) => next() }), { memoryStorage: () => ({}), diskStorage: () => ({}) });
 const orig = Module._load;
 Module._load = function (r, ...a) { if (r === "express") return express; if (r === "multer") return multer; return orig.call(this, r, ...a); };
 

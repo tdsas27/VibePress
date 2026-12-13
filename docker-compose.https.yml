@@ -1,0 +1,18 @@
+# Adds automatic HTTPS (Caddy, free certificates) in front of VibePress:
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+# Needs: VP_DOMAIN=example.com and VP_SITE_URL=https://example.com in .env, and an A record pointing at this server.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [vibepress]
+    environment:
+      VP_DOMAIN: ${VP_DOMAIN:?set VP_DOMAIN in .env}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+volumes:
+  caddy-data:
+  caddy-config:

@@ -1,5 +1,5 @@
 /* Admin > Theme: generate or hand-pick a color palette (dark or light) and a font, preview it live, save it to brand.json. */
-const express = require("express"), fs = require("fs"), path = require("path"), crypto = require("crypto"), multer = require("multer"), UI = require("./ui"), brandfile = require("./brandfile");
+const express = require("express"), fs = require("fs"), path = require("path"), crypto = require("crypto"), multer = require("multer"), UI = require("./ui"), brandfile = require("./brandfile"), contrast = require("./contrast"), { cssErrors, CSS_MAX } = require("./brandcheck");
 let sharp = null; try { sharp = require("sharp"); } catch { /* optional: without it, the banner is saved as uploaded */ }
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
@@ -33,7 +33,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
   const state = () => {
     const b = brandfile.read(), c = Object.assign({}, CLASSIC, b.colors || {}), f = b.font || {};
     let key = Object.keys(FONTS).find(k => FONTS[k][0] === f.family) || "fredoka";
-    return { colors: c, scheme: (b.colors || {}).scheme === "light" ? "light" : "dark", font: key, meta: b.theme || null, credit: b.credit !== false };
+    return { colors: c, scheme: (b.colors || {}).scheme === "light" ? "light" : "dark", font: key, meta: b.theme || null, credit: b.credit !== false, customCss: typeof b.customCss === "string" ? b.customCss : "" };
   };
 
   /* What is the web server really serving? Compare the saved theme with the stylesheet on disk, so a stale copy (a cache) is easy to tell from a failed rebuild. */
@@ -58,21 +58,25 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
   const HEIGHTS = ["small", "medium", "large"];
   const bannerState = () => { const b = (brandfile.read().banner) || {}; return { enabled: !!b.enabled, image: b.image || "", height: HEIGHTS.includes(b.height) ? b.height : "medium", overlay: b.overlay !== false }; };
 
+  /* contrast advice from the saved (or just-typed) palette and custom CSS: drawn by the server so it shows without JavaScript; the page script refreshes it live */
+  const adviceList = st => { const w = contrast.paletteWarnings(st.colors).concat(contrast.checkCss(st.customCss || "", st.colors).map(x => "Custom CSS: " + x.message));
+    return w.length ? "<ul>" + w.slice(0, 12).map(m => `<li>${esc(m)}</li>`).join("") + (w.length > 12 ? `<li>${w.length - 12} more.</li>` : "") + "</ul>" : ""; };
   const view = (req, msg, ok, st) => {
     st = st || state();
+    const advice = adviceList(st);
     const bn = bannerState();
     const fontOpts = Object.keys(FONTS).map(k => `<option value="${k}" data-family="${esc(FONTS[k][0])}" data-url="${esc(urlOf(k))}"${st.font === k ? " selected" : ""}>${esc(FONTS[k][2])}</option>`).join("");
     const swatches = KEYS.map(k => `<label class="sw"><input type="color" name="c_${k}" id="c_${k}" value="${esc(st.colors[k])}"><span>${esc(LABELS[k])}</span></label>`).join("");
     return page("Theme", `${h1("Theme")}<p><a href="/admin/">&larr; Dashboard</a></p>
 ${msg ? `<p class="err">${esc(msg)}</p>` : ""}${ok ? `<p class="note" style="margin-top:0">${esc(ok)}</p>` : ""}
 <p class="meta">Pick a ready-made look, or generate your own from one color. Everything below can be fine-tuned by hand. Nothing changes on your site until you press <strong>Save theme</strong>.</p>
-<h3 class="cat">Is it live?</h3>${siteStatus()}
+<h2 class="cat">Is it live?</h2>${siteStatus()}
 <form class="inline" method="post" action="/admin/theme/rebuild">${hidden(req)}<button>Rebuild site now</button></form>
 <form class="wide" method="post" action="/admin/theme/save" id="themeform">${hidden(req)}
 <input type="hidden" name="scheme" id="scheme" value="${st.scheme}"><input type="hidden" name="meta" id="meta" value="${esc(JSON.stringify(st.meta || {}))}">
-<h3 class="cat">1. Start from a look</h3>
+<h2 class="cat">1. Start from a look</h2>
 <div class="presets" id="presets"></div>
-<h3 class="cat">2. Or generate from one color</h3>
+<h2 class="cat">2. Or generate from one color</h2>
 <div class="gen">
 <label>Main color<input type="color" id="gbase" value="#a66bff"></label>
 <label>Mode<select id="gmode"><option value="dark">Dark</option><option value="light">Light</option></select></label>
@@ -80,20 +84,24 @@ ${msg ? `<p class="err">${esc(msg)}</p>` : ""}${ok ? `<p class="note" style="mar
 <label>Strength<select id="gpunch"><option value="soft">Soft</option><option value="bold">Bold</option><option value="neon">Neon</option></select></label>
 </div>
 <p><button type="button" id="surprise">🎲 Surprise me</button> <span class="meta">Changing a choice above re-creates the colors below.</span></p>
-<h3 class="cat">3. Font</h3>
+<h2 class="cat">3. Font</h2>
 <label>Site font<select name="font" id="font">${fontOpts}</select></label>
 <p class="meta">Fonts load from Google Fonts. Choose "System font" if you do not want any outside download.</p>
 <label style="display:block;margin:.8rem 0"><input type="checkbox" name="credit" value="1" style="width:auto"${st.credit !== false ? " checked" : ""}> Show "Powered by VibePress" in the footer</label>
-<h3 class="cat">4. Live preview</h3>
-<div id="preview" class="pv"><div class="pvhead"><span class="bubble" style="font-size:1.3rem">Back To Site</span><span class="pvnav"><a href="#" tabindex="-1">Games</a><a href="#" tabindex="-1" aria-current="page">Blog</a></span></div>
+<h2 class="cat">4. Live preview</h2>
+<div id="preview" class="pv" aria-hidden="true" inert><div class="pvhead"><span class="bubble" style="font-size:1.3rem">Back To Site</span><span class="pvnav"><a href="#" tabindex="-1">Games</a><a href="#" tabindex="-1" aria-current="page">Blog</a></span></div>
 <div class="pvbody"><h2 class="bubble" style="font-size:2rem;margin:.2rem 0">Your site name</h2><p style="color:var(--muted)">A sentence of soft text. <a href="#" tabindex="-1">A link</a></p>
 <ul class="grid"><li><span class="card" style="--c:var(--red)"><h2>Red card</h2><p>Some text</p></span></li><li><span class="card" style="--c:var(--green)"><h2>Green card</h2><p>Some text</p></span></li><li><span class="card" style="--c:var(--blue)"><h2>Blue card</h2><p>Some text</p></span></li></ul>
 <p><span class="btn" style="--c:var(--purple)">A button</span> <span class="btn" style="--c:var(--yellow)">Another</span></p></div>
 <div class="pvfoot">Footer area</div></div>
-<p id="warn" class="err" role="status"></p>
+<div id="warn" class="err" role="status" aria-live="polite"${advice ? "" : " hidden"}>${advice}</div>
+<h2 class="cat">5. Custom CSS (optional)</h2>
+<p class="meta">Extra style rules for your public pages, never for the admin screens. They are checked for contrast against your colors above (and for removed focus outlines) as you type; a warning never stops you saving. Not allowed: <code>@import</code>, backslashes, script-like values, and <code>url()</code> that is not a path on this site. Up to ${CSS_MAX.toLocaleString("en-US")} characters.</p>
+<label for="customcss">Custom CSS</label>
+<textarea name="customcss" id="customcss" rows="8" spellcheck="false" maxlength="${CSS_MAX}" style="width:100%;font-family:monospace" aria-describedby="warn">${esc(st.customCss || "")}</textarea>
 <details><summary><strong>Fine-tune every color</strong></summary><div class="swatches">${swatches}</div></details>
 <p style="margin-top:1.2rem"><button>Save theme</button></p></form>
-<h3 class="cat">5. Header banner image (optional)</h3>
+<h2 class="cat">6. Header banner image (optional)</h2>
 <p class="meta">A wide image behind your site's top menu, on every page. Leave it off for a plain header. This part has its own <strong>Save banner</strong> button and is saved separately from the theme above.</p>
 <form method="post" action="/admin/theme/banner" enctype="multipart/form-data">${hidden(req)}
 ${bn.image ? `<p><img src="${esc(bn.image)}" alt="" style="max-width:100%;max-height:8rem;border-radius:.6rem;display:block;margin-bottom:.6rem"></p>` : ""}
@@ -113,7 +121,7 @@ ${bn.image ? `<p><img src="${esc(bn.image)}" alt="" style="max-width:100%;max-he
 .pvbody{padding:1rem;background:radial-gradient(circle at 15% 0%,var(--glow1) 0,transparent 45%),radial-gradient(circle at 90% 30%,var(--glow2) 0,transparent 40%),var(--bg)}
 .pvbody .card{box-shadow:4px 4px 0 var(--c);height:auto}.pvbody .grid{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}.pvbody a{color:var(--blue)}
 .pvfoot{padding:.9rem 1rem;background:var(--foot);color:var(--muted);font-size:.9rem}</style>
-<script src="/shared/admin-theme.js" defer></script>`, { head: UI });
+<script src="/shared/contrast.js" defer></script><script src="/shared/admin-theme.js" defer></script>`, { head: UI });
   };
 
   const admin = express.Router();
@@ -121,13 +129,16 @@ ${bn.image ? `<p><img src="${esc(bn.image)}" alt="" style="max-width:100%;max-he
 
   admin.post("/save", verifyCsrf, async (req, res) => {
     const b = req.body, colors = {};
-    const keep = { colors: Object.assign({}, CLASSIC), scheme: b.scheme === "light" ? "light" : "dark", font: FONTS[b.font] ? b.font : "fredoka", meta: null };
+    const css = String(b.customcss || "").replace(/\r\n?/g, "\n").trim(), cssErr = cssErrors(css);
+    const keep = { colors: Object.assign({}, CLASSIC), scheme: b.scheme === "light" ? "light" : "dark", font: FONTS[b.font] ? b.font : "fredoka", meta: null, customCss: css };
     for (const k of KEYS) { const v = String(b["c_" + k] || "").trim(); if (HEX.test(v)) { colors[k] = v.toLowerCase(); keep.colors[k] = colors[k]; } }
+    if (cssErr) return res.status(400).send(view(req, cssErr, "", Object.assign(keep, { colors: Object.assign(keep.colors, colors) })));   // nothing is saved; the box keeps what was typed
     if (Object.keys(colors).length !== KEYS.length) return res.status(400).send(view(req, "One of the colors was not a valid color. Reload the page and try again.", "", keep));
     let meta = null; try { const m = JSON.parse(String(b.meta || "{}")); if (m && typeof m === "object") meta = { mode: m.mode === "light" ? "light" : "dark", base: HEX.test(m.base) ? m.base : "#a66bff", spread: m.spread === "analogous" ? "analogous" : "rainbow", punch: ["soft", "bold", "neon"].includes(m.punch) ? m.punch : "bold" }; } catch {}
     const f = FONTS[keep.font], br = brandfile.read();
     br.colors = Object.assign(colors, { scheme: keep.scheme });
     br.credit = req.body.credit === "1";
+    if (css) br.customCss = css; else delete br.customCss;
     br.font = { family: f[0], import: urlOf(keep.font) };
     if (meta) br.theme = meta; else delete br.theme;
     brandfile.write(br);
@@ -165,7 +176,7 @@ ${bn.image ? `<p><img src="${esc(bn.image)}" alt="" style="max-width:100%;max-he
 
   admin.post("/undo", verifyCsrf, async (req, res) => { if (brandfile.undo()) await brandfile.render(); res.redirect("/admin/theme/?undone=1"); });
   admin.post("/reset", verifyCsrf, async (req, res) => {
-    const br = brandfile.read(); br.colors = Object.assign({}, CLASSIC, { scheme: "dark" }); br.font = { family: "Fredoka", import: urlOf("fredoka") }; delete br.theme;
+    const br = brandfile.read(); br.colors = Object.assign({}, CLASSIC, { scheme: "dark" }); br.font = { family: "Fredoka", import: urlOf("fredoka") }; delete br.theme; delete br.customCss;
     brandfile.write(br); await brandfile.render(); res.redirect("/admin/theme/?saved=1");
   });
   return { admin, ratio };

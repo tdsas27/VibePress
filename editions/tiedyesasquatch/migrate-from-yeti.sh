@@ -61,6 +61,7 @@ mkdir -p "$DIR/app/data" "$DIR"/site/{games,other,tools,apps,uploads,downloads}
 if [ -n "$OLD_FW" ] && [ -f "$OLD_FW" ]; then cp "$OLD_FW" "$DIR/app/data/nginx-firewall.conf"; fi
 [ -f "$DIR/app/data/nginx-firewall.conf" ] || touch "$DIR/app/data/nginx-firewall.conf"
 echo "# Maintenance mode is off." > "$DIR/app/data/nginx-maintenance.conf"
+bash "$SRC/nginx/setup-redirects.sh" "$DIR" "$RUN_USER"      # redirect manager: empty include, root-owned checker, systemd watcher
 sed "s#__PORT__#$PORT_OLD#g" "$SRC/nginx/plugins.conf.template" > "$DIR/app/data/nginx-plugins.conf"
 
 say "Writing settings (.env) - your secrets and admin address are kept"

@@ -31,33 +31,86 @@ exports.check = (spec, body, partial) => {
   }
   return { values: v };
 };
+/* Making room: when a list is over its item limit (or the plugin is over its storage allowance) the OLDEST spam goes first, then the oldest waiting
+   entry, and an approved entry only when nothing else is left. So a flood of junk can never push out entries the owner has approved. */
+const room = (d, list, spec, keep) => {
+  const over = () => list.length > spec.maxItems || Buffer.byteLength(JSON.stringify(d)) > LIM.total;
+  while (over()) {
+    const i = [e => e.spam, e => !e.approved && !e.spam, e => true].map(t => list.findIndex(e => e !== keep && t(e))).find(k => k >= 0);
+    if (i === undefined) break;
+    list.splice(i, 1);
+  }
+};
 exports.add = (id, name, spec, values) => guarded(id, d => {
   const list = d.col[name] = d.col[name] || [];
-  list.push(Object.assign({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), approved: spec.approval === "auto" }, { v: values }));
-  while (list.length > spec.maxItems) list.shift();
-  return list[list.length - 1].approved;
+  const e = Object.assign({ id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), approved: spec.approval === "auto" }, { v: values });
+  list.push(e); room(d, list, spec, e);
+  return e.approved;
 });
 exports.publicList = (id, name, limit = 50) => (load(id).col[name] || []).filter(e => e.approved).slice(-Math.min(Math.max(limit, 1), 100)).reverse().map(e => Object.assign({ id: e.id, at: e.at }, e.v));
 exports.all = (id, name) => (load(id).col[name] || []).slice().reverse();
-exports.setApproved = (id, name, eid, on) => guarded(id, d => { const e = (d.col[name] || []).find(x => x.id === eid); if (e) e.approved = !!on; return !!e; });
+exports.setApproved = (id, name, eid, on) => guarded(id, d => { const e = (d.col[name] || []).find(x => x.id === eid); if (e) { e.approved = !!on; if (on) delete e.spam; } return !!e; });
 exports.del = (id, name, eid) => guarded(id, d => { d.col[name] = (d.col[name] || []).filter(x => x.id !== eid); return true; });
-exports.counts = (id, name) => { const l = load(id).col[name] || []; return { total: l.length, pending: l.filter(e => !e.approved).length }; };
+exports.counts = (id, name) => { const l = load(id).col[name] || []; return { total: l.length, approved: l.filter(e => e.approved).length, spam: l.filter(e => e.spam).length, pending: l.filter(e => !e.approved && !e.spam).length }; };
+
+/* ---- the owner's moderation tools (Admin > Plugins > entries): several entries at once, spam folder, paging ---- */
+const EID = /^[a-f0-9]{10}$/, stateOf = e => e.approved ? "approved" : e.spam ? "spam" : "pending";
+exports.stateOf = stateOf;
+exports.query = (id, name, o = {}) => {                                       // newest first; o = { state, where: {field, value}, offset, limit }
+  let l = (load(id).col[name] || []).slice().reverse();
+  if (o.state && o.state !== "all") l = l.filter(e => stateOf(e) === o.state);
+  if (o.where) l = l.filter(e => e.v[o.where.field] === o.where.value);
+  const limit = Math.min(Math.max(parseInt(o.limit, 10) || 50, 1), 200), offset = Math.max(parseInt(o.offset, 10) || 0, 0);
+  return { total: l.length, items: l.slice(offset, offset + limit) };
+};
+exports.setState = (id, name, eids, state) => guarded(id, d => {                // state: approved | pending | spam; returns how many changed
+  const want = new Set((Array.isArray(eids) ? eids : []).filter(x => EID.test(String(x))).slice(0, 500)); let n = 0;
+  for (const e of d.col[name] || []) if (want.has(e.id) && stateOf(e) !== state) { e.approved = state === "approved"; if (state === "spam") e.spam = true; else delete e.spam; n++; }
+  return n;
+});
+exports.delMany = (id, name, eids) => guarded(id, d => {
+  const want = new Set((Array.isArray(eids) ? eids : []).filter(x => EID.test(String(x))).slice(0, 500)), before = (d.col[name] || []).length;
+  d.col[name] = (d.col[name] || []).filter(e => !want.has(e.id)); return before - d.col[name].length;
+});
+exports.delSpam = (id, name) => guarded(id, d => { const before = (d.col[name] || []).length; d.col[name] = (d.col[name] || []).filter(e => !e.spam); return before - d.col[name].length; });
+exports.renameField = (id, name, field, from, to) => guarded(id, d => { let n = 0; for (const e of d.col[name] || []) if (e.v[field] === from) { e.v[field] = to; n++; } return n; });   // a blog post was renamed
+exports.delWhere = (id, name, field, value) => guarded(id, d => { const before = (d.col[name] || []).length; d.col[name] = (d.col[name] || []).filter(e => e.v[field] !== value); return before - d.col[name].length; });
+exports.pruneOrphans = (id, name, field) => guarded(id, d => {            // entries whose parent (an entry id in this field) no longer exists go too
+  let n = 0, again = true;
+  while (again) { const ids = new Set((d.col[name] || []).map(e => e.id)), before = (d.col[name] || []).length; d.col[name] = (d.col[name] || []).filter(e => !e.v[field] || ids.has(e.v[field])); n += before - d.col[name].length; again = before !== d.col[name].length; }
+  return n;
+});
+exports.countWhere = (id, name, field, value) => (load(id).col[name] || []).filter(e => e.v[field] === value).length;
 exports.wipe = id => { cache.delete(id); fs.rmSync(f(id), { force: true }); };
 exports.usage = id => Buffer.byteLength(JSON.stringify(load(id)));
 
 /* ---------- server-side access to a plugin's own collections (vp.data) ---------- */
-const flat = e => Object.assign({ id: e.id, at: e.at, approved: !!e.approved }, e.v);
+const flat = e => Object.assign({ id: e.id, at: e.at, approved: !!e.approved, spam: !!e.spam }, e.v);
+const srvFilter = (id, name, spec, o) => {
+  let l = (load(id).col[name] || []);
+  if (o.approved !== undefined) l = l.filter(e => !!e.approved === !!o.approved);
+  if (o.spam !== undefined) l = l.filter(e => !!e.spam === !!o.spam);
+  if (o.where !== undefined) { const ks = o.where && typeof o.where === "object" && !Array.isArray(o.where) ? Object.keys(o.where) : []; if (!ks.length || ks.length > 2 || ks.some(k => !spec.fields[k] || typeof o.where[k] !== "string")) throw new Error("where needs one or two fields of the collection, with text values (\"\" means the field is empty)."); l = l.filter(e => ks.every(k => (e.v[k] === undefined ? "" : e.v[k]) === o.where[k])); }
+  if (o.has !== undefined) { if (!spec.fields[o.has]) throw new Error("has needs a field of the collection."); l = l.filter(e => e.v[o.has] !== undefined && e.v[o.has] !== ""); }
+  return l;
+};
 const need = (spec, name) => { if (!spec) throw new Error(`There is no collection called "${name}".`); };
 exports.srv = {
-  add: (id, name, spec, body, approved) => { need(spec, name); const c = exports.check(spec, body); if (c.error) throw new Error(c.error);
-    return guarded(id, d => { const list = d.col[name] = d.col[name] || []; const e = { id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), approved: !!approved, v: c.values }; list.push(e); while (list.length > spec.maxItems) list.shift(); return flat(e); }); },
+  add: (id, name, spec, body, o) => { need(spec, name); const c = exports.check(spec, body); if (c.error) throw new Error(c.error); o = o && typeof o === "object" ? o : { approved: o };   // o = { approved, spam } (a plain true/false still works)
+    return guarded(id, d => { const list = d.col[name] = d.col[name] || []; const e = { id: crypto.randomBytes(5).toString("hex"), at: new Date().toISOString(), approved: !!o.approved && !o.spam, v: c.values }; if (o.spam) e.spam = true; list.push(e); room(d, list, spec, e); return flat(e); }); },
   find: (id, name, spec, field, value) => { need(spec, name); if (field !== "id" && !spec.fields[field]) throw new Error(`Unknown field "${String(field).slice(0, 30)}".`);
     const l = load(id).col[name] || []; for (let i = l.length - 1; i >= 0; i--) { const e = l[i]; if ((field === "id" ? e.id : e.v[field]) === value) return flat(e); } return null; },
   update: (id, name, spec, eid, body) => { need(spec, name); const c = exports.check(spec, body, true); if (c.error) throw new Error(c.error);
     return guarded(id, d => { const e = (d.col[name] || []).find(x => x.id === eid); if (!e) return null; Object.assign(e.v, c.values); for (const k of Object.keys(e.v)) if (e.v[k] === "") delete e.v[k]; return flat(e); }); },
-  setApproved: (id, name, spec, eid, on) => { need(spec, name); return guarded(id, d => { const e = (d.col[name] || []).find(x => x.id === eid); if (!e) return null; e.approved = !!on; return flat(e); }); },
+  setApproved: (id, name, spec, eid, on) => { need(spec, name); return guarded(id, d => { const e = (d.col[name] || []).find(x => x.id === eid); if (!e) return null; e.approved = !!on; if (on) delete e.spam; return flat(e); }); },
+  /* opts: limit (1-200), approved (true/false), spam (true/false), where ({ field: value }, one or two text fields; "" = empty), has (a field that must not be empty), skip (pass over the newest n), order ("asc" = the newest n, listed oldest first; default newest first) */
   list: (id, name, spec, opts) => { need(spec, name); const o = opts || {}, n = Math.min(Math.max(parseInt(o.limit, 10) || 50, 1), 200);
-    return (load(id).col[name] || []).filter(e => o.approved === undefined || e.approved === !!o.approved).slice(-n).reverse().map(flat); }
+    const skip = Math.max(parseInt(o.skip, 10) || 0, 0);                     // skip = how many of the newest entries to pass over (for "older comments")
+    let l = srvFilter(id, name, spec, o); l = skip ? l.slice(0, Math.max(l.length - skip, 0)) : l; if (o.order === "asc") return l.slice(-n).map(flat);   // the newest n, shown oldest first
+    return l.slice(-n).reverse().map(flat); },
+  state: (id, name, spec, eid, state) => { need(spec, name); if (!["approved", "pending", "spam"].includes(state)) throw new Error("state is approved, pending or spam."); return guarded(id, d => { const e = (d.col[name] || []).find(x => x.id === eid); if (!e) return null; e.approved = state === "approved"; if (state === "spam") e.spam = true; else delete e.spam; return flat(e); }); },
+  remove: (id, name, spec, eid) => { need(spec, name); return guarded(id, d => { const l = d.col[name] || [], i = l.findIndex(x => x.id === eid); if (i < 0) return false; l.splice(i, 1); return true; }); },
+  count: (id, name, spec, opts) => { need(spec, name); return srvFilter(id, name, spec, opts || {}).length; }
 };
 
 /* ---------- the owner's settings (filled in on the plugin's settings page) ---------- */

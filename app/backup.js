@@ -5,6 +5,10 @@
 const fs = require("fs"), path = require("path"), os = require("os"), express = require("express"), multer = require("multer");
 const untar = require("./untar"), pack = require("./targz"), { inside } = require("./safepath"), brandfile = require("./brandfile"), brandcheck = require("./brandcheck");   // backups are written and read by VibePress itself, not by the server's tar program
 
+// Files made from the redirect rules (redirects.json is backed up): rebuilt at start, so a restore on a new server makes the web server check and load them again.
+const GENERATED = /^(linkcheck-results\.json|linkcheck-cache\.json|nginx-redirects\.conf|redirects-pending\.conf|redirects-status\.txt|\.redirects-.*|offsite-secrets\.json|offsite-state\.json|email-secrets\.json|email-log\.json)$/;   // the off-site credentials and log, and the mail password and mail log, are never put in a backup (offsite.js, email.js); offsite.json and email.json (the settings, no secret) are
+const AUDIT_LOG = /^audit(-\d{8}-\d{6})?\.log$/;                // the audit log is never put in a backup and a restore never touches it (a restore would otherwise bring back an older log and lose newer entries)
+
 module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
   const APP = __dirname, DATA = path.join(APP, "data"), SITE = process.env.SITE_DIR || "/var/www/vibepress/site";
   const BDIR = process.env.BACKUP_DIR || path.join(APP, "backups");
@@ -28,7 +32,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
   const make = async (kind, withLogin, prefix = "tds", opts = {}) => {
     const pfiles = !!opts.pfiles;
     const name = `${prefix}-${kind}${withLogin ? "-login" : ""}${pfiles ? "-pfiles" : ""}-${stamp()}.tar.gz`, out = inside(BDIR, name);
-    const entries = fs.readdirSync(DATA).filter(n => !n.endsWith(".tmp") && n !== "plugin-staging" && (pfiles || n !== "plugin-files") && (withLogin || n !== "admin.json"));   // login file only when asked; plugin private files only when asked
+    const entries = fs.readdirSync(DATA).filter(n => !n.endsWith(".tmp") && !GENERATED.test(n) && !AUDIT_LOG.test(n) && n !== "plugin-staging" && n !== "themes-staging" && n !== "wpimport" && (pfiles || n !== "plugin-files") && (withLogin || n !== "admin.json"));   // login file only when asked; plugin private files only when asked
     const bf = brandfile.file(), haveBrand = (() => { try { return fs.lstatSync(bf).isFile(); } catch { return false; } })();
     if (!entries.length && !haveBrand && kind === "data") throw new Error("There is no data to back up yet.");
     if (pfiles) { const need = pfilesSize(), free = freeSpace(); if (free !== null && free < need * 1.1 + 50 * 1048576) throw new Error(`Not enough free disk space for the plugin private files (${mb(need)} to copy, ${mb(free)} free in the backup folder). Delete old backups or leave the plugin files out.`); }
@@ -41,7 +45,9 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
     fs.chmodSync(out, 0o600); return name;
   };
   const PARTS = ["site", "data", "brand.json"];
-  const restore = async file => {
+  // unpack(file) -> { tmp, root, top, brandText, warnings }: extracts into a scratch folder and runs every safety check that a restore runs BEFORE it changes anything.
+  // The caller removes `tmp`. Used by restore (below) and by verify (the off-site test restore), so both judge a backup the same way.
+  const unpack = async file => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tds-restore-"));
     try {
       await untar(file, tmp);   // built-in extractor: does not depend on the server's tar (which failed with "Function not implemented" on some servers)
@@ -63,9 +69,25 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
         if (v.errors.length) throw new Error("brand.json in this backup was refused, so nothing was changed: " + v.errors.slice(0, 5).join("; ") + (v.errors.length > 5 ? "; and " + (v.errors.length - 5) + " more" : "") + ".");
         warnings = v.warnings;
       }
+      return { tmp, root, top, brandText, warnings };
+    } catch (e) { fs.rmSync(tmp, { recursive: true, force: true }); throw e; }
+  };
+  // verify(file) -> what a restore would find, without changing anything: { ok, files, bytes, brand, parts, badJson }
+  const verify = async file => {
+    const u = await unpack(file);
+    try {
+      let files = 0, bytes = 0; const badJson = [];
+      const walk = (d, inData) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f, inData || e.name === "data" && d === u.root); else if (e.isFile()) { const st = fs.statSync(f); files++; bytes += st.size; if (inData && /\.json$/i.test(e.name) && st.size <= 50 * 1048576) { try { JSON.parse(fs.readFileSync(f, "utf8")); } catch { badJson.push(path.relative(u.root, f).slice(0, 80)); } } } } };
+      walk(u.root, false);
+      return { ok: !badJson.length, files, bytes, brand: u.brandText !== null, parts: u.top, badJson: badJson.slice(0, 10), warnings: u.warnings };
+    } finally { fs.rmSync(u.tmp, { recursive: true, force: true }); }
+  };
+  const restore = async file => {
+    const { tmp, root, top, brandText, warnings } = await unpack(file);
+    try {
       await make(top.includes("site") ? "full" : "data", true, "prerestore");                  // undo copy of the current state (it holds the current brand.json too)
       if (top.includes("site")) fs.cpSync(path.join(root, "site"), SITE, { recursive: true, force: true, preserveTimestamps: true });
-      if (top.includes("data")) fs.cpSync(path.join(root, "data"), DATA, { recursive: true, force: true, preserveTimestamps: true });
+      if (top.includes("data")) fs.cpSync(path.join(root, "data"), DATA, { recursive: true, force: true, preserveTimestamps: true, filter: src => !(path.dirname(src) === path.join(root, "data") && AUDIT_LOG.test(path.basename(src))) });
       const pf = top.includes("data") && fs.existsSync(path.join(root, "data", "plugin-files")); if (pf) lock(path.join(DATA, "plugin-files"));
       if (brandText !== null) brandfile.writeText(brandText);
       // Re-render the branded pages and the section lists from the restored brand.json (a failure here never undoes the restore; it is reported).
@@ -78,7 +100,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
 
   const admin = express.Router();
   const what = b => {                                                    // a short "what is inside" line for a saved backup, from its name and its first entry
-    const k = /^(?:tds|auto|prerestore)-(data|full|everything)/.exec(b.n), kind = k ? k[1] : "data";
+    const k = /^(?:tds|auto|prerestore|offsite)-(data|full|everything)/.exec(b.n), kind = k ? k[1] : "data";
     const parts = [hasBrand(bfile(b.n)) ? "look (brand.json)" : "no brand.json (made before 0.7.4)", "data"];
     if (kind !== "data") parts.push("site files" + (kind === "everything" ? " + app downloads" : ""));
     if (/-login-/.test(b.n)) parts.push("admin login file");
@@ -86,24 +108,25 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
     return parts.join(" + ");
   };
   const view = (req, msg) => { const pf = pfilesSize(); return page("Backup", `${h1("Backup")}<p><a href="/admin/">&larr; Dashboard</a></p>${msg ? `<p class="err">${esc(msg)}</p>` : ""}
-<h3 class="cat">What is inside each kind</h3>
+<p>Want a copy that survives losing this server? <a href="/admin/offsite/">Off-site backups</a> send an encrypted copy to an SFTP server or an S3-compatible bucket after the daily backup.</p>
+<h2 class="cat">What is inside each kind</h2>
 <table class="wide" style="border-collapse:collapse"><thead><tr><th align="left">&nbsp;</th><th>Data only</th><th>Entire site</th><th>Everything</th></tr></thead><tbody>
 <tr><td>Your saved look: <code>brand.json</code> (name, colours, font, menu, section names, layout, footer, home cards, support page)</td><td align="center">yes</td><td align="center">yes</td><td align="center">yes</td></tr>
-<tr><td>Everything the admin saves in the app's data folder: blog posts, links, feedback, apps list, pages, SEO and footer settings, firewall rules, image list, installed plugins and their data</td><td align="center">yes</td><td align="center">yes</td><td align="center">yes</td></tr>
+<tr><td>Everything the admin saves in the app's data folder: blog posts, links, feedback, apps list, pages, the saved earlier versions (history) of posts and pages, SEO and footer settings, firewall rules, redirect rules, image list, installed plugins and their data</td><td align="center">yes</td><td align="center">yes</td><td align="center">yes</td></tr>
 <tr><td>Uploaded pictures (blog images, section pictures), your games, 3D things and tools pages, the built pages and plugin pages</td><td align="center"><strong>no</strong></td><td align="center">yes</td><td align="center">yes</td></tr>
 <tr><td>App download files (can be large)</td><td align="center"><strong>no</strong></td><td align="center"><strong>no</strong></td><td align="center">yes</td></tr>
-<tr><td>Your admin login file (password hash and 2FA secret)</td><td align="center" colspan="3">only if you choose it below</td></tr>
+<tr><td>Your admin login file (password hashes and 2FA secrets of every user)</td><td align="center" colspan="3">only if you choose it below</td></tr>
 <tr><td>Plugin private files (what you uploaded under Plugins &gt; Files, such as shop downloads)</td><td align="center" colspan="3">only if you choose it below</td></tr>
 </tbody></table>
-<p class="meta"><strong>Never inside any backup:</strong> the <code>.env</code> settings file (secrets and addresses), HTTPS certificates, the Nginx configuration, the VibePress program itself, and the backup files. On a new server, install VibePress first, then restore. A <strong>data only</strong> backup keeps the look and the content but not the pictures that the look points at: restore an <strong>Entire site</strong> backup (or copy your pictures back) to get those. A data backup also runs by itself every day (the last 7 are kept, always without plugin private files).</p>
+<p class="meta"><strong>Never inside any backup:</strong> the <code>.env</code> settings file (secrets and addresses), the saved off-site backup credentials and key, HTTPS certificates, the Nginx configuration, the VibePress program itself, and the backup files. On a new server, install VibePress first, then restore. A <strong>data only</strong> backup keeps the look and the content but not the pictures that the look points at: restore an <strong>Entire site</strong> backup (or copy your pictures back) to get those. A data backup also runs by itself every day (the last 7 are kept, always without plugin private files).</p>
 <form class="wide" method="post" action="/admin/backup/create">${hidden(req)}
 <label>What to back up<select name="kind"><option value="data">Data only (small and quick)</option><option value="full">Entire site + data (without app download files)</option><option value="everything">Everything, including app download files (can be large)</option></select></label>
-<label><select name="login"><option value="">Leave out my admin login file (recommended)</option><option value="1">Include my admin login file (contains my 2FA secret; keep the download private)</option></select></label>
+<label><select name="login" aria-label="Admin login file"><option value="">Leave out my admin login file (recommended)</option><option value="1">Include my admin login file (contains my 2FA secret; keep the download private)</option></select></label>
 <label>Plugin private files<select name="pfiles"><option value="">Leave them out (recommended)</option><option value="1">Include plugin private files${pf ? " (" + mb(pf) + " right now)" : ""}</option></select></label>
 <p class="${pf >= PF_WARN ? "err" : "meta"}">${pf ? `Plugin private files use <strong>${mb(pf)}</strong> on this server.${pf >= PF_WARN ? " That is large: the backup will be about that big, it needs that much free disk space in the backup folder, and it takes a while." : ""}${pf >= UPLOAD_MAX * 0.9 ? " A backup this big is too large for the upload form further down, so restoring it later has to start from the saved backups list on this page." : ""} Without them, a restored site has the file records but the files themselves are gone, so paid or protected downloads stop working until you upload them again.` : "No plugin private files are stored on this server."}</p>
 <button>Create backup now</button></form>
-<h3 class="cat">Saved backups</h3>${list().map(b => `<div class="row"><strong>${esc(b.n)}</strong><span class="meta">${mb(b.size)} | ${date(b.t)} | ${esc(what(b))}</span><a href="/admin/backup/download/${esc(b.n)}">Download</a><a href="/admin/backup/restore/${esc(b.n)}">Restore</a><a href="/admin/backup/delete/${esc(b.n)}">Delete</a></div>`).join("") || '<p class="note">No backups yet.</p>'}
-<h3 class="cat">Restore from a file on your computer</h3>
+<h2 class="cat">Saved backups</h2>${list().map(b => `<div class="row"><strong>${esc(b.n)}</strong><span class="meta">${mb(b.size)} | ${date(b.t)} | ${esc(what(b))}</span><a href="/admin/backup/download/${esc(b.n)}">Download</a><a href="/admin/backup/restore/${esc(b.n)}">Restore</a><a href="/admin/backup/delete/${esc(b.n)}">Delete</a></div>`).join("") || '<p class="note">No backups yet.</p>'}
+<h2 class="cat">Restore from a file on your computer</h2>
 <form class="wide" method="post" action="/admin/backup/upload" enctype="multipart/form-data">${hidden(req)}
 <label>Backup file (.tar.gz made by this page, up to 1 GB)<input type="file" name="backup" accept=".gz,.tar.gz" required></label>
 <label>Type RESTORE to confirm<input name="confirm" autocomplete="off" required></label><button class="danger">Restore from this file</button></form>
@@ -144,14 +167,15 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
     finally { if (f) fs.rm(f.path, { force: true }, () => {}); }
   });
 
+  const hooks = {};                                           // setHooks({ afterDaily(name) }): the off-site sender (offsite.js) is told when the daily backup is made
   const start = () => {                                           // daily automatic data backup, keeping the newest 7
     const tick = async () => {
       const auto = () => list().filter(b => b.n.startsWith("auto-"));
       if (auto()[0] && Date.now() - auto()[0].t < 23 * 3600e3) return;
-      try { await make("data", false, "auto"); } catch (e) { console.error("backup: " + e.message); }
+      try { const made = await make("data", false, "auto"); try { if (hooks.afterDaily) hooks.afterDaily(made); } catch { /* the off-site copy never stops the local backup */ } } catch (e) { console.error("backup: " + e.message); }
       auto().slice(7).forEach(b => { const f = bfile(b.n); if (f) fs.unlinkSync(f); });
     };
     setTimeout(tick, 60000).unref(); setInterval(tick, 6 * 3600e3).unref();
   };
-  return { admin, start, _make: make, _restore: restore, _done: done };
+  return { admin, start, _make: make, _restore: restore, _done: done, verify, dir: BDIR, bfile, list, freeSpace, make, setHooks: h => Object.assign(hooks, h) };
 };

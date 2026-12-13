@@ -36,12 +36,12 @@ sudo certbot renew --dry-run
 
 ## Change the menu or the look
 Sign in to the admin, then:
-* **Menu**: pick a page and press *Add this page*, use the arrows to re-order, the cross to remove, then *Save menu*.
+* **Menu**: pick a page and press *Add this page*, use the up and down arrows to re-order, the cross to remove, then *Save menu*. For a drop-down press the right arrow on a link (it goes under the link above it) or *+ Under* on a link; the left arrow brings it back out. Four levels at most.
 * **Theme**: pick a look or choose a main color, adjust anything you like, check the live preview, then *Save theme*. *Undo the last change* puts the previous theme back.
 Both pages rebuild the site for you. If you do not see a change, hard-refresh (Ctrl+Shift+R).
 
 ## Updating from the admin
-**Admin > Updates**: enter a GitHub repository and press Check, or upload a release `.zip` by hand. Either way you review it first. A one-click Apply button only appears once you've added the one-line sudoers rule the page shows you; otherwise copy the SSH command it gives you.
+**Admin > Updates** (0.9.0: optional automatic patch updates with a site check and rollback, see `Documentation/automatic-updates.html`): enter a GitHub repository and press Check, or upload a release `.zip` by hand. Either way you review it first. A one-click Apply button only appears once you've added the one-line sudoers rule the page shows you; otherwise copy the SSH command it gives you.
 
 ## Closing the site for maintenance
 Admin > Maintenance. Write the message, then **Save and close the site**. Every public page shows it (with a "503, back soon" signal for search engines); the admin stays open. Press **Check what visitors get** to confirm. **Show me the real site** lets only your browser see the live site while it is closed. Pick "reopen automatically after" so it cannot be forgotten, or press **Reopen the site now**.
@@ -69,6 +69,7 @@ You can also check from any computer: `curl -s https://YOURSITE/shared/tds.css |
 | Admin page says "Not found" | The app is not running or uses a different admin address. Check `systemctl status vibepress` and `INSTALL-INFO.txt`. |
 | `nginx -t` fails | Read the line number it prints. A copy of the original config is in `/etc/nginx/sites-available/vibepress`. |
 | Changes do not show | Hard-refresh (Ctrl+Shift+R) or try a private window. |
+| Redirects say "Waiting" for over a minute, or "One-time setup needed" | Run `sudo bash update.sh` once (installs the checker). Then `sudo systemctl status vibepress-redirects.path vibepress-redirects.service`. |
 | Traffic or Firewall report says it cannot read the log | `sudo systemctl restart vibepress` (the service already has permission). |
 | Lost your phone | Sign in with a recovery code, or run `cd /var/www/vibepress/app && node setup-admin.js` (type RESET). |
 
@@ -80,7 +81,7 @@ You can also check from any computer: `curl -s https://YOURSITE/shared/tds.css |
 Admin > Settings. Shows the server's IPv4 and IPv6 addresses three ways: from the server's own network cards, from the internet (press **Detect public addresses**; this asks ipify.org and only runs when you press it), and from your domain's A / AAAA DNS records. A red note appears if DNS points somewhere else, or if the domain has an IPv6 record but the server has no public IPv6.
 
 ## Pictures and names for Games, 3D Things, Tools, Apps, Blog
-Admin > Sections. Rename each category, change its intro, and upload a picture (JPG, PNG or WebP). The picture shows on the section page and on the home page card. "Use the standard picture" restores the built-in one. Games, 3D Things and Tools can also have their own card layout.
+Admin > Sections. Add your own sections, rename them, change their intro, reorder them (Up / Down) or delete them, and upload a picture (JPG, PNG or WebP). The picture shows on the section page and on the home page card. "Use the standard picture" restores the built-in one. Every section can have its own card layout. Deleting a section never deletes your projects. Admin > Categories: a short list of categories for blog posts (tick them in the post editor); each has a page and an RSS feed.
 
 ## Layout and menu options
 Admin > Layout. Page width, card layout (grid, large, compact, list), picture shape (round, rounded, square, wide banner; in a list the picture stays a small thumbnail), header layout, menu style (pills, underline, plain, solid), menu on small screens (automatic, always a Menu button, never collapse) and footer layout. Undo and "back to the original layout" are on the page. The width never affects admin pages.

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Link check and content health | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Link check and content health</h1>
+<p class="lead">New in 0.16.0. A background job reads your own published pages, posts, apps, menu and footer and reports <strong>broken internal links</strong> (with the page each one is on), <strong>dead links to other websites</strong> and <strong>orphan pages</strong> that nothing links to. The results appear in the health list on <strong>Admin &gt; SEO</strong>, and in full on <strong>Admin &gt; SEO &gt; Link check</strong>. It is off until you turn it on.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Broken internal links, with the page they are on</h3>
+<p>Every link on a page, post, app page, the Links page, a section list, the menu and the footer that points at this site is checked. Each broken link is listed once with every page it appears on (up to 10 pages shown per link), the words of the link, and a button to the editor of a post or Admin page. Reasons are in plain language: page not found, post is a draft or scheduled, folder has no <code>index.html</code>, a redirect leads to a missing page, redirects go round in circles, download file is missing.</p></div>
+<div class="card alt"><h3>No web requests for your own links</h3>
+<p>Internal links are checked against your own files and lists: the site folder, live posts, tags and categories, apps and their download files, short links, the redirect rules and the blog's own addresses. Nothing is fetched, so nothing is counted as a visit and a download counter never moves.</p></div>
+<div class="card"><h3>Links to other websites, checked politely</h3>
+<p>A second switch, off by default, also checks links to other websites. It sends a <code>HEAD</code> request (only the headers, never the page); if the website refuses that, one <code>GET</code> that is cut off as soon as the headers arrive. Time limit 8 seconds to answer and 15 seconds in all, at most 5 redirects. One request at a time per website, at least 2 seconds apart, at most 3 websites at once, at most 200 links asked per run (the rest wait for the next run). A website that fails three times in a row, or asks to slow down (429), is left alone for the rest of the run. Addresses inside a private network, other web ports and addresses with a user name are never requested. The visitor is named <code>VibePress-LinkCheck</code> with your site address.</p></div>
+<div class="card alt"><h3>Remembered answers</h3>
+<p>Every answer is kept in <code>data/linkcheck-cache.json</code>. A good answer is trusted for 1 to 30 days (you choose; 7 by default). A 404 or a failure is asked again after a day. A link is called broken at once for 404 or 410; for a timeout, a name that cannot be found, a refused connection, a certificate problem or a 5xx answer it must fail on <em>two</em> checks a day apart, so one bad hour of someone else's server does not fill your report. Until then it is listed under <em>Not answering yet</em>.</p></div>
+<div class="card"><h3>Orphan pages</h3>
+<p>A page counts as an orphan when no other page, post, app page, menu entry, footer link or section list links to it. A link through a redirect counts for the page it leads to. By default the automatic blog list and apps list also count as links (a visitor can click through to the post). The <em>Strict</em> rule counts only links written in pages and posts, the menu, the footer and section lists. The home page, section list pages, pages marked <code>noindex</code>, hidden items and redirect-only pages are never listed.</p></div>
+<div class="card alt"><h3>In the SEO health list</h3>
+<p>Each broken link and each orphan page is a line in the SEO health list, with a link to where it can be fixed. The list shows the first 30 lines and points to the full report for the rest. While the check is off, the list says so with a link to turn it on.</p></div>
+
+<div class="use"><strong>Use case: you renamed a page.</strong> Three posts still link to the old address. The report names the three posts; open each, fix the link, or add a redirect in Admin &gt; Redirects (a link that now goes through a redirect is no longer reported).</div>
+<div class="use"><strong>Use case: a link on your Links page died.</strong> The other website closed. After it has failed on two checks it shows under Broken links with the Links page as its place, so you remove it before visitors find it.</div>
+<div class="use"><strong>Use case: a page nobody can find.</strong> You published a guide but never added it to the menu or linked it. It shows as an orphan; add it to the menu or link it from a post.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; SEO &gt; Link check</strong> (also on the dashboard and the Settings list).</li>
+<li>Set <strong>Link check</strong> to On. Decide whether to also check links to other websites (read the note under that choice first).</li>
+<li>Choose how often it runs, how long a good answer is remembered and the orphan rule. Choose <strong>Save</strong>. The first run starts at once.</li>
+<li>Watch the status line; the page refreshes itself while a run is going. Read the lists, fix what you want, and the next run (or a change to your content within about five minutes) updates the report. <strong>Run the check now</strong> starts a run by hand.</li>
+<li>For an address you do not want reported (a link that is meant to be broken, a page that is meant to stand alone) add it to <strong>Left out</strong>: one per line, <code>/page/</code>, <code>/folder/*</code> or <code>https://example.org/*</code>.</li>
+</ol>
+
+<h2>3. How it behaves</h2>
+<ul>
+<li><strong>When it runs.</strong> A timer looks every 5 minutes. It runs when there is no result yet, when your content or the settings changed, when the chosen time has passed, or 10 minutes after a run left links waiting. Unchanged content with a fresh result does nothing. Only one run at a time.</li>
+<li><strong>What is read.</strong> Every <code>.html</code> page in the site folder (pages made in Admin &gt; Pages are such files), live blog posts (draft and scheduled posts are not), app pages, the Links page, section lists, menu and footer. Not read: the folders <code>shared</code>, <code>scripts</code>, <code>x</code>, <code>uploads</code>, <code>downloads</code>, <code>search</code>, <code>signpost</code>, <code>api</code>, hidden folders, and <code>404.html</code>.</li>
+<li><strong>Links that are skipped.</strong> <code>mailto:</code>, <code>tel:</code>, <code>javascript:</code> and other non-web links, links to a place on the same page (<code>#top</code>), and addresses that are template placeholders such as <code>{{url}}</code>. The admin address, plugin interface addresses (<code>/x-api/</code>) and draft preview links are not judged.</li>
+<li><strong>Websites that refuse robots.</strong> A 401, 403, other 4xx or 429 answer is shown under <em>Could not be checked</em>, not as broken, because many websites refuse automatic visitors. A permanent redirect (301 or 308) is shown under <em>Moved for good</em> with the new address.</li>
+<li><strong>Privacy.</strong> Checking other websites reveals to them that a visitor named VibePress-LinkCheck from your server asked for that address. Nothing is sent to Anthropic, to VibePress or to anyone else. With the switch off nothing leaves the server.</li>
+<li><strong>Roles.</strong> Like the rest of the SEO page, only administrators can see and change it.</li>
+</ul>
+
+<h2>4. Backups</h2>
+<p>The settings (<code>data/linkcheck.json</code>) are part of every data backup. The results (<code>linkcheck-results.json</code>) and the remembered answers (<code>linkcheck-cache.json</code>) are rebuilt by the job, so they are left out of backups; after a restore the first run fills them again.</p>
+
+<h2>5. Limits</h2>
+<ul>
+<li>Up to 5000 pages are read; a page larger than 2 MB is skipped (a note says so); at most 2000 links per page are read.</li>
+<li>Only <code>&lt;a href&gt;</code> links are checked: not images, scripts, stylesheets, or the part after <code>#</code> in an address (a link to a heading that no longer exists is not found).</li>
+<li>Links added by a script in the visitor's browser, and menu items that a plugin adds, are not seen.</li>
+<li>The report lists up to 500 broken links and 500 orphans. Up to 10000 answers are remembered; unused ones older than 45 days are dropped.</li>
+<li>A link to your own site written with a different port or protocol than the site address in <code>.env</code> is treated as another website.</li>
+<li>Pages behind a login, and other websites' pages that need cookies, can only be judged by the status the website answers.</li>
+</ul>
+
+<h2>6. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>Link check is off.</td><td>Open Admin &gt; SEO &gt; Link check and set it to On.</td></tr>
+<tr><td>Link check is on; its first run has not finished yet.</td><td>Wait a minute and reload; large sites take longer.</td></tr>
+<tr><td>page not found</td><td>No file, post, app or redirect answers at that address.</td></tr>
+<tr><td>that post is not published</td><td>The post is a draft, or scheduled for later. Visitors get a 404 until it goes live.</td></tr>
+<tr><td>a redirect sends it to /x/, which does not exist</td><td>The old address has a redirect rule whose target is gone. Edit the rule in Admin &gt; Redirects.</td></tr>
+<tr><td>that folder has no page in it (no index.html)</td><td>The folder exists but visitors would get a 403.</td></tr>
+<tr><td>Links to other websites were not checked (that switch is off).</td><td>Only internal links and orphans were examined.</td></tr>
+<tr><td>n link(s) to other websites are waiting for the next run</td><td>The per-run limit was reached; the rest are asked in later runs.</td></tr>
+<tr><td>Some websites did not answer or asked to slow down...</td><td>Their other links were left for the next run.</td></tr>
+<tr><td>... is not an address</td><td>A line in Left out is not <code>/page/</code>, <code>/folder/*</code> or an <code>https://</code> address.</td></tr>
+</tbody></table></div>
+</main>
+</body>
+</html>

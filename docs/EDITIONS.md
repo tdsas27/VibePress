@@ -37,3 +37,7 @@ To change the look use Admin > Theme / Menu / Site name, or edit `brand.json` an
 ## Making your own edition
 Copy `editions/tiedyesasquatch/` to `editions/<yourname>/`, edit `brand.json` and `site-overlay/` (add your own pictures in `site-overlay/shared/img/` if you want them copied), and change `NAME=` at the top
 of `apply-edition.sh`. Keep program files (`app/`, `templates/`, `nginx/`) out of an edition so updates stay interchangeable.
+
+## Editions and themes (0.21.0)
+
+An edition is a whole-site starting point (identity, menu, sections, words) applied once. A **theme** (Admin > Themes, `docs/THEMES.md`) is only the look and can be installed, switched and removed at any time without touching content. Use an edition to start a site and a theme to restyle it.

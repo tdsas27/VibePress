@@ -1,8 +1,9 @@
 /* Site settings in the admin: footer builder (social links, legal links), SEO settings, sitemap.xml + robots.txt, default policy pages. */
 const fs = require("fs"), path = require("path"), express = require("express");
-const brand = require("./brand"), brandfile = require("./brandfile"), store = require("./store"), UI = require("./ui"), policies = require("./policies"), searchcfg = require("./searchconfig");
+const brand = require("./brand"), brandfile = require("./brandfile"), store = require("./store"), UI = require("./ui"), policies = require("./policies"), searchcfg = require("./searchconfig"), postindex = require("./postindex");
+const trn = require("./translations");
 
-module.exports = ({ page, h1, esc, hidden, verifyCsrf, pagesApi, SITE_URL }) => {
+module.exports = ({ page, h1, esc, hidden, verifyCsrf, pagesApi, SITE_URL, linkcheck }) => {
   const SITE = process.env.SITE_DIR || "/var/www/vibepress/site";
   const SOCIAL = [["twitch", "Twitch", "🎮"], ["itch", "itch.io", "🕹️"], ["youtube", "YouTube", "▶️"], ["x", "X", "✖️"], ["bluesky", "Bluesky", "🦋"], ["instagram", "Instagram", "📷"],
     ["tiktok", "TikTok", "🎵"], ["facebook", "Facebook", "👍"], ["discord", "Discord", "💬"], ["github", "GitHub", "🐙"], ["mastodon", "Mastodon", "🐘"],
@@ -44,19 +45,27 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, pagesApi, SITE_URL }) => 
     const out = { name: brand.name, copyright: String(c.copyright).replace(/\{name\}/g, brand.name), tagline: c.tagline, image: seo().image,
       social: SOCIAL.filter(([k]) => c.social[k] && c.social[k].show && c.social[k].url).map(([k, n, i]) => ({ label: n, icon: i, url: k === "email" ? "mailto:" + c.social[k].url : c.social[k].url })),
       legal: [c.legal.privacy && { label: "Privacy Policy", url: "/privacy/" }, c.legal.cookies && { label: "Cookie Policy", url: "/cookies/" }].filter(Boolean).concat(c.links) };
-    const sp = searchcfg.publicPart(searchcfg.read(store.read("search.json", {}))); if (sp) out.search = sp;   // Admin > Search: tells the header script where to draw the search box
+    const lg = trn.switcherData(); if (lg) out.languages = lg;       // Admin > Languages: the header script draws the language switcher from this
+    const secl = brand.sections().map(x => ({ slug: x.slug, title: x.title })), sp = searchcfg.publicPart(searchcfg.read(store.read("search.json", {}), secl), secl); if (sp) out.search = sp;   // Admin > Search: tells the header script where to draw the search box
     try { fs.writeFileSync(path.join(SITE, "site.json"), JSON.stringify(out)); } catch (e) { console.error("site: cannot write site.json: " + e.message); }
   };
+  let seoLiveFp = null;                                           // the public post list the sitemap was last written from
   const writeSeo = () => {                                        // sitemap.xml and robots.txt
     const s = seo(), seen = new Set(), urls = [];
     const add = (p, t) => { if (!seen.has(p)) { seen.add(p); urls.push([SITE_URL + p, t]); } };
-    ["/", "/games/", "/other/", "/tools/", "/apps/", "/blog/", "/links/", "/support/", "/feedback/"].forEach(p => add(p));
-    ["games", "other", "tools"].forEach(sec => ((readJson(path.join(SITE, sec, "projects.json")) || {}).items || []).forEach(i => add(i.href, i.updated)));
-    try { fs.readdirSync(path.join(__dirname, "data", "posts")).filter(f => f.endsWith(".json")).forEach(f => { const p = readJson(path.join(__dirname, "data", "posts", f)); if (p && p.status === "published") add("/blog/" + p.slug, p.updated); }); } catch {}
+    const SECS = brand.sections().map(x => x.slug);                 // Games, 3D Things, Tools and any section the owner added
+    ["/"].concat(SECS.map(x => "/" + x + "/"), ["/apps/", "/blog/", "/links/", "/support/", "/feedback/"]).forEach(p => add(p));
+    SECS.forEach(sec => ((readJson(path.join(SITE, sec, "projects.json")) || {}).items || []).forEach(i => add(i.href, i.updated)));
+    try {                                                         // the shared post index (postindex.js): published posts, and scheduled ones whose time has passed
+      const pidx = postindex.forDir(postindex.postsDir()); seoLiveFp = pidx.liveFingerprint();
+      pidx.live().forEach(p => { const w = postindex.when(p); add("/blog/" + p.slug, w && w > String(p.updated || "") ? w : p.updated); });   // lastmod is never earlier than the publish time
+      require("./categories").list().forEach(c => { const n = pidx.cat(c.slug); if (n.length) add("/blog/category/" + c.slug, postindex.when(n[0])); });   // a category page is listed once it has a live post
+    } catch {}
     store.read("apps.json").forEach(a => add("/apps/" + a.slug, a.releases && a.releases[0] && a.releases[0].date));
     store.read("pages.json").filter(p => p.status === "published" && p.section === "root").forEach(p => add("/" + p.slug + "/", p.updated));
     const x = v => String(v).replace(/[<>&"']/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" }[c]));
-    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.map(([l, t]) => `<url><loc>${x(l)}</loc>${t ? `<lastmod>${x(String(t).slice(0, 10))}</lastmod>` : ""}</url>`).join("\n") + "\n</urlset>\n";
+    const alts = l => { try { const it = trn.itemAt(l.slice(SITE_URL.length)); return it ? trn.sitemapAlternates(it, SITE_URL).map(a => `<xhtml:link rel="alternate" hreflang="${x(a.lang)}" href="${x(a.url)}"/>`).join("") : ""; } catch { return ""; } };   // translations (hreflang) of a page or post, when it has any
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + urls.map(([l, t]) => `<url><loc>${x(l)}</loc>${t ? `<lastmod>${x(String(t).slice(0, 10))}</lastmod>` : ""}${alts(l)}</url>`).join("\n") + "\n</urlset>\n";
     const robots = s.index ? `User-agent: *\nAllow: /\nDisallow: /get/\nDisallow: /go/\nDisallow: /scripts/\nDisallow: /downloads/\nDisallow: /search/\n\nSitemap: ${SITE_URL}/sitemap.xml\n` : "User-agent: *\nDisallow: /\n";
     try { fs.writeFileSync(path.join(SITE, "sitemap.xml"), xml); fs.writeFileSync(path.join(SITE, "robots.txt"), robots); } catch (e) { console.error("seo: cannot write sitemap/robots: " + e.message); }
     writeSecurity();
@@ -64,7 +73,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, pagesApi, SITE_URL }) => 
   };
   const health = () => {
     const out = [];
-    ["games", "other", "tools"].forEach(sec => ((readJson(path.join(SITE, sec, "projects.json")) || {}).items || []).filter(i => !i.description).forEach(i => out.push(`${i.title} (${i.href}): add a description`)));
+    brand.sections().map(x => x.slug).forEach(sec => ((readJson(path.join(SITE, sec, "projects.json")) || {}).items || []).filter(i => !i.description).forEach(i => out.push(`${i.title} (${i.href}): add a description`)));
     store.read("pages.json").filter(p => p.status === "published" && !p.description).forEach(p => out.push(`Page "${p.title}": add a description`));
     store.read("apps.json").filter(a => !a.tagline || !a.description).forEach(a => out.push(`App "${a.name}": add a tagline and description`));
     store.read("apps.json").filter(a => !(a.screens || []).length).forEach(a => out.push(`App "${a.name}": add screenshots`));
@@ -72,6 +81,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, pagesApi, SITE_URL }) => 
   };
 
   const admin = express.Router();
+  if (linkcheck) admin.use("/links", linkcheck.admin);
   const footerView = async (req, msg) => {
     const c = footer(), have = k => store.read("pages.json").some(p => p.section === "root" && p.slug === k);
     return page("Footer builder", `${h1("Footer")}<p><a href="/admin/">&larr; Dashboard</a></p>${msg ? `<p class="err">${esc(msg)}</p>` : ""}
@@ -79,15 +89,15 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, pagesApi, SITE_URL }) => 
 <label>Copyright line ({year} becomes the current year, {name} your site name)<input name="copyright" value="${esc(c.copyright)}" maxlength="160"></label>
 <label>Short blurb next to your logo (optional; blank = the default line)<input name="tagline" value="${esc(c.tagline)}" maxlength="160"></label>
 <label>Contact email (used inside the privacy and cookie policies; not shown unless you tick Email below)<input name="contact" value="${esc(c.contact)}" maxlength="120"></label>
-<h3 class="cat">Social links: tick the ones that should show</h3>
-${SOCIAL.map(([k, n, i]) => { const s = c.social[k] || {}; return `<div class="row"><label style="display:flex;gap:.5rem;align-items:center;min-width:11rem"><input type="checkbox" name="show_${k}" value="1" style="width:auto"${s.show ? " checked" : ""}> ${i} ${n}</label><input name="url_${k}" value="${esc(s.url || "")}" placeholder="${k === "email" ? "you@example.com" : "https://..."}" maxlength="200" style="flex:1;min-width:14rem"></div>`; }).join("")}
-<h3 class="cat">Legal links (shown in the footer's bottom bar)</h3>
+<h2 class="cat">Social links: tick the ones that should show</h2>
+${SOCIAL.map(([k, n, i]) => { const s = c.social[k] || {}; return `<div class="row"><label style="display:flex;gap:.5rem;align-items:center;min-width:11rem"><input type="checkbox" name="show_${k}" value="1" style="width:auto"${s.show ? " checked" : ""}> ${i} ${n}</label><input name="url_${k}" aria-label="${n} address" value="${esc(s.url || "")}" placeholder="${k === "email" ? "you@example.com" : "https://..."}" maxlength="200" style="flex:1;min-width:14rem"></div>`; }).join("")}
+<h2 class="cat">Legal links (shown in the footer's bottom bar)</h2>
 <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="show_privacy" value="1" style="width:auto"${c.legal.privacy ? " checked" : ""}> Show Privacy Policy (/privacy/)</label>
 <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="show_cookies" value="1" style="width:auto"${c.legal.cookies ? " checked" : ""}> Show Cookie Policy (/cookies/)</label>
-<h3 class="cat">Extra footer links (optional, shown in the bottom bar before the legal links)</h3>
-${[0, 1, 2].map(i => `<div class="row"><input name="ll${i}" value="${esc((c.links[i] || {}).label || "")}" placeholder="Label" maxlength="40"><input name="lu${i}" value="${esc((c.links[i] || {}).url || "")}" placeholder="https://... or /page/" maxlength="200" style="flex:1;min-width:14rem"></div>`).join("")}
+<h2 class="cat">Extra footer links (optional, shown in the bottom bar before the legal links)</h2>
+${[0, 1, 2].map(i => `<div class="row"><input name="ll${i}" aria-label="Footer link ${i + 1} label" value="${esc((c.links[i] || {}).label || "")}" placeholder="Label" maxlength="40"><input name="lu${i}" aria-label="Footer link ${i + 1} address" value="${esc((c.links[i] || {}).url || "")}" placeholder="https://... or /page/" maxlength="200" style="flex:1;min-width:14rem"></div>`).join("")}
 <button>Save footer</button></form>
-<h3 class="cat">Privacy and cookie policies</h3>
+<h2 class="cat">Privacy and cookie policies</h2>
 <p class="meta">Privacy Policy: <strong>${have("privacy") ? "created" : "not created yet"}</strong> &nbsp; Cookie Policy: <strong>${have("cookies") ? "created" : "not created yet"}</strong>. They are starter texts written to match what this site does. Edit them any time in <a href="/admin/pages/">Pages</a>, and have them checked for your situation, especially if you add analytics or ads.</p>
 <form class="inline" method="post" action="/admin/site/policies">${hidden(req)}<button>Create the missing policy pages</button></form>`, { head: UI });
   };
@@ -111,7 +121,8 @@ ${[0, 1, 2].map(i => `<div class="row"><input name="ll${i}" value="${esc((c.link
     const r = await brandfile.render();
     publishFooter();
     const e = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    for (const sec of ["games", "other", "tools"]) {                          // section pages made earlier have the old name in their <title>
+    brandfile.buildIndex().catch(() => {});                                   // section pages written by VibePress are rebuilt with the new name
+    for (const sec of brand.sections().map(x => x.slug)) {                    // section pages made earlier (before VibePress marked its own) have the old name in their <title>
       const f = path.join(SITE, sec, "index.html"); try { const h = fs.readFileSync(f, "utf8"), t = h.replace(/(<title>[^<]*\| )([^<]*)(<\/title>)/, (m, a, n, z) => n === e(old) ? a + e(name) + z : m); if (t !== h) fs.writeFileSync(f, t); } catch { /* no such page */ }
     }
     try { if (pagesApi && pagesApi.rebuildAll) await pagesApi.rebuildAll(); } catch { /* pages keep the old name until Rebuild all pages */ }
@@ -136,13 +147,14 @@ ${[0, 1, 2].map(i => `<div class="row"><input name="ll${i}" value="${esc((c.link
   });
   admin.post("/policies", verifyCsrf, async (req, res) => {
     const c = footer(), v = { name: brand.name, domain: SITE_URL.replace(/^https?:\/\//, ""), contact: c.contact ? `[${c.contact}](mailto:${c.contact})` : "[the feedback form](/feedback/)",
-      date: new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) };
+      date: new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
+      comments: (() => { const e = require("./plugins/registry").get("comments"); return !!(e && e.enabled); })() };   // the comments paragraph is added only when the Comments plugin is on
     await pagesApi.ensure({ section: "root", slug: "privacy", title: "Privacy Policy", description: `How ${brand.name} handles your information.`, content: policies.privacy(v) });
     await pagesApi.ensure({ section: "root", slug: "cookies", title: "Cookie Policy", description: `How ${brand.name} uses cookies.`, content: policies.cookies(v) });
     writeSeo(); res.redirect("/admin/site/footer");
   });
 
-  const seoView = (req, msg) => { const s = seo(), h = health();
+  const seoView = (req, msg) => { const s = seo(), h = health(), lc = linkcheck ? linkcheck.healthLines() : [];
     return page("SEO", `${h1("SEO")}<p><a href="/admin/">&larr; Dashboard</a></p>${msg ? `<p class="err">${esc(msg)}</p>` : ""}
 <form class="wide" method="post" action="/admin/site/seo">${hidden(req)}
 <label>Let search engines list the site<select name="index"><option value="1"${s.index ? " selected" : ""}>Yes</option><option value="0"${s.index ? "" : " selected"}>No (hide from search)</option></select></label>
@@ -150,9 +162,10 @@ ${[0, 1, 2].map(i => `<div class="row"><input name="ll${i}" value="${esc((c.link
 <label>Share image address (shown on social media; 1200x630 works best)<input name="image" value="${esc(s.image)}" maxlength="200"></label><button>Save SEO settings</button></form>
 <form class="inline" method="post" action="/admin/site/seo-regen">${hidden(req)}<button>Rebuild sitemap and robots.txt now</button></form>
 <p class="meta">Your sitemap: <a href="/sitemap.xml" target="_blank">${esc(SITE_URL)}/sitemap.xml</a> &nbsp; robots.txt: <a href="/robots.txt" target="_blank">${esc(SITE_URL)}/robots.txt</a>. They rebuild by themselves every hour.</p>
-<h3 class="cat">Health check</h3>${h.length ? h.map(x => `<div class="row">${esc(x)}</div>`).join("") : '<p class="note">Every listing has the basics. Nice.</p>'}
-<h3 class="cat">Security contact</h3><p class="meta">Publish a <code>security.txt</code> so people know where to report a security problem: <a href="/admin/site/security">Security contact</a>.</p>
-<h3 class="cat">Next steps</h3><p class="meta">1. In Google Search Console, add your site and submit the sitemap address above. 2. Do the same in Bing Webmaster Tools. 3. Keep each page's title and description short and specific.</p>`, { head: UI }); };
+<h2 class="cat">Health check</h2>${h.length || lc.length ? h.map(x => `<div class="row">${esc(x)}</div>`).join("") + lc.map(x => `<div class="row"><a href="${esc(x.href)}">${esc(x.text)}</a></div>`).join("") : '<p class="note">Every listing has the basics. Nice.</p>'}
+<p class="meta"><a href="/admin/site/links">Link check</a>: broken links, dead links to other websites and orphan pages.</p>
+<h2 class="cat">Security contact</h2><p class="meta">Publish a <code>security.txt</code> so people know where to report a security problem: <a href="/admin/site/security">Security contact</a>.</p>
+<h2 class="cat">Next steps</h2><p class="meta">1. In Google Search Console, add your site and submit the sitemap address above. 2. Do the same in Bing Webmaster Tools. 3. Keep each page's title and description short and specific.</p>`, { head: UI }); };
   admin.get("/seo", (req, res) => res.send(seoView(req)));
   admin.post("/seo", verifyCsrf, (req, res) => {
     const image = clip(req.body.image, 200) || "/shared/img/og.jpg";
@@ -173,10 +186,10 @@ ${[0, 1, 2].map(i => `<div class="row"><input name="ll${i}" value="${esc((c.link
 <label>Policy address (optional: https://... or a page on this site such as /security/)<input name="policy" value="${esc(c.policy)}" maxlength="200" placeholder="/security/"></label>
 <label>Languages you can read reports in (optional, for example en or en, de)<input name="languages" value="${esc(c.languages)}" maxlength="60"></label>
 <button>Save and publish</button></form>
-<h3 class="cat">What is published now</h3>
+<h2 class="cat">What is published now</h2>
 ${st.on ? `<pre class="meta" style="white-space:pre-wrap;overflow:auto">${esc(t)}</pre><p class="meta">The <strong>Expires</strong> line is moved forward by itself (it is set ${SEC_DAYS} days ahead and refreshed every hour while the site runs). If the site is switched off for longer than that, the file expires on purpose, as the standard intends.</p>` : '<p class="meta">Nothing is published (security.txt is off, or has no usable contact).</p>'}
 ${st.blocked.length ? `<p class="err">A file that was not written by VibePress is already at ${st.blocked.map(f => "<code>" + esc(path.relative(SITE, f)) + "</code>").join(" and ")}. VibePress leaves it alone. Rename or delete it on the server if you want this page to take over.</p>` : ""}
-<h3 class="cat">A security policy page</h3>
+<h2 class="cat">A security policy page</h2>
 <p class="meta">Security policy page (/security/): <strong>${have ? "created" : "not created yet"}</strong>. It is a starter text that says how to report a problem, what to expect and what not to do. Edit it in <a href="/admin/pages/">Pages</a> and have it checked for your situation. Put <code>/security/</code> in the Policy box above to link it from security.txt.</p>
 <form class="inline" method="post" action="/admin/site/security-page">${hidden(req)}<button>Create the security policy page</button></form>`, { head: UI });
   };
@@ -198,6 +211,8 @@ ${st.blocked.length ? `<p class="err">A file that was not written by VibePress i
     writeSeo(); res.redirect("/admin/site/security?page=" + encodeURIComponent(r));
   });
 
-  const start = () => { publishFooter(); writeSeo(); setInterval(writeSeo, 3600e3).unref(); };
-  return { admin, start, publishFooter };
+  // Every 5 minutes: if the public post list changed (a scheduled post went live, or a post was hidden or deleted by hand), write the sitemap again.
+  const checkPosts = () => { try { const f = postindex.forDir(postindex.postsDir()).liveFingerprint(); if (f !== seoLiveFp) writeSeo(); } catch (e) { console.error("seo: post check failed: " + e.message); } };
+  const start = () => { publishFooter(); writeSeo(); setInterval(writeSeo, 3600e3).unref(); setInterval(checkPosts, 5 * 60e3).unref(); };
+  return { admin, start, publishFooter, writeSeo };
 };

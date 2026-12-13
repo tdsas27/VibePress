@@ -1,0 +1,43 @@
+
+/* Comments under blog posts (templates/static/shared/comments.js) */
+.vp-comments{max-width:42rem;margin:2.5rem 0}
+.vp-c-list{list-style:none;padding:0;display:grid;gap:.8rem;margin:1rem 0}
+.vp-c-item{--c:var(--green)}
+.vp-c-text{margin:.4rem 0 0;white-space:pre-wrap;word-break:break-word}
+.vp-c-form{--c:var(--blue);display:grid;gap:.8rem;max-width:34rem}
+.vp-c-form label{display:grid;gap:.3rem;font-weight:600}
+.vp-c-form input,.vp-c-form textarea{font:inherit;padding:.65rem .8rem;border-radius:.8rem;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.vp-c-form button{font:inherit;font-weight:700;padding:.7rem 1.2rem;border:0;border-radius:2rem;background:var(--purple);color:var(--onaccent);cursor:pointer;justify-self:start}
+.vp-c-form button:disabled{opacity:.6;cursor:wait}
+.vp-c-form .hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.vp-c-replies{margin:.8rem 0 0 1.2rem}
+.vp-c-reply{--c:var(--blue)}
+.vp-c-waiting{--c:var(--yellow);margin:1rem 0}
+.vp-c-acts{margin:.4rem 0 0;display:flex;gap:.8rem}
+.vp-c-link,.vp-c-more{font:inherit;background:none;border:0;padding:0;color:var(--purple);text-decoration:underline;cursor:pointer}
+.vp-c-slot{margin-top:.6rem}
+
+/* ---- language switcher and right-to-left layout (0.22.0). Flex and grid already follow the page direction; these are the rules that named a side. ---- */
+.tds-langsw{position:relative;list-style:none}
+.tds-lang>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:.35rem;padding:.45rem .9rem;border-radius:2rem;border:2px solid var(--line);color:var(--ink);font-weight:700;background:var(--card)}
+.tds-lang>summary::-webkit-details-marker{display:none}
+.tds-lang>summary::after{content:"\25BE";font-size:.8em}
+.tds-lang>summary:focus-visible,.tds-lang a:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.tds-lang>ul{position:absolute;top:calc(100% + .35rem);inset-inline-end:0;z-index:70;min-width:11rem;max-height:70vh;overflow-y:auto;margin:0;padding:.35rem;list-style:none;background:var(--card);border:2px solid var(--line);border-radius:1rem;box-shadow:0 .6rem 1.6rem rgba(0,0,0,.35)}
+.tds-lang>ul a{display:block;padding:.45rem .7rem;border-radius:.7rem;color:var(--ink);text-decoration:none}
+.tds-lang>ul a:hover,.tds-lang>ul a[aria-current]{background:var(--bg)}
+.tds-lang>ul a[aria-current]{font-weight:700}
+@media (max-width:700px){.tds-lang>ul{position:static;box-shadow:none;margin-top:.3rem}}
+[dir="rtl"] .tds-foot-col .tds-foot-h::after{left:auto;right:0}
+[dir="rtl"] .tds-skip{left:auto;right:.75rem}
+[dir="rtl"] .tds-nav>li>.tds-sub{left:auto;right:0}
+[dir="rtl"] .tds-nav>li>.tds-sub.tds-flip{right:auto;left:0}
+[dir="rtl"] .tds-sub .tds-sub{padding:0 .8rem 0 0;margin:.1rem .5rem .3rem 0;border-left:0;border-right:2px solid var(--line)}
+[dir="rtl"] .tds-sub .tds-sub-label{text-align:right}
+@media (max-width:700px){[dir="rtl"] .tds-header:not(.mm-never) .tds-nav>li>.tds-sub{margin:.3rem .4rem .2rem 0;border-left:0;border-right:2px solid var(--line)}}
+[dir="rtl"] .tds-header.mm-always .tds-nav>li>.tds-sub{margin:.3rem .4rem .2rem 0;border-left:0;border-right:2px solid var(--line)}
+[dir="rtl"] .adm-side a[aria-current="page"]{box-shadow:inset -4px 0 0 var(--purple)}
+[dir="rtl"] .adm-grp summary::after{content:"\25C2"}
+[dir="rtl"] .adm-grp[open]>summary::after{transform:rotate(-90deg)}
+[dir="rtl"] body[data-admin] table.ips td,[dir="rtl"] body[data-admin] table.ips th{text-align:right}
+[dir="rtl"] input[type="email"],[dir="rtl"] input[type="url"],[dir="rtl"] input[type="password"],[dir="rtl"] code,[dir="rtl"] pre{direction:ltr;text-align:left}   /* addresses, passwords and code read left to right even in a right-to-left page */

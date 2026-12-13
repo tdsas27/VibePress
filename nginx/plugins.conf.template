@@ -1,4 +1,4 @@
-# VibePress plugin support (written by install.sh / update.sh; safe to regenerate).
+# VibePress plugin support and the public JSON API headers (written by install.sh / update.sh; safe to regenerate).
 # /x/<plugin>/  : plugin pages. The "sandbox" header makes the browser treat each page as an isolated stranger:
 #                 no cookies, no access to your admin or any other page, scripts only from the plugin itself.
 #                 (allow-downloads lets a page offer a file download, for example a paid download link.)
@@ -13,6 +13,8 @@ location /x/ {
 # The theme files change whenever the owner saves a theme: always ask the server (a CDN or browser may keep a copy, but must check it first).
 location = /shared/tds.css { add_header Cache-Control "no-cache" always; try_files $uri =404; }
 location = /shared/tds.js  { add_header Cache-Control "no-cache" always; try_files $uri =404; }
+location = /shared/theme.css { add_header Cache-Control "no-cache" always; try_files $uri =404; }   # extra styling of the active theme package (Admin > Themes)
+location /themes/ { add_header X-Content-Type-Options nosniff always; add_header Cache-Control "no-cache" always; try_files $uri =404; }   # the active theme's pictures and fonts
 # The shared header/footer script on a plugin page reads this public file; a sandboxed page needs the CORS header to do so.
 location = /site.json {
     add_header Access-Control-Allow-Origin "*" always;
@@ -26,4 +28,12 @@ location /x-api/ {
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+}
+# /api/v1/ : the public read-only JSON API (Admin > API). Plain files written by the app; cached for 5 minutes and readable from other websites (CORS).
+#            Delete the Access-Control-Allow-Origin line if the files should only be read by your own site.
+location /api/v1/ {
+    add_header Cache-Control "public, max-age=300, stale-while-revalidate=60" always;
+    add_header Access-Control-Allow-Origin "*" always;
+    add_header X-Content-Type-Options nosniff always;
+    try_files $uri =404;
 }

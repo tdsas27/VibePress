@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scheduled posts | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Scheduled posts</h1>
+<p class="lead">New in 0.8.3. A blog post can now be <strong>Draft</strong>, <strong>Scheduled</strong> or <strong>Published</strong>. A scheduled post goes live by itself at the time you choose. There is no cron job to set up, and nothing to restart.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Three statuses</h3>
+<p><strong>Draft</strong>: only you can see it (Preview in the admin). <strong>Scheduled</strong>: hidden until its publish time, then public. <strong>Published</strong>: public now. Posts you wrote before 0.8.3 keep working: they are Draft or Published as before.</p></div>
+<div class="card alt"><h3>A publish time with its time zone</h3>
+<p>In Admin &gt; Blog, choose <em>Scheduled</em> and fill in a date, a time and a time zone. The time zone box starts on the time zone of your browser. The post list shows the result in full, for example <em>Goes live Tue, Dec 1, 2026, 2:30 PM PST (America/Los_Angeles, UTC-08:00) = 2026-12-01 22:30 UTC (in 3 hours)</em>. Posts that are already public show when they were published, in the same way.</p></div>
+<div class="card"><h3>Checked when the post is read</h3>
+<p>VibePress compares the publish time with the clock whenever the blog is read. The moment the time passes, the post is on the blog list, its tag pages, the RSS feed and the &quot;recent posts&quot; strips, and its own address opens. The post file is not rewritten.</p></div>
+<div class="card alt"><h3>Sitemap and search follow</h3>
+<p>The sitemap and the site search index are files, so they are refreshed by VibePress's 5-minute check. A post that went live is added to both within about 5 minutes, and a post that was hidden is taken out the same way. Nothing changes in either file while the public list stays the same.</p></div>
+
+<div class="use"><strong>Use case: a week of posts written on Sunday.</strong> Write each post, choose Scheduled and give each its own day and 9:00 in your own time zone. You are done; each one appears at 9:00 on its day.</div>
+<div class="use"><strong>Use case: a launch at a fixed moment.</strong> Schedule the announcement for 14:00 in the time zone of your audience. Visitors in any zone see it at that moment; the time is stored as an exact UTC time.</div>
+<div class="use"><strong>Use case: you changed your mind.</strong> Open the post and choose <em>Draft</em> to hide it, <em>Published</em> to publish it at once, or another time to move it.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Blog</strong> and choose <strong>New post</strong> (or <strong>Edit</strong> on a post).</li>
+<li>Set <strong>Status</strong> to <strong>Scheduled</strong>. The <strong>Publish time</strong> box appears.</li>
+<li>Pick the date and time, and check the time zone.</li>
+<li>Choose <strong>Save</strong>. The list now shows <strong>Scheduled</strong> and the time with its time zone.</li>
+<li>Do nothing else. At that moment the post is public.</li>
+</ol>
+
+<h2>3. How it behaves</h2>
+<ul>
+<li><strong>Exact moment.</strong> The time is stored in UTC (<code>publishAt</code> in the post file) with the zone you chose (<code>publishTz</code>), which is only used to show and edit it. Daylight saving changes after you save do not move the post.</li>
+<li><strong>Dates shown to visitors</strong> use the day in the zone you chose. A post set for 9:00 on 26 November in Auckland says 26 November, although it is still the 25th in UTC.</li>
+<li><strong>The date in lists and feeds</strong> is the publish time, and scheduled posts are ordered by it.</li>
+<li><strong>Browser caches.</strong> Blog pages may be cached for one minute, but never past the moment the next scheduled post goes live.</li>
+<li><strong>A time that does not exist</strong> (the hour clocks skip forward) is refused with a message. A time that happens twice (clocks go back) uses the earlier one.</li>
+<li><strong>A time in the past</strong> is refused: choose a later time, or set Status to Published to publish now. Saving a form again after its time has passed is fine; the post becomes Published and keeps the planned time as its date.</li>
+<li><strong>A live post</strong> that you schedule for later goes offline until then. The editor warns you.</li>
+<li><strong>If the server clock is set back</strong>, posts that are not yet due by the corrected clock are hidden again.</li>
+<li>A post file edited by hand to <code>"status": "scheduled"</code> needs a valid <code>publishAt</code> such as <code>2026-12-01T22:30:00Z</code> (a time without <code>Z</code> or an offset is not accepted). Without one, the post stays hidden and the admin list says so.</li>
+</ul>
+
+<h2>4. Limits</h2>
+<ul>
+<li>The sitemap and search index can be up to about 5 minutes behind the moment a post goes live. The post itself, the blog list, tag pages, RSS and recent posts are exact.</li>
+<li>Admin &gt; Content (content bundles) still creates Draft or Published posts only; it cannot set a publish time yet. Open the post afterwards and schedule it.</li>
+<li>There is no email or message when a post goes live, and no automatic social posting.</li>
+<li>A scheduled post's time cannot be set by the visitor-facing site; only the admin can.</li>
+<li>The time zone list is the one built into the server's Node.js. A very old server may offer fewer zones.</li>
+</ul>
+
+<h2>5. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>Choose the date and time for a scheduled post.</td><td>Status is Scheduled but the date box is empty.</td></tr>
+<tr><td>That time has already passed (&hellip;). Pick a later time, or set Status to Published to publish now.</td><td>The time you chose is before now, in the zone you chose.</td></tr>
+<tr><td>That time does not exist in &hellip;: the clocks skip forward then.</td><td>You picked an hour that is skipped when daylight saving starts. Pick another time.</td></tr>
+<tr><td>Choose a time zone from the list.</td><td>The zone is not one the server knows.</td></tr>
+<tr><td>That date and time is not valid.</td><td>For example 31 February.</td></tr>
+<tr><td>no usable publish time: not published</td><td>In the list: a post file says Scheduled but its <code>publishAt</code> is missing or unreadable. Edit the post and choose a time.</td></tr>
+</tbody></table></div>
+</main>
+<footer><div class="in">VibePress documentation &middot; Scheduled posts &middot; version 0.8.3 &middot; <a href="index.html">All documentation</a></div></footer>
+</body>
+</html>

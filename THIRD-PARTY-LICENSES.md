@@ -17,15 +17,21 @@ None of these libraries is copied into the VibePress zip. `install.sh` and `upda
 | marked | 12.0.2 | MIT | Turns blog Markdown into HTML |
 | maxmind | 4.3.29 | MIT | Reads the country database for the country blocker (optional) |
 | multer | 2.5.0 | MIT | Receives uploaded files |
+| nodemailer | 10.6.1 | MIT-0 | Sends the optional "a comment is waiting" email to the site owner |
 | otplib | 12.0.1 | MIT | Authenticator-app sign-in codes |
 | pdfjs-dist | 5.6.205 | Apache-2.0 | Reads the text inside PDF files for the site search (optional) |
 | qrcode-terminal | 0.12.0 | Apache-2.0 | Draws the sign-in QR code in the terminal during setup |
 | sanitize-html | 2.18.2 | MIT | Cleans HTML before it is shown |
-| sharp | 0.35.5 | Apache-2.0 | Resizes and cleans uploaded pictures (optional) |
+| sharp | 0.35.5 | Apache-2.0 | Resizes and cleans uploaded pictures, makes the extra sizes and optional AVIF files (optional) |
+| ssh2 | 1.17.0 | MIT | Signs in to an SFTP server to send off-site backup copies (Admin > Off-site backups) |
 
 ## About `sharp` and `libvips` (optional)
 
 `sharp` is optional: VibePress runs without it. When it is installed, npm also installs a prebuilt copy of **libvips** (`@img/sharp-libvips-*`), which is licensed **LGPL-3.0-or-later**. VibePress does not modify it and only calls it through `sharp`. Its source and licence are at https://github.com/lovell/sharp-libvips and https://github.com/libvips/libvips.
+
+## About `ssh2` and what comes with it (off-site backups)
+
+`ssh2` (MIT) is the SSH and SFTP library behind Admin > Off-site backups; it is only used when an administrator sets up an SFTP target. It brings `asn1` (MIT), `bcrypt-pbkdf` (BSD-3-Clause), `safer-buffer` (MIT) and `tweetnacl` (the **Unlicense**, a public-domain dedication, which works with the AGPL-3.0-or-later). It also lists `cpu-features`, `buildcheck` and `nan` (all MIT) as *optional* speed-ups that need a compiler; when they cannot be built, `ssh2` falls back to plain JavaScript and everything still works. The S3 side of off-site backups uses no library: it is written with Node.js's own `https` and `crypto`.
 
 ## About `pdfjs-dist` (optional)
 
@@ -100,8 +106,11 @@ This is the complete list of production packages, including the ones the librari
 | accepts | 1.3.8 | MIT |
 | append-field | 1.0.0 | MIT |
 | array-flatten | 1.1.1 | MIT |
+| asn1 | 0.2.6 | MIT |
+| bcrypt-pbkdf | 1.0.2 | BSD-3-Clause |
 | bcryptjs | 2.4.3 | MIT |
 | body-parser | 1.20.9 | MIT |
+| buildcheck | 0.0.7 | MIT |
 | busboy | 1.6.0 | MIT |
 | bytes | 3.1.2 | MIT |
 | call-bind-apply-helpers | 1.0.2 | MIT |
@@ -112,6 +121,7 @@ This is the complete list of production packages, including the ones the librari
 | cookie-session | 2.1.1 | MIT |
 | cookie-signature | 1.0.7 | MIT |
 | cookies | 0.9.1 | MIT |
+| cpu-features | 0.0.10 | MIT |
 | dayjs | 1.11.23 | MIT |
 | debug | 2.6.9 | MIT |
 | debug | 3.2.7 | MIT |
@@ -168,6 +178,7 @@ This is the complete list of production packages, including the ones the librari
 | ms | 2.0.0 | MIT |
 | ms | 2.1.3 | MIT |
 | multer | 2.5.0 | MIT |
+| nan | 2.30.0 | MIT |
 | nanoid | 3.3.20 | MIT |
 | negotiator | 0.6.3 | MIT |
 | node-readable-to-web-readable-stream | 0.4.2 | MIT |
@@ -195,10 +206,12 @@ This is the complete list of production packages, including the ones the librari
 | setprototypeof | 1.2.0 | ISC |
 | sharp | 0.35.5 | Apache-2.0 |
 | side-channel | 1.1.1 | MIT |
+
 | side-channel-list | 1.0.1 | MIT |
 | side-channel-map | 1.0.1 | MIT |
 | side-channel-weakmap | 1.0.2 | MIT |
 | source-map-js | 1.2.2 | BSD-3-Clause |
+| ssh2 | 1.17.0 | MIT |
 | statuses | 2.0.2 | MIT |
 | streamsearch | 1.1.0 | MIT |
 | thirty-two | 1.0.2 | MIT |
@@ -206,6 +219,7 @@ This is the complete list of production packages, including the ones the librari
 | toidentifier | 1.0.1 | MIT |
 | tslib | 2.9.1 | 0BSD |
 | tsscmp | 1.0.6 | MIT |
+| tweetnacl | 0.14.5 | Unlicense |
 | type-is | 1.6.18 | MIT |
 | unpipe | 1.0.0 | MIT |
 | utils-merge | 1.0.1 | MIT |

@@ -1,4 +1,4 @@
-/* Admin > Content: add-only content bundles. An AI (or a person) writes a zip following content-spec.md; this page reads it WITHOUT touching the site,
+/* Admin > Content: add-only content bundles. An AI (or a person) writes a zip following content-spec.txt; this page reads it WITHOUT touching the site,
    keeps the items in an inbox (data/inbox/<bundle>/), and shows a checklist. Only items you tick are added, to the destination you choose, and never
    over anything that exists. Every imported item is remembered so a whole bundle can be taken back out while the items are still unchanged. */
 const fs = require("fs"), path = require("path"), os = require("os"), crypto = require("crypto"), express = require("express"), multer = require("multer");
@@ -43,7 +43,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, importers }) => {
       if (raw.length > cc.LIMITS.manifest) return { ok: false, errors: ["A bare manifest.json may be at most " + cc.LIMITS.manifest / 1048576 + " MB. Use a zip for more."] };
       try { manifest = JSON.parse(raw.toString("utf8").replace(/^\uFEFF/, "")); } catch { return { ok: false, errors: ["This is neither a zip file nor a valid manifest.json."] }; }
     }
-    const v = cc.validate(manifest, files, sections()); if (v.errors.length) return { ok: false, errors: v.errors };
+    const v = cc.validate(manifest, files, sections(), require("./categories").list().map(c => c.slug)); if (v.errors.length) return { ok: false, errors: v.errors };
     let b = load(v.bundle.id), added = 0, skipped = 0;
     if (b && (b.shas || []).includes(hash)) return { ok: true, id: b.id, added: 0, skipped: v.items.length, same: true };
     const created = !b;
@@ -74,30 +74,36 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, importers }) => {
     b.items.filter(i => i.status === "imported" && i.result).forEach(i => { map[i.id] = i.result.url; });
     const todo = picks.map(p => ({ it: byId.get(p.id), p })).filter(x => x.it && !x.it.errors.length && (x.it.status === "pending" || x.it.status === "failed"));
     const claimed = new Set(), left = new Set(todo.map(x => x.it.id)); let progress = true;
+    // Where each ticked item will end up is known before anything is written (section + address), so two items may link to each other.
+    // Only pictures have a name that is not known until they are saved, so an item that uses a ticked picture waits for it.
+    for (const x of todo) {
+      const it = x.it; if (it.type === "image") continue;
+      x.sec = it.type === "page" ? (sections()[x.p.dest] ? x.p.dest : it.destination) : "";
+      x.slug = auto ? freeSlug(it, x.p.slug || it.slug, x.sec, claimed) : cc.slugify(x.p.slug || it.slug, imp[it.type].max || 60);
+      if (x.slug) { claimed.add(it.type + "|" + x.sec + "|" + x.slug); map[it.id] = it.type === "page" ? imp.page.url({ section: x.sec, slug: x.slug }) : imp[it.type].url(x.slug); }
+    }
     const fail = (it, msg) => { it.status = "failed"; it.error = msg; results.push({ it, ok: false, msg }); log(b.id, it, "failed", { error: msg }); };
     while (left.size && progress) {
       progress = false;
       for (const x of todo.slice()) {
         const it = x.it; if (!left.has(it.id)) continue;
         const need = (it.refs || []).filter(r => byId.has(r) && !(r in map));
-        if (need.some(r => left.has(r))) continue;                         // wait for its turn
+        if (need.some(r => left.has(r))) continue;                         // a picture it uses is still waiting its turn
         left.delete(it.id); progress = true;
         if (need.length) { fail(it, "It uses " + need.map(r => `"${(byId.get(r).title || r)}"`).join(", ") + ", which is not imported. Import that first (tick it too)."); continue; }
-        const sec = it.type === "page" ? (sections()[x.p.dest] ? x.p.dest : it.destination) : "";
-        const slug = it.type === "image" ? "" : auto ? freeSlug(it, x.p.slug || it.slug, sec, claimed) : cc.slugify(x.p.slug || it.slug, imp[it.type].max || 60);
+        const sec = x.sec, slug = x.slug || "";
         if (it.type !== "image" && !slug) { fail(it, "Please give it an address name."); continue; }
-        claimed.add(it.type + "|" + sec + "|" + slug);
         const R = s => cc.resolveRefs(s, new Proxy(map, { has: (t, k) => k in t || !byId.has(k), get: (t, k) => k in t ? t[k] : "#" })).text;
         const status = x.p.status === "draft" ? "draft" : "published", body = R(bodyOf(b, it));
         let r;
         try {
           if (it.type === "image") r = await imp.image.add(imageOf(b, it), it.alt);
-          else if (it.type === "post") r = imp.post.add({ slug, title: it.title, body, tags: it.tags, status, published: it.published });
+          else if (it.type === "post") r = imp.post.add({ slug, title: it.title, body, tags: it.tags, categories: it.categories, status, published: it.published });
           else if (it.type === "page") r = await imp.page.add({ section: sec, slug, title: it.title, description: R(it.description), icon: it.icon, kind: it.format === "html" ? "html" : "text", content: body, status });
           else if (it.type === "link") r = imp.link.add({ slug, title: it.title, url: R(it.url), description: it.description, category: it.category });
           else if (it.type === "app") r = imp.app.add({ slug, title: it.title, tagline: it.tagline, description: body, icon: R(it.icon), webUrl: R(it.webUrl) });
         } catch (e) { r = { ok: false, error: "Unexpected error: " + String(e.message).slice(0, 120) }; }
-        if (!r || !r.ok) { fail(it, (r && r.error) || "Not imported."); continue; }
+        if (!r || !r.ok) { delete map[it.id]; fail(it, (r && r.error) || "Not imported."); continue; }
         it.status = "imported"; delete it.error; it.result = { ref: r.ref, hash: r.hash, url: r.url, at: new Date().toISOString(), seq: (b.seq = (b.seq || 0) + 1), dest: it.type === "page" ? sec : it.destination, status: it.type === "image" ? "published" : status, slug };
         map[it.id] = r.url; results.push({ it, ok: true, url: r.url, slug }); log(b.id, it, "imported", { ref: r.ref, dest: it.result.dest, status: it.result.status });
       }
@@ -120,9 +126,10 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, importers }) => {
     const keep = x => drafts || x.status !== "draft", secs = importers.pages.sections;
     return { vibepress_context: 1, generated: new Date().toISOString(), site: { name: brand.name, url: process.env.SITE_URL || "" },
       page_destinations: Object.entries(secs).map(([k, v]) => ({ key: k, name: v.name, path: v.dir ? "/" + v.dir + "/" : "/" })),
+      post_categories: require("./categories").list().map(c => ({ key: c.slug, name: c.title })),
       limits: { items: cc.LIMITS.items, zip_mb: cc.LIMITS.zip / 1048576, image_mb: cc.LIMITS.image / 1048576 },
       existing: { pages: store.read("pages.json", []).filter(keep).map(p => ({ section: p.section, slug: p.slug, title: p.title })),
-        posts: (() => { const d = process.env.VP_POSTS_DIR || path.join(__dirname, "data", "posts"); try { return fs.readdirSync(d).filter(f => f.endsWith(".json")).map(f => JSON.parse(fs.readFileSync(inside(d, f), "utf8"))).filter(keep).map(p => ({ slug: p.slug, title: p.title, tags: p.tags || [] })); } catch { return []; } })(),
+        posts: (() => { try { return require("./postindex").forDir(require("./postindex").postsDir()).all().filter(p => drafts || require("./postindex").isLive(p)).map(p => ({ slug: p.slug, title: p.title, tags: p.tags || [] })); } catch { return []; } })(),
         apps: store.read("apps.json", []).map(a => ({ slug: a.slug, name: a.name })), links: store.read("links.json", []).map(l => ({ slug: l.slug, title: l.title, category: l.category || "" })),
         bundles: bundles().map(x => ({ bundle_id: x.id, items: x.items.map(i => i.id) })) } };
   };
@@ -135,10 +142,10 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, importers }) => {
   const home = (req, msg, errs) => P("Content", `${h1("Content")}<p><a href="/admin/">&larr; Dashboard</a></p>${note(msg)}${errs ? `<div class="err"><p><strong>That file was not accepted. Nothing was added to your site.</strong></p><ul>${errs.slice(0, 12).map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>` : ""}
 <p>Bring in new posts, pages, links, app listings and pictures made by an AI or by someone else. They wait in an inbox until <strong>you</strong> tick them on a checklist and choose where each goes. Nothing is ever replaced.</p>
 <form class="wide" method="post" action="/admin/content/upload" enctype="multipart/form-data">${hidden(req)}<label>Content bundle (a .zip, or a single manifest.json; up to ${cc.LIMITS.zip / 1048576} MB)<input type="file" name="bundle" accept=".zip,.json,application/zip,application/json" required></label><button>Upload to the inbox</button></form>
-<h3>For the AI</h3><p><a href="/admin/content/spec">Download the specification</a> (give this to the AI), <a href="/admin/content/schema.json">JSON Schema</a>, and the site's <a href="/admin/content/context.json">context pack</a> (what you already have, so it avoids duplicates) or <a href="/admin/content/context.json?drafts=1">with draft titles</a>.</p>
-<h3>Inbox</h3>${bundles().map(b => { const c = counts(b); return `<div class="row"><strong><a href="/admin/content/bundle/${esc(b.id)}">${esc(b.title)}</a></strong><span class="meta">${esc(b.id)}</span><span class="meta">${b.items.length} items: ${c.pending} waiting, ${c.imported} added, ${c.rejected} rejected${c.failed ? ", " + c.failed + " failed" : ""}${c.invalid ? ", " + c.invalid + " invalid" : ""}</span><span class="meta">${new Date(b.uploaded).toLocaleDateString("en-US")}</span></div>`; }).join("") || '<p class="meta">No bundles yet.</p>'}`);
+<h2>For the AI</h2><p><a href="/admin/content/spec">Download the specification</a> (give this to the AI), <a href="/admin/content/schema.json">JSON Schema</a>, and the site's <a href="/admin/content/context.json">context pack</a> (what you already have, so it avoids duplicates) or <a href="/admin/content/context.json?drafts=1">with draft titles</a>.</p>
+<h2>Inbox</h2>${bundles().map(b => { const c = counts(b); return `<div class="row"><strong><a href="/admin/content/bundle/${esc(b.id)}">${esc(b.title)}</a></strong><span class="meta">${esc(b.id)}</span><span class="meta">${b.items.length} items: ${c.pending} waiting, ${c.imported} added, ${c.rejected} rejected${c.failed ? ", " + c.failed + " failed" : ""}${c.invalid ? ", " + c.invalid + " invalid" : ""}</span><span class="meta">${new Date(b.uploaded).toLocaleDateString("en-US")}</span></div>`; }).join("") || '<p class="meta">No bundles yet.</p>'}`);
   admin.get("/", (req, res) => res.send(home(req, String(req.query.m || "").slice(0, 300))));
-  admin.get("/spec", (req, res) => { res.type("text/markdown; charset=utf-8").set("Content-Disposition", 'attachment; filename="vibepress-content-spec.md"').sendFile(path.join(__dirname, "content-spec.md")); });
+  admin.get("/spec", (req, res) => { res.type("text/plain; charset=utf-8").set("Content-Disposition", 'attachment; filename="vibepress-content-spec.txt"').sendFile(path.join(__dirname, "content-spec.txt")); });
   admin.get("/schema.json", (req, res) => { res.type("application/json").set("Content-Disposition", 'attachment; filename="vibepress-content-bundle.schema.json"').sendFile(path.join(__dirname, "content-bundle.schema.json")); });
   admin.get("/context.json", (req, res) => { res.set("Content-Disposition", 'attachment; filename="vibepress-context.json"').json(context(req.query.drafts === "1")); });
   admin.post("/upload", (req, res, next) => up.single("bundle")(req, res, err => err ? res.status(400).send(home(req, "", [err.code === "LIMIT_FILE_SIZE" ? "That file is over " + cc.LIMITS.zip / 1048576 + " MB." : "The upload did not finish."])) : next()), verifyCsrf, async (req, res) => {
@@ -189,7 +196,7 @@ ${pages > 1 ? `<p>Page ${pg} of ${pages}: ${pg > 1 ? `<a href="${q({ p: pg - 1 }
     else { const body = nohash(bodyOf(b, it)); inner = it.format === "html" ? cc.cleanHtml(body) : cc.cleanHtml(marked.parse(body, { gfm: true })); }
     // The preview is inert: the response itself forbids scripts, plugins, forms and framing (CSP "sandbox"), on top of the cleaning.
     res.set("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'").set("Cache-Control", "no-store")
-      .send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Preview</title><link rel="stylesheet" href="/shared/tds.css"></head><body><main><p class="note">Preview only: ${esc(NAMES[it.type])}. Links are switched off.</p><h1>${esc(it.title)}</h1>${inner}</main></body></html>`);
+      .send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Preview</title><link rel="stylesheet" href="/shared/tds.css"></head><body><main id="main"><p class="note">Preview only: ${esc(NAMES[it.type])}. Links are switched off.</p><h1>${esc(it.title)}</h1>${inner}</main></body></html>`);
   }));
   admin.post("/bundle/:id/act", verifyCsrf, (req, res) => withBundle(req, res, async b => {
     const body = req.body || {}, sel = [].concat(body.sel || []).map(String), act = String(body.do || ""), back = (m) => res.redirect(`/admin/content/bundle/${b.id}?p=${parseInt(body.p, 10) || 1}&show=${body.show === "all" ? "all" : "open"}&m=${encodeURIComponent(m)}`);

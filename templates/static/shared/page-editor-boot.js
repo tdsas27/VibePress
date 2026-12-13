@@ -35,6 +35,12 @@
       el("p", { class: "pe-addr", text: "" }),
       el("a", { class: "pe-view", href: page.path || "#", target: "_blank", rel: "noopener", text: "View page" })
     ]);
+    if (d.blocks && d.blocks.length) {                                         // reusable blocks (Admin > Blocks): insert a tag at the cursor
+      var pick = select(d.blocks.map(function (b) { return [b.name, b.title]; }), d.blocks[0].name), ins = el("button", { type: "button", class: "pe-blk", text: "Insert at the cursor" });
+      ins.addEventListener("click", function () { if (ed && pick.value) ed.insertText("{{block:" + pick.value + "}}"); });
+      side.appendChild(el("h2", { text: "Reusable blocks" })); side.appendChild(pick); side.appendChild(ins);
+      side.appendChild(el("p", { class: "pe-note", text: "A block is written once in Admin > Blocks and shows wherever its tag is. Put the tag on a line of its own to bring in the whole block." }));
+    }
     if (page.kind === "text") side.appendChild(el("p", { class: "pe-note", text: "This page was written in Markdown. Saving it here turns it into an HTML page; the original Markdown is kept." }));
     var addr = side.querySelector(".pe-addr"), view = side.querySelector(".pe-view");
     var showAddr = function (p) { addr.textContent = p ? "Address: " + p : "Not saved yet"; if (p) { view.href = p; view.hidden = false; } else view.hidden = true; };

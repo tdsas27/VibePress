@@ -1,0 +1,30 @@
+# VibePress in Docker.   Start:  cp docker/env.example .env   (edit it)   then   docker compose up -d
+# First time only:  docker compose exec -it vibepress vp setup-admin      (creates your administrator)
+# The container speaks plain HTTP on port 80 inside; HTTPS comes from a proxy in front of it (see docker-compose.https.yml, or your own).
+name: vibepress
+services:
+  vibepress:
+    image: ${VIBEPRESS_IMAGE:-vibepress:0.25.0}
+    build: .
+    restart: unless-stopped
+    environment:
+      VP_SITE_URL: ${VP_SITE_URL:-http://localhost:8080}      # the public address, exactly as visitors type it (https://example.com)
+      VP_DOMAIN: ${VP_DOMAIN:-localhost}
+      VP_SITE_NAME: ${VP_SITE_NAME:-My VibePress Site}
+      VP_TRUSTED_PROXIES: ${VP_TRUSTED_PROXIES-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.1/32 fc00::/7}
+      # Optional mail settings (Admin > Email can also hold them): SMTP_URL, NOTIFY_EMAIL, MAIL_FROM
+    ports:
+      - "${VP_BIND:-127.0.0.1}:${VP_HTTP_PORT:-8080}:80"      # only this computer by default; set VP_BIND=0.0.0.0 to open it to the network
+    volumes:
+      - vp-data:/var/www/vibepress/app/data     # accounts, posts, settings, plugin data, audit log
+      - vp-site:/var/www/vibepress/site         # pages, uploads, downloads
+      - vp-state:/var/www/vibepress/state       # brand.json, the secret key, the admin address
+      - vp-backups:/var/www/vibepress/backups   # backups made in Admin > Backup and the safety copies made before an upgrade
+      - vp-logs:/var/log/nginx                  # the access log that Traffic and Firewall read
+    stop_grace_period: 20s
+volumes:
+  vp-data:
+  vp-site:
+  vp-state:
+  vp-backups:
+  vp-logs:

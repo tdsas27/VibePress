@@ -1,0 +1,8 @@
+# Caddy gets and renews the HTTPS certificate and passes visitors on to VibePress (which sees the real address from X-Forwarded-For).
+{$VP_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 1100MB
+	}
+	reverse_proxy vibepress:80
+}

@@ -21,7 +21,7 @@
 <p>Can: blog posts, pages (top level, Games, 3D Things or Tools), app <em>listings</em> (text and icon only), links and pictures. Cannot: settings, theme, menu, users, plugins, backups, firewall, or download files.</p></div>
 
 <h2>2. Giving the AI its instructions</h2>
-<p>On the Content page, download <strong>the specification</strong> and give it to the AI, along with the <strong>context pack</strong> (a list of the titles and addresses you already have, so the AI avoids duplicates and can link to real pages). A JSON Schema is there too for tools that check the manifest. Then ask the AI for a bundle, for example: "Following this specification, write six blog posts and an About page for my bakery."</p>
+<p>On the Content page, download <strong>the specification</strong> (a plain text file, <code>vibepress-content-spec.txt</code>: the file format, every field and its limit, how text is formatted and what is removed, and complete examples) and give it to the AI, along with the <strong>context pack</strong> (a list of the titles and addresses you already have, so the AI avoids duplicates and can link to real pages). A JSON Schema is there too for tools that check the manifest. Then ask the AI for a bundle, for example: "Following this specification, write six blog posts and an About page for my bakery."</p>
 
 <h2>3. Links between items</h2>
 <p>The AI can write <code>{{item:shop-photo}}</code> where an address belongs. When that item is added, VibePress fills in its real address. Items are added in the right order (a picture before the page that shows it). If you tick a page but not the picture it uses, the page waits and says why.</p>
@@ -64,6 +64,6 @@
 <li>Zip upload only for now; there is no direct AI connection.</li>
 </ul>
 </main>
-<footer><div class="in">VibePress documentation &middot; Content bundles &middot; version 0.8.0 &middot; <a href="index.html">All documentation</a></div></footer>
+<footer><div class="in">VibePress documentation &middot; Content bundles &middot; version 0.8.1 &middot; <a href="index.html">All documentation</a></div></footer>
 </body>
 </html>

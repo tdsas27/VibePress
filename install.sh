@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# VibePress installer for Ubuntu 22.04 / 24.04.
-# Run from the unpacked folder:   sudo bash install.sh
+# VibePress installer for Ubuntu 22.04 / 24.04 and Debian 12 / 13 (on a server you manage; for a container see Dockerfile and docker-compose.yml).
+# Run from the unpacked folder:   sudo bash install.sh      (or as root: bash install.sh; see "Who runs the app" below)
 # Optional (skip the questions):  sudo DOMAIN=example.com EMAIL=me@example.com SITE_NAME="My Site" bash install.sh
 # Optional: VP_NOTIFY_INSTALL=yes|no  answers the one-time "let the developer know" question below.
 #   The note is OPT-IN: nothing is sent unless you answer yes (or set VP_NOTIFY_INSTALL=yes). The default is no.
@@ -13,12 +13,32 @@ die()  { printf '\n\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIR="${VIBEPRESS_DIR:-/var/www/vibepress}"
 
-[ "$(id -u)" -eq 0 ] || exec sudo -E bash "${BASH_SOURCE[0]}" "$@"
-RUN_USER="${SUDO_USER:-}"
-{ [ -n "$RUN_USER" ] && [ "$RUN_USER" != "root" ]; } || die "Please log in as a normal user that has sudo (not root), then run: sudo bash install.sh"
+if [ "$(id -u)" -ne 0 ]; then
+  command -v sudo >/dev/null 2>&1 || die "sudo is not installed. Run this installer as root instead (su -, then: bash install.sh), or install sudo first (apt-get install sudo)."
+  exec sudo -E bash "${BASH_SOURCE[0]}" "$@"
+fi
 . /etc/os-release
-[ "${ID:-}" = "ubuntu" ] || die "This installer is for Ubuntu 22.04 or 24.04."
+case "${ID:-}" in
+  ubuntu) case "${VERSION_ID:-}" in 22.04|24.04) ;; *) warn "Ubuntu ${VERSION_ID:-?} is not one of the tested versions (22.04, 24.04). Continuing." ;; esac ;;
+  debian) case "${VERSION_ID:-}" in 12|13) ;; *) warn "Debian ${VERSION_ID:-?} is not one of the tested versions (12, 13). Continuing." ;; esac ;;
+  *) case " ${ID_LIKE:-} " in
+       *" debian "*|*" ubuntu "*) warn "${PRETTY_NAME:-This system} is based on Debian/Ubuntu but is not one of the tested systems. Continuing." ;;
+       *) die "This installer is for Ubuntu 22.04 / 24.04 or Debian 12 / 13 (found: ${PRETTY_NAME:-unknown}). For other systems use the Docker image." ;;
+     esac ;;
+esac
+command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ] || die "This installer needs systemd (it sets up services). Inside a container, use the Docker image instead: see Documentation/docker-and-debian.html."
 [ -f "$DIR/app/.env" ] && die "VibePress is already installed in $DIR. To upgrade, run: sudo bash update.sh from the new release folder."
+# Who runs the app: the person who typed sudo; or, when logged in as root (common on Debian servers), a dedicated 'vibepress' user
+# that is created here (override the name with VP_RUN_USER). The app never runs as root.
+RUN_USER="${VP_RUN_USER:-${SUDO_USER:-}}"
+if [ -z "$RUN_USER" ] || [ "$RUN_USER" = "root" ]; then RUN_USER="vibepress"; fi
+if ! id "$RUN_USER" >/dev/null 2>&1; then
+  say "Creating the service user '$RUN_USER'"
+  useradd --system --user-group --create-home --home-dir "/var/lib/$RUN_USER" --shell /usr/sbin/nologin "$RUN_USER"
+fi
+RUN_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+[ -d "$RUN_HOME" ] || die "The home folder of '$RUN_USER' ($RUN_HOME) does not exist."
+as_user() { runuser -u "$RUN_USER" -- env HOME="$RUN_HOME" "$@"; }   # works without sudo being installed (a plain Debian has none)
 
 ask() {  # ask VAR "Question" "default"
   local var="$1" prompt="$2" def="${3:-}" val="${!1:-}"
@@ -38,6 +58,7 @@ ask SITE_NAME "Your site name" "My VibePress Site"
 case "$SITE_NAME" in *[\"\\\$\`\#]*) die 'Please avoid the characters " \ $ ` # in the site name (you can change it later in brand.json).';; esac
 
 say "Checking that $DOMAIN points at this server"
+if ! command -v curl >/dev/null 2>&1; then apt-get update -y && DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates; fi   # a minimal Debian has no curl
 SERVER_IP="$(curl -4 -fsS --max-time 8 https://ifconfig.me 2>/dev/null || true)"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
 echo "This server: ${SERVER_IP:-unknown}    $DOMAIN points to: ${DNS_IP:-nothing yet}"
@@ -59,7 +80,12 @@ apt-get install -y nginx certbot python3-certbot-nginx curl ca-certificates gnup
 node_ok() { if command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=19)?0:1)' 2>/dev/null; then echo 1; else echo 0; fi; }
 if [ "$(node_ok)" != 1 ]; then
   say "Installing Node.js"
-  apt-get install -y nodejs npm || true
+  # Ask apt first which Node.js it would install: Debian 12 offers 18, which would pull in hundreds of packages only to be replaced.
+  CAND="$(apt-cache policy nodejs 2>/dev/null | awk '/Candidate:/{print $2; exit}')"; CAND="${CAND#*:}"
+  CMAJ="${CAND%%.*}"; CREST="${CAND#*.}"; CMIN="${CREST%%.*}"
+  if [[ "$CMAJ" =~ ^[0-9]+$ && "$CMIN" =~ ^[0-9]+$ ]] && { [ "$CMAJ" -gt 20 ] || { [ "$CMAJ" -eq 20 ] && [ "$CMIN" -ge 19 ]; }; }; then
+    apt-get install -y nodejs npm || true
+  fi
   if [ "$(node_ok)" != 1 ]; then
     say "Ubuntu's own Node.js is older than 20.19, so using Node.js 22 from NodeSource"
     # Nothing is piped into a shell: fetch NodeSource's signing key, check it is the expected key, then add a signed apt repository (apt checks every package against it).
@@ -91,6 +117,7 @@ rsync -a "$DIR/templates/static/" "$DIR/site/"
 mkdir -p "$DIR"/site/{games,other,tools,apps,uploads,downloads} "$DIR/app/data"
 touch "$DIR/app/data/nginx-firewall.conf"
 echo "# Maintenance mode is off." > "$DIR/app/data/nginx-maintenance.conf"
+bash "$SRC/nginx/setup-redirects.sh" "$DIR" "$RUN_USER"      # redirect manager: empty include, root-owned checker, systemd watcher
 sed "s#__PORT__#3100#g" "$SRC/nginx/plugins.conf.template" > "$DIR/app/data/nginx-plugins.conf"
 if [ ! -f "$DIR/brand.json" ]; then
   SITE_NAME="$SITE_NAME" DOMAIN="$DOMAIN" node -e '
@@ -124,11 +151,11 @@ chown -R "$RUN_USER":"$RUN_USER" "$DIR"
 chmod 700 "$DIR/app/data" "$DIR/backups"
 
 say "Installing the app's packages (this takes a minute)"
-sudo -u "$RUN_USER" bash -c "cd '$DIR/app' && npm install --omit=dev --no-audit --no-fund"
+as_user bash -c "cd '$DIR/app' && npm install --omit=dev --no-audit --no-fund"
 
 say "Building your site pages"
-sudo -u "$RUN_USER" env SITE_URL="$SCHEME://$DOMAIN" node "$DIR/app/render-site.js"
-sudo -u "$RUN_USER" env BRAND_FILE="$DIR/brand.json" node "$DIR/site/scripts/build-index.js" "$DIR/site"
+as_user env SITE_URL="$SCHEME://$DOMAIN" node "$DIR/app/render-site.js"
+as_user env BRAND_FILE="$DIR/brand.json" node "$DIR/site/scripts/build-index.js" "$DIR/site"
 chmod -R a+rX "$DIR/site"
 
 say "Setting up the web server (Nginx)"
@@ -251,7 +278,7 @@ Version: $ver"
 notify_install
 
 say "Create your admin account (password + two-step code)"
-sudo -u "$RUN_USER" bash -c "cd '$DIR/app' && node setup-admin.js" </dev/tty || warn "Admin setup did not finish. Run it again with:  cd $DIR/app && node setup-admin.js"
+as_user bash -c "cd '$DIR/app' && node setup-admin.js" </dev/tty || warn "Admin setup did not finish. Run it again with:  cd $DIR/app && node setup-admin.js"
 
 ADMIN_URL="$SCHEME://$DOMAIN$ADMIN_PATH/"
 umask 077

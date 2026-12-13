@@ -6,10 +6,10 @@
      (2) Node guard: the app's own pages (blog, links, forms, plugin API) close too, even if Nginx has not been set up for this yet.
    The admin is never closed, so you cannot lock yourself out. */
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), http = require("http"), https = require("https"), express = require("express");
-const store = require("./store"), UI = require("./ui"), brand = require("./brand"), { inside } = require("./safepath");
+const sitecheck = require("./sitecheck"), store = require("./store"), UI = require("./ui"), brand = require("./brand"), { inside } = require("./safepath");
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf, A = "/admin" }) => {
-  const FILE = "maintenance.json", COOKIE = "vp_preview", MARK = "<!-- vibepress-maintenance -->", PREVIEW_MS = 12 * 3600e3, RETRY = 3600;
+  const FILE = "maintenance.json", COOKIE = "vp_preview", MARK = sitecheck.MARK, PREVIEW_MS = 12 * 3600e3, RETRY = 3600;
   const SITE = () => process.env.SITE_DIR || "/var/www/vibepress/site";
   const NGX = () => process.env.MAINT_NGINX_FILE || path.join(process.env.VP_DATA_DIR || path.join(__dirname, "data"), "nginx-maintenance.conf");
   const VHOST = () => process.env.NGINX_VHOST || "/etc/nginx/sites-available/vibepress";
@@ -26,7 +26,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, A = "/admin" }) => {
   const contactHtml = c => !c ? "" : /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c) ? `Questions? <a href="mailto:${esc(c)}">${esc(c)}</a>` : /^https:\/\/\S+$/.test(c) ? `Questions? <a href="${esc(c)}" rel="noopener">${esc(c)}</a>` : esc(c);
 
   /* The page every visitor sees. Standalone on purpose: no menu or footer (their links would only lead to the same page). */
-  const html = c => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(fill(c.headline))} | ${esc(brand.name)}</title><link rel="stylesheet" href="/shared/tds.css"><style>main.vpm{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.9rem;padding-top:3rem}.vpm-logo{width:120px;height:120px;object-fit:contain}.vpm-emoji{font-size:3.6rem;line-height:1}.vpm-site{color:var(--muted);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.9rem;margin:0}.vpm-msg{max-width:36rem;margin:.2rem 0;font-size:1.2rem;line-height:1.55}.vpm-back,.vpm-contact{margin:.6rem 0 0;padding:.6rem 1.2rem;border-radius:2rem;background:var(--card);border:2px solid var(--line);color:var(--muted)}.vpm-back strong{color:var(--ink)}.vpm-contact{background:none;border:0}.vpm a{color:var(--yellow)}</style></head><body>${MARK}<main class="vpm">${c.logo ? '<img class="vpm-logo" src="/shared/img/logo.webp" alt="" width="120" height="120">' : ""}${c.emoji ? `<div class="vpm-emoji" aria-hidden="true">${esc(c.emoji)}</div>` : ""}<p class="vpm-site">${esc(brand.name)}</p>${h1(esc(fill(c.headline)))}${paragraphs(c.message)}${c.back ? `<p class="vpm-back">Expected back: <strong>${esc(c.back)}</strong></p>` : ""}${c.contact ? `<p class="vpm-contact">${contactHtml(c.contact)}</p>` : ""}</main></body></html>`;
+  const html = c => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(fill(c.headline))} | ${esc(brand.name)}</title><link rel="stylesheet" href="/shared/tds.css"><style>main.vpm{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.9rem;padding-top:3rem}.vpm-logo{width:120px;height:120px;object-fit:contain}.vpm-emoji{font-size:3.6rem;line-height:1}.vpm-site{color:var(--muted);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:.9rem;margin:0}.vpm-msg{max-width:36rem;margin:.2rem 0;font-size:1.2rem;line-height:1.55}.vpm-back,.vpm-contact{margin:.6rem 0 0;padding:.6rem 1.2rem;border-radius:2rem;background:var(--card);border:2px solid var(--line);color:var(--muted)}.vpm-back strong{color:var(--ink)}.vpm-contact{background:none;border:0}.vpm a{color:var(--yellow)}</style></head><body>${MARK}<a class="tds-skip" href="#main">Skip to main content</a><main class="vpm" id="main" tabindex="-1">${c.logo ? '<img class="vpm-logo" src="/shared/img/logo.webp" alt="" width="120" height="120">' : ""}${c.emoji ? `<div class="vpm-emoji" aria-hidden="true">${esc(c.emoji)}</div>` : ""}<p class="vpm-site">${esc(brand.name)}</p>${h1(esc(fill(c.headline)))}${paragraphs(c.message)}${c.back ? `<p class="vpm-back">Expected back: <strong>${esc(c.back)}</strong></p>` : ""}${c.contact ? `<p class="vpm-contact">${contactHtml(c.contact)}</p>` : ""}</main></body></html>`;
 
   /* ---------- Nginx include ---------- */
   const nginxText = c => {
@@ -65,31 +65,11 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, A = "/admin" }) => {
     res.status(503).set({ "Retry-After": String(RETRY), "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }).type("html").send(html(cur));
   };
 
-  /* ---------- live check: ask our own web server what a visitor gets ---------- */
-  const probe = (base, host) => new Promise(resolve => {
-    const go = (u, hops) => {
-      let U; try { U = new URL(u); } catch (e) { return resolve({ error: e.message }); }
-      const tls = U.protocol === "https:", req = (tls ? https : http).request({ hostname: U.hostname, port: U.port || (tls ? 443 : 80), path: "/", method: "GET", servername: host.replace(/:\d+$/, ""), timeout: 4000,
-        headers: { Host: host, "User-Agent": "vibepress-maintenance-check", "Cache-Control": "no-cache" } }, res => {
-        let b = ""; res.setEncoding("utf8"); res.on("data", d => { if (b.length < 80000) b += d; });
-        res.on("end", () => {
-          if ([301, 302, 307, 308].includes(res.statusCode) && hops < 2 && !tls && /^https:/i.test(res.headers.location || "")) return go("https://" + U.hostname, hops + 1);
-          resolve({ status: res.statusCode, marker: b.includes(MARK) });
-        });
-      });
-      req.on("timeout", () => req.destroy(new Error("timed out"))); req.on("error", e => resolve({ error: e.message })); req.end();
-    };
-    go(base, 0);
-  });
+  /* ---------- live check: ask our own web server what a visitor gets (shared with the update health check: sitecheck.js) ---------- */
+  const { probe, maintenanceVerdict } = sitecheck;
   const doProbe = () => { let host = "localhost"; try { host = new URL(process.env.SITE_URL || "http://localhost").host; } catch { /* default */ }
     return probe(process.env.VP_MAINT_PROBE || "http://127.0.0.1", host); };
-  const verdict = r => {
-    if (r.error) return { ok: null, text: `The server could not test itself (${r.error}). Open your site in a private browser window to see what visitors get.` };
-    const shown = r.status === 503 && r.marker;
-    if (cur.on) return shown ? { ok: true, text: "Confirmed: the web server is showing the maintenance page to visitors." }
-      : { ok: false, text: `Visitors can still see the real site (the web server answered ${r.status}). If you just clicked, wait a few seconds and check again. If it stays like this, Nginx is not using the maintenance file yet: see the setup note above.` };
-    return shown ? { ok: false, text: "The site still shows the maintenance page. Give Nginx a few seconds to reload, then check again." } : { ok: true, text: `Confirmed: the site is open (the web server answered ${r.status}).` };
-  };
+  const verdict = r => maintenanceVerdict(r, cur.on);
   const setupState = () => { try { return fs.readFileSync(VHOST(), "utf8").includes("nginx-maintenance.conf") ? "ok" : "missing"; } catch { return "unknown"; } };
 
   /* ---------- admin page ---------- */
@@ -113,8 +93,8 @@ ${ngxError ? `<p class="err">${esc(ngxError)}. Visitors may not see the change u
 <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="logo" value="1" style="width:auto"${c.logo ? " checked" : ""}> Show the site logo</label>
 <label>${c.on ? "If you close the site again, reopen it automatically after" : "Reopen the site automatically after"}<select name="auto">${HOURS.map(h => `<option value="${h}"${+c.auto === h ? " selected" : ""}>${h ? (h === 72 ? "3 days" : h + (h === 1 ? " hour" : " hours")) : "Never (I will reopen it myself)"}</option>`).join("")}</select></label>
 <div class="row" style="border:0;padding:0"><button>Save message</button>${c.on ? "" : `<button formaction="/admin/maintenance/on" class="danger">Save and close the site</button>`}<a class="btn" style="--c:var(--blue);margin:0" href="/admin/maintenance/view" target="_blank" rel="noopener">Preview the message</a></div></form>
-${c.on ? `<h3 class="cat">Site is closed</h3><div class="row" style="border:0">${act("off", "Reopen the site now")}${act("check", "Check what visitors get")}</div>
-<h3 class="cat">Look at the real site yourself</h3><p class="meta">${prev ? "This browser can see the real site right now (12 hours, or until the site reopens)." : "While the site is closed you see your message too, like everyone else. This button lets only this browser look at the real site (for 12 hours)."}</p><div class="row" style="border:0">${prev ? act("unpreview", "Stop previewing (see what visitors see)") : act("preview", "Show me the real site")}</div>`
+${c.on ? `<h2 class="cat">Site is closed</h2><div class="row" style="border:0">${act("off", "Reopen the site now")}${act("check", "Check what visitors get")}</div>
+<h2 class="cat">Look at the real site yourself</h2><p class="meta">${prev ? "This browser can see the real site right now (12 hours, or until the site reopens)." : "While the site is closed you see your message too, like everyone else. This button lets only this browser look at the real site (for 12 hours)."}</p><div class="row" style="border:0">${prev ? act("unpreview", "Stop previewing (see what visitors see)") : act("preview", "Show me the real site")}</div>`
       : `<div class="row" style="border:0">${act("check", "Check that the site is open")}</div>`}
 ${v ? `<p class="${v.ok === false ? "err" : "note"}" style="margin-top:1rem">${esc(v.text)}</p>` : ""}
 <p class="meta">What closing does: every public address (home page, blog, links, apps, plugin pages, downloads, forms) answers with your message and a "503 Service Unavailable" signal, which tells search engines the closure is temporary, so your rankings are kept. Only this admin and the site's style files stay reachable. Search engines are asked not to list the message itself.</p>`, { head: UI });

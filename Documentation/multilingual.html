@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multilingual content | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Multilingual content</h1>
+<p class="lead">Where: <strong>Admin &gt; Languages</strong> (Look and navigation group, administrators only), the <em>Language</em> box in the blog editor, <em>Language</em> on each row of <strong>Admin &gt; Pages</strong>, and <strong>My account</strong>. WordPress needs plugins for translated content; VibePress has it built in: a language on every post and page, links between translations, hreflang tags for search engines, a language switcher in the header, right-to-left layout, search that stays in the visitor's language, and language files for the admin screens.</p>
+
+<h2>1. What it is</h2>
+<div class="card">
+<h3>Two separate things</h3>
+<p><strong>The languages of your site</strong> (what visitors read) and <strong>the language of the admin screens</strong> (what you and your team see). You can run a Spanish site with an English admin, or the other way round. Each person chooses their own admin language in My account; the default for everyone else is set in Admin &gt; Languages.</p>
+</div>
+<div class="card">
+<h3>How translated content is joined</h3>
+<p>Every post and page has a <code>lang</code> (a language code such as <code>es</code> or <code>pt-BR</code>; none means the site's default language) and a <code>tgroup</code> (ten letters and digits shared by every translation of the same thing). You make the link with <em>This post is a translation of</em> (blog editor) or <em>Translation of</em> (row in Admin &gt; Pages). One language can appear once in a group.</p>
+</div>
+<div class="card">
+<h3>What visitors and search engines get</h3>
+<ul>
+<li><code>&lt;html lang="..." dir="..."&gt;</code> on every post and page, from its own language. A post also names its language in its structured data (<code>inLanguage</code>).</li>
+<li><code>&lt;link rel="alternate" hreflang="..."&gt;</code> tags in the head of each translation: the page itself, every other live translation, and <code>x-default</code> (the default language's version). The same links are added to <code>sitemap.xml</code> (<code>xhtml:link</code>).</li>
+<li>Only <strong>live</strong> items are linked: a draft, a scheduled post that is not due yet, or a page set to draft is never offered as someone's translation, and disappears from the others' tags the moment it is unpublished.</li>
+<li>A <strong>language switcher</strong> in the header (a small drop-down, no script needed to open it). It lists the languages the current page exists in, plus the <em>start page</em> of each other language if you set one. With only one choice, it is not shown.</li>
+<li><strong>Right to left</strong> for Arabic, Hebrew, Persian, Urdu, Pashto and the other right-to-left languages: <code>dir="rtl"</code> on the page, the header, menu, drop-downs and footer mirrored, in the admin too.</li>
+<li><strong>Search</strong> that stays in the language of the page the visitor searched from; a button widens it to all languages.</li>
+<li>The header, footer and search page words (Menu, Skip to main content, Search, Back to top, ...) in the page's language, when a language file has them.</li>
+</ul>
+</div>
+<div class="card alt">
+<h3>What is not translated for you</h3>
+<p>VibePress does not translate your posts and pages: you (or a translator) write each one. It does not translate menu labels, the footer text, the site name or the colours' names you typed in the Theme page: those are your words in one language. Comments written by visitors stay as written.</p>
+</div>
+
+<h2>2. Language files</h2>
+<p>A language file is a small JSON file: the <strong>English text of a screen</strong> on the left, the translation on the right.</p>
+<pre>{
+  "vibepress_language": 1,
+  "code": "es",
+  "name": "Spanish",
+  "native": "Español",
+  "strings": {
+    "Save": "Guardar",
+    "History ({n})": "Historial ({n})",
+    "Back To {name}": "Volver a {name}"
+  }
+}</pre>
+<ul>
+<li>A text with no translation stays in English, so a partly finished file is fine.</li>
+<li><code>{n}</code> stands for any number, so one line covers every count (<em>History (3)</em>, <em>History (120)</em>). Several numbers may be reordered with <code>{1}</code>, <code>{2}</code>. <code>{name}</code> is filled in by the program. Keep them as they are.</li>
+<li>Translations are <strong>text only</strong>: markup in a translation is shown as written, never run.</li>
+<li>Files shipped with VibePress live in <code>app/lang/</code>. Yours go in <code>data/lang/</code> (Admin &gt; Languages puts them there): they survive updates, are in data backups, and win over the shipped file text by text.</li>
+<li>VibePress ships <strong>starter files</strong> for Spanish, French, German and Arabic. They translate the public header, footer and search words; Spanish and Arabic also translate the main admin menu and common buttons. They were written without a native review: have a native speaker check them. Together they cover only a small part of the admin; the rest stays English until you or a translator add it.</li>
+<li>Up to 2 MB and 20,000 texts per file; each text up to 500 characters on the left and 1,500 on the right.</li>
+</ul>
+<p>For developers: <code>node plugin-kit/vp-i18n.js extract</code> rebuilds <code>app/lang/en.json</code> (every English text found in the source, 1,800+); <code>check</code>, <code>stats</code>, <code>template &lt;code&gt;</code>, <code>validate &lt;file&gt;</code> and <code>extras</code> are the other commands. A test fails when <code>en.json</code> is out of date.</p>
+
+<h2>3. Use cases</h2>
+<div class="use"><strong>Use case: a shop with a Spanish and an English side.</strong> Add Spanish in Admin &gt; Languages. Write the English "About" page, then the Spanish page, and on the Spanish row in Admin &gt; Pages choose <em>Translation of: About</em>. Each page now points at the other for Google, and the header shows a language drop-down. Set <code>/es/</code> as Spanish's start page so a visitor on a page with no Spanish version still gets somewhere useful.</div>
+<div class="use"><strong>Use case: an Arabic blog.</strong> Add Arabic (right to left is automatic). Write each post with <em>Language of this post: العربية</em>. Visitors see a right-to-left page, the header in Arabic, and <code>/blog/?lang=ar</code> lists only the Arabic posts.</div>
+<div class="use"><strong>Use case: a team that works in French.</strong> Upload a French file you got from a translator (or <code>fr.json</code> as shipped is a start). Each person opens My account and picks <em>Français</em>. Nobody else's screens change.</div>
+<div class="use"><strong>Use case: you changed your mind about the default language.</strong> The old English posts have no language written down (they follow the default). When you change the default, keep <em>mark posts and pages that have no language yet</em> ticked and they are stamped English first, so they stay English.</div>
+
+<h2>4. Step by step</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Languages</strong>. Choose a language in <em>Add a language</em> (or type a code), and press <em>Save languages</em>. Edit the <em>name in the switcher</em> if you like.</li>
+<li>Optional: set a <em>start page</em> for a language (for example <code>/es/</code>, a page you made in Admin &gt; Pages).</li>
+<li>Write a post: in the editor choose its <em>Language</em>. To link it to the original, choose that post in <em>This post is a translation of</em>. Publish.</li>
+<li>For a page: Admin &gt; Pages, open <em>Language</em> on its row, choose the language and the page it translates, press <em>Save language</em>. Pages are rewritten at once.</li>
+<li>Check: open the original post and view its source, or look at <code>sitemap.xml</code>. The header should now show the switcher.</li>
+<li>For the admin: My account &gt; <em>My language</em>. The default for everyone is in Admin &gt; Languages.</li>
+<li>To translate more of the admin: <em>Download a file to translate</em> (a code such as <code>it</code>), fill the empty texts, then <em>Upload and use it</em>. <em>Shown untranslated recently</em> lists the texts people actually saw in English.</li>
+</ol>
+
+<h2>5. Limits</h2>
+<ul>
+<li>Up to 30 site languages. Codes are a language, an optional script and an optional region (<code>pt-BR</code>, <code>zh-Hans</code>, <code>sr-Latn</code>).</li>
+<li>A translation group links posts to posts and pages to pages in the editors. (A group that mixes both works in the output, but is not made by the screens.)</li>
+<li>Menu labels, the footer, the site name and the home page template are one language. Make a home page per language as a page and give it as the <em>start page</em>.</li>
+<li>Texts the program builds from pieces (a sentence with a name in the middle) are not found as one piece, so they stay English until the exact sentence is added to the file. Text inside a sentence that contains a link or bold word is translated in parts.</li>
+<li>The visual page editor's buttons are translated by a small script in the browser, only for texts that file has; the page you are editing is never translated.</li>
+<li>The blog's RSS feed, comments, and the content bundle importer do not carry a language yet.</li>
+<li>The "shown untranslated" list is kept in memory and is empty after a restart.</li>
+</ul>
+
+<h2>6. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>That is not one of the site's languages</td><td>A post or page was given a language that is not in Admin &gt; Languages.</td><td>Add it there first.</td></tr>
+<tr><td>A translation must be in a different language</td><td>You linked a post to one in the same language.</td><td>Choose the other language, or leave the link empty.</td></tr>
+<tr><td>Another translation in this group is already in ...</td><td>A group holds one item per language.</td><td>Change the language of one of them, or unlink it.</td></tr>
+<tr><td>The default language cannot be removed</td><td>You ticked Remove on the default row.</td><td>Choose another default first.</td></tr>
+<tr><td>That is not a JSON file / needs a "strings" list</td><td>The upload is not a language file.</td><td>Start from <em>Download a file to translate</em>.</td></tr>
+<tr><td>English is the source language and has no file</td><td>You uploaded a file for <code>en</code>.</td><td>Use another code.</td></tr>
+</tbody></table></div>
+
+<h2>7. Quick answers</h2>
+<ul>
+<li><strong>Is anything sent to a translation service?</strong> No. Nothing is translated automatically and nothing leaves the server.</li>
+<li><strong>Will my existing site change?</strong> No. With one language (the default after an update) nothing changes: no tags, no switcher.</li>
+<li><strong>Is it in my backups?</strong> Yes: <code>languages.json</code>, <code>lang/</code>, and the <code>lang</code> and <code>tgroup</code> in every post and page.</li>
+<li><strong>Can an editor change languages?</strong> Editors set the language of their own posts; the list of site languages and the language files need the Theme/appearance permission (administrators).</li>
+</ul>
+</main>
+<footer><div class="in">VibePress documentation &middot; Multilingual content &middot; version 0.22.0 &middot; <a href="index.html">All documentation</a></div></footer>
+</body>
+</html>

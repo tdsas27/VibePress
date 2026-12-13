@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit log | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Audit log</h1>
+<p class="lead">New in 0.13.0. <strong>Admin &gt; Audit log</strong> records who changed what and when: every sign-in and failed sign-in, every change made in the admin, plugin installs, updates and backups. It is one append-only file that nothing in VibePress edits or deletes from, with a viewer that filters it and an export. Set it up before you give anyone else a login.</p>
+
+<h2>1. What is recorded</h2>
+<div class="card"><h3>Sign-ins</h3>
+<p>Password accepted (first step), wrong username or password, wrong code (with the try number out of 5), authenticator code accepted, recovery code used (and how many are left), a lock-out after five wrong codes, a sign-in address blocked by the rate limiter (once per address per 15 minutes), and signing out.</p></div>
+<div class="card alt"><h3>Changes</h3>
+<p>Every request a signed-in admin makes that changes something, filed by area: <strong>Content</strong> (blog, pages, links, apps, images, categories, content bundles, import and export, feedback, social posts), <strong>Settings</strong> (sections, menu, theme, layout, settings, site, search, firewall, maintenance, redirects), <strong>Plugins</strong> (install, remove, switch on or off, settings, entries, files, exports), <strong>Updates</strong> (check, fetch, upload, apply, automatic apply, and the result of an update), <strong>Backups</strong> (create, restore, upload, delete and every download). Each entry has the time (UTC), the user, an action such as <code>blog.save</code>, a short target such as the post address, and whether the server accepted it.</p></div>
+<div class="card"><h3>System and the log itself</h3>
+<p>Each start of the program (so a restart after an update or a restore shows up in line with the other entries), a file being closed by rotation, an export, a check, and a change to the audit settings.</p></div>
+<div class="card alt"><h3>What is never written</h3>
+<p>Passwords, codes, recovery codes, cookies and tokens. The text of posts, pages and forms. The user name typed on a failed sign-in (people often type a password there). Browser details. Page views by visitors. Only a short list of form fields is ever copied, and only as a label of up to 80 characters: <code>slug, id, name, title, plugin, section, file, kind, label, n, repo</code>, plus the file name of an upload.</p></div>
+
+<div class="use"><strong>Use case: a setting changed and nobody remembers doing it.</strong> Open the log, pick the area (for example Settings) and a date range. You see the time and the user of each change. Combined with the saved earlier versions of posts and pages (revision history), you can tell what changed and when.</div>
+<div class="use"><strong>Use case: a sign-in alert you did not expect.</strong> Filter by <em>Sign-ins</em> and <em>failed</em>. A run of wrong passwords followed by a wrong code for your user name means the password was right and the second step stopped them. A <em>recovery code used</em> entry you did not make means the recovery codes need replacing.</div>
+<div class="use"><strong>Use case: adding another person.</strong> Today VibePress has one admin account, so the user is always that account. The user field is already in every entry, so when more accounts come, their changes are told apart from the first day.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Audit log</strong>. The newest entries are first, 50 to a page, with <em>Older</em> and <em>Newer</em> links.</li>
+<li>Narrow it down with From, To, Area, Result, User and Contains. Times are UTC. The filter reads closed files too.</li>
+<li>To keep a copy, choose <strong>CSV</strong> or <strong>JSON</strong> under the filters. The export follows the filter and holds up to 50,000 entries (it says so if it was cut). The export is itself written to the log.</li>
+<li>Now and then press <strong>Check the log</strong>. It reads every file and tells you if a line was changed, removed or added, and where.</li>
+<li>Look at <strong>Size, rotation and addresses</strong> at the bottom and choose how IP addresses are kept and for how many days closed files are kept.</li>
+</ol>
+
+<h2>3. IP addresses: the rules</h2>
+<ul>
+<li><strong>Only sign-in entries can carry an address</strong> (password accepted or refused, code refused, success, lock-out, blocked). The entry for a change an admin made never has one, and neither does signing out.</li>
+<li><strong>Default: masked.</strong> An IPv4 address keeps its first three numbers and the last becomes 0 (<code>203.0.113.57</code> is written as <code>203.0.113.0</code>). An IPv6 address keeps its first three groups (a /48) and nothing more. That is enough to tell a sign-in from your own network from an attack from elsewhere, and whether the same network keeps trying.</li>
+<li><strong>Full address</strong> is a choice. Pick it only if you want to block one particular address in <strong>Admin &gt; Firewall</strong>. <strong>None</strong> is a choice too. A change applies to entries written from then on; earlier entries are not rewritten, because nothing rewrites this file.</li>
+<li><strong>How long they are kept.</strong> Closed files are deleted when they are older than the number of days you set (365 by default, 30 to 1095), or when there are more than 24 of them. An address therefore stays for at most about that many days plus the month the file covered.</li>
+<li><strong>Not in backups.</strong> The audit files are left out of every backup, so the addresses do not travel with a backup to another place. An export holds them as stored: treat it as personal data.</li>
+<li><strong>Tell your visitors.</strong> An address can be personal data. Keeping a shortened one for security is normally easy to justify, but say so. The starter privacy page that VibePress writes (from 0.13.0) has a sentence for it. A privacy page you already have is not changed: add a sentence such as <em>"If someone tries to sign in to the admin area, a shortened form of their IP address, the time and whether it worked are kept in a security log for up to a year."</em> This page is not legal advice.</li>
+</ul>
+
+<h2>4. Size cap and rotation</h2>
+<ul>
+<li><strong>Where.</strong> <code>app/data/audit.log</code>, one JSON object per line, readable only by the program's user (mode 600).</li>
+<li><strong>Closing a file.</strong> When the current file reaches <strong>5 MB</strong>, or its first entry is about <strong>31 days</strong> old, it is renamed <code>audit-YYYYMMDD-HHMMSS.log</code> (the UTC time it was closed) and made read-only, and a new <code>audit.log</code> starts. The chain carries on into the new file.</li>
+<li><strong>What is kept.</strong> At most <strong>24</strong> closed files, none older than the days you set. The oldest are deleted when a file is closed, and an <code>audit.rotate</code> entry says how many went.</li>
+<li><strong>How big it gets.</strong> An entry is about 300 to 500 bytes, so 5 MB holds roughly 10,000 to 17,000 entries. A quiet site writes a few kilobytes a day. The most the log can take is about 25 &times; 5 MB = 125 MB.</li>
+<li><strong>Floods.</strong> People who are not signed in (wrong passwords, blocked addresses) can add at most 200 entries an hour; after that one line later says how many were left out. At that rate a flood adds under 2 MB a day, and a signed-in admin's entries are never held back.</li>
+<li><strong>Different limits.</strong> Set <code>AUDIT_MAX_MB</code>, <code>AUDIT_KEEP</code>, <code>AUDIT_ROTATE_DAYS</code> or <code>AUDIT_ANON_PER_HOUR</code> in <code>app/.env</code> and restart. The days of retention are set on the Audit log page.</li>
+<li><strong>If it cannot write.</strong> Writing never stops an admin action; the page shows a warning with the reason and the program prints it to its own log. Check the disk space and the permissions of <code>app/data</code>.</li>
+</ul>
+
+<h2>5. Tamper evidence, and what it cannot do</h2>
+<p>Each entry holds a fingerprint (SHA-256) of the line before it, so editing, removing or adding a line breaks every fingerprint after it and <strong>Check the log</strong> points at the first bad line. The page shows the newest entry's number and fingerprint: write it down somewhere else now and then. <strong>Limits:</strong> someone who can write to the server's files can rewrite the whole chain, and the check cannot prove otherwise unless you kept a fingerprint or an export elsewhere. When old files are deleted by the retention rule, the check starts at the oldest file left and says so.</p>
+
+<h2>6. Backups, restores and updates</h2>
+<ul>
+<li>The audit files are <strong>not part of any backup</strong>, and a restore never changes them (a restore would otherwise bring back an older log and lose newer entries). The three settings (<code>audit.json</code>) are part of a data backup.</li>
+<li>Rolling back a failed update puts the old files back but <strong>keeps the audit files</strong>, so the update, its failure and the rollback all stay in the log.</li>
+<li>The safety copy that <code>update.sh</code> makes before an update is a copy of the whole app folder, so it holds the audit files at that moment. It stays on the server, readable only by its owner, with the other before-update copies.</li>
+</ul>
+
+<h2>7. Limits</h2>
+<ul>
+<li><strong>A request, not a result.</strong> "ok" means the server did not answer with an error status. A form that is shown again with a message but a normal status is still recorded as ok. The entry says an admin made the request; it does not hold the before and after values. For posts and pages, revision history holds those.</li>
+<li>Page views, and anything done on the server directly (over SSH or by editing files), are not recorded.</li>
+<li>One admin account for now. No e-mail alerts. Times are shown in UTC.</li>
+<li>The page reads the files when you open it. It shows 50 entries at a time without a total, so a very wide search over many files can take a moment.</li>
+</ul>
+</main>
+</body>
+</html>

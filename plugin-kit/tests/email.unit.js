@@ -1,0 +1,172 @@
+// Outgoing email, without the web server: where the settings come from, the real nodemailer library talking to a stand-in SMTP server (log-in, refused
+// recipients, a refused address range), plain-language errors that never hold the password, limits, header injection, the sealed password file,
+// one-time sign-in links and email addresses in userstore.js, and the files that must never be in a backup.
+//   node plugin-kit/tests/email.unit.js
+const fs = require("fs"), path = require("path"), os = require("os");
+const { makeCounter } = require("./harness"), smtp = require("./smtp-fake");
+const ROOT = path.join(__dirname, "..", ".."), APP = path.join(ROOT, "app"), T = makeCounter(), ok = T.ok;
+if (!fs.existsSync(APP + "/node_modules")) { console.log("Skipped: app/node_modules is not installed here (run npm ci in app/).\n0 passed, 0 failed.\n"); process.exit(0); }
+const DATA = fs.mkdtempSync(path.join(os.tmpdir(), "vp-email-unit-"));
+process.env.VP_DATA_DIR = DATA; process.env.SESSION_SECRET = "k".repeat(48); process.env.VP_BCRYPT_ROUNDS = "4";
+for (const k of ["SMTP_URL", "NOTIFY_EMAIL", "MAIL_FROM"]) delete process.env[k];
+const mailer = require(APP + "/mailer"), secrets = require(APP + "/email-secrets"), S = require(APP + "/userstore"), roles = require(APP + "/roles");
+const store = require(APP + "/store"), { authenticator } = require(APP + "/node_modules/otplib");
+const rd = f => fs.readFileSync(f, "utf8"), sleep = ms => new Promise(r => setTimeout(r, ms));
+const set = o => store.write("email.json", Object.assign({}, mailer.DEFAULTS, o));
+
+(async () => {
+  console.log("\n-- where the settings come from --");
+  ok("nothing set up: off, nothing can be sent", mailer.source() === "none" && !mailer.configured() && !mailer.canSend() && !mailer.resetEnabled() && mailer.summary() === "Not set up");
+  process.env.SMTP_URL = "smtps://u:p@mail.example.com:465"; process.env.NOTIFY_EMAIL = "owner@example.org";
+  ok(".env alone works as before (owner mail and sign-in mail)", mailer.source() === "env" && mailer.configured() && mailer.canSend() && mailer.resetEnabled() && mailer.summary() === "On (from .env)");
+  ok("the description never shows the .env password", !JSON.stringify(mailer.describe()).includes(":p@") && mailer.describe().host === "mail.example.com:465");
+  delete process.env.NOTIFY_EMAIL; process.env.MAIL_FROM = 'My site <noreply@example.org>';
+  ok(".env with a sender but no owner address: sign-in mail yes, owner mail no", mailer.canSend() && !mailer.configured());
+  delete process.env.MAIL_FROM; ok(".env with neither: nothing can be sent", !mailer.canSend());
+  process.env.NOTIFY_EMAIL = "owner@example.org";
+  set({ enabled: true, host: "smtp.example.net", fromAddress: "no-reply@example.net", notify: "me@example.net" });
+  ok("Admin > Email wins over .env when it is on", mailer.source() === "admin" && mailer.describe().to === "me@example.net" && mailer.summary() === "On: smtp.example.net");
+  set({ enabled: true, host: "smtp.example.net", fromAddress: "no-reply@example.net", notify: "me@example.net", allowReset: false });
+  ok("the reset switch turns off reset mail only", !mailer.resetEnabled() && mailer.canSend() && mailer.configured());
+  set({ enabled: false, host: "smtp.example.net" }); ok("switched off, the form's values are ignored and .env is used again", mailer.source() === "env");
+  set({ enabled: true, host: "" }); ok("on but without a server name does not count", mailer.source() === "env");
+  delete process.env.SMTP_URL; delete process.env.NOTIFY_EMAIL; set({});
+  ok("sender line: name without quotes or angle brackets, or just the address", mailer.fromLine('Bo "<x>" \\ Site', "a@b.co") === '"Bo x  Site" <a@b.co>' || /^"Bo[^"<>\\]*Site" <a@b\.co>$/.test(mailer.fromLine('Bo "<x>" \\ Site', "a@b.co")), mailer.fromLine('Bo "<x>" \\ Site', "a@b.co"));
+  ok("no name: just the address", mailer.fromLine("", "a@b.co") === "a@b.co");
+  ok("masking keeps one letter and the domain", mailer.mask("frank@example.org") === "f***@example.org" && mailer.mask("nonsense") === "");
+  ok("address rule", mailer.okAddress("a@b.co") && !mailer.okAddress("a b@c.de") && !mailer.okAddress("a@b") && !mailer.okAddress("a@b.co, c@d.co") && !mailer.okAddress("<a@b.co>") && !mailer.okAddress("a@b.co\r\nBcc: x@y.zz"));
+
+  console.log("\n-- plain-language errors --");
+  const x1 = mailer.explain({ code: "EAUTH", message: "Invalid login: 535 5.7.8 bad hunter2pw" }, { password: "hunter2pw" });
+  ok("a login failure explains itself and hides the password", /user name or password/.test(x1.hint) && !x1.message.includes("hunter2pw") && x1.message.includes("***"), JSON.stringify(x1));
+  ok("a refused connection", /listening/.test(mailer.explain({ code: "ECONNREFUSED", message: "connect ECONNREFUSED" }).hint));
+  ok("a timeout mentions blocked ports", /port 25|time/.test(mailer.explain({ code: "ETIMEDOUT", message: "x" }).hint));
+  ok("an unknown name", /could not be found/.test(mailer.explain({ code: "ENOTFOUND", message: "getaddrinfo ENOTFOUND x" }).hint));
+  ok("a certificate problem points at the real name or the own-network box", /certificate/.test(mailer.explain({ message: "self-signed certificate" }).hint));
+  ok("security setting that does not match the port", /465|587/.test(mailer.explain({ message: "wrong version number" }).hint));
+  ok("a URL password in an error text is hidden", !mailer.explain({ message: "failed smtps://user:topsecret@mail.example.com:465" }).message.includes("topsecret"));
+
+  console.log("\n-- the sealed password --");
+  secrets.update({ smtpPassword: "p4ss-word-xyz" });
+  const sf = secrets.file(), raw = rd(sf);
+  ok("saved sealed, owner-only, not readable as text", !raw.includes("p4ss-word-xyz") && (fs.statSync(sf).mode & 0o077) === 0 && path.basename(sf) === "email-secrets.json");
+  ok("it reads back", secrets.read().ok && secrets.read().values.smtpPassword === "p4ss-word-xyz" && !!secrets.read().saved.smtpPassword);
+  const offs = require(APP + "/offsite-secrets"); offs.update({ k: "v" });
+  ok("it does not open the off-site credentials, nor the other way round", offs.read().values.smtpPassword === undefined && secrets.read().values.k === undefined);
+  const keep = process.env.SESSION_SECRET; process.env.SESSION_SECRET = "z".repeat(48);
+  ok("a changed SESSION_SECRET is noticed and said in words", !secrets.read().ok && /SESSION_SECRET/.test(secrets.read().problem)); process.env.SESSION_SECRET = keep;
+  ok("and it opens again with the right secret", secrets.read().ok);
+
+  console.log("\n-- real delivery through the nodemailer library --");
+  const srv = await smtp.start({ user: "mailer", pass: "p4ss-word-xyz" });
+  const cfg = o => set(Object.assign({ enabled: true, host: "127.0.0.1", port: srv.port, security: "none", username: "mailer", fromName: "Test Site", fromAddress: "noreply@example.org", notify: "owner@example.org" }, o || {}));
+  cfg(); mailer._reset();
+  let r = await mailer.test("", "Test Site");
+  ok("a test message is delivered to the owner address with the saved log-in", r.ok && srv.messages.length === 1 && srv.messages[0].to[0] === "owner@example.org" && srv.messages[0].user === "mailer", JSON.stringify(r));
+  ok("it comes from the sender line and says it is a test", /Test Site/.test(srv.messages[0].headers.from) && /noreply@example\.org/.test(srv.messages[0].headers.from) && /^Test message from Test Site/.test(srv.messages[0].subject));
+  ok("the owner path (plugins, backups) uses the same connection", (await mailer.toOwner("comments", "A comment is waiting", "One new.")) === true && srv.messages.length === 2 && srv.messages[1].to[0] === "owner@example.org");
+  r = await mailer.toUser("reset", "frank@example.org", "Reset your password", "link: https://example.test/admin/reset/u_0123456789.abc\n");
+  ok("a mail to one person goes to that person only", r.ok && srv.messages[2].to.join() === "frank@example.org" && /admin\/reset\/u_0123456789\.abc/.test(srv.messages[2].text));
+  r = await mailer.toUser("reset", "not an address", "x", "y"); ok("a bad address is refused before anything is sent", !r.ok && srv.messages.length === 3);
+  r = await mailer.toUser("reset", "a@b.co\r\nBcc: spy@evil.test", "x", "y"); ok("an address with a line break is refused", !r.ok && srv.messages.length === 3);
+  await mailer.toUser("notice", "frank@example.org", "Hello\r\nBcc: spy@evil.test", "Body\u0000with\u0007controls");
+  const inj = srv.messages[3]; ok("a line break in a subject cannot add a header; control characters are removed", !inj.headers.bcc && !/^bcc:/im.test(inj.raw.split("\r\n\r\n")[0]) && /^Hello Bcc: spy/.test(inj.subject) && !/[\u0000\u0007]/.test(inj.text), inj.raw.slice(0, 300));
+  srv.opts.rejectRcpt = /blocked@/; r = await mailer.toUser("invite", "blocked@example.org", "s", "t");
+  ok("a refused recipient is reported, with the server's words", !r.ok && /550/.test(r.error) && /refused the sender or recipient/.test(r.hint || ""), JSON.stringify(r)); srv.opts.rejectRcpt = null;
+  const lg = mailer.log();
+  ok("the log has the kind, a masked address and the result; the newest first", lg[0].kind === "invite" && lg[0].ok === false && lg[0].to === "b***@example.org" && lg.some(e => e.kind === "test" && e.ok));
+  const logRaw = rd(store.file("email-log.json"));
+  ok("the log never holds a full address, a message or a link", !/frank@example\.org|blocked@example\.org|owner@example\.org|reset\/u_0123|Body|p4ss-word-xyz/.test(logRaw), logRaw.slice(0, 200));
+  cfg(); secrets.update({ smtpPassword: "wrong-password-1" }); mailer._reset();
+  r = await mailer.test("", "Test Site");
+  ok("a wrong password fails with a hint and without the password in the text", !r.ok && /user name or password/.test(r.hint) && !JSON.stringify(r).includes("wrong-password-1"), JSON.stringify(r));
+  ok("and the failure is in the log", mailer.log()[0].kind === "test" && mailer.log()[0].ok === false && !JSON.stringify(mailer.log()).includes("wrong-password-1"));
+  secrets.update({ smtpPassword: "p4ss-word-xyz" }); mailer._reset();
+  ok("with the right password again it works (a changed password is picked up)", (await mailer.test("", "Test Site")).ok);
+  cfg({ port: 1 }); mailer._reset(); r = await mailer.test("", "x"); ok("a closed port says so in words", !r.ok && /listening|answer/.test(r.hint), JSON.stringify(r)); cfg();
+  const before = srv.messages.length; cfg({ host: "169.254.169.254" }); mailer._reset(); r = await mailer.toUser("notice", "a@b.co", "s", "t");
+  ok("a mail server on a link-local address (cloud metadata) is never contacted", !r.ok && /never used|private|link-local/i.test(r.error) && srv.messages.length === before, JSON.stringify(r)); cfg();
+  const att = srv.attempts.auth; cfg({ username: "" }); mailer._reset(); r = await mailer.toUser("notice", "a@b.co", "s", "t");
+  ok("without a user name no log-in is tried (and this server then refuses the mail)", !r.ok && srv.attempts.auth === att); cfg(); mailer._reset();
+
+  console.log("\n-- limits --");
+  let sent = 0; for (let i = 0; i < 8; i++) if (await mailer.toOwner("flooder", "s", "t")) sent++;
+  ok("a plugin may send 6 mails an hour to the owner, no more", sent === 6, sent);
+  let toOne = 0; for (let i = 0; i < 8; i++) if ((await mailer.toUser("reset", "same@example.org", "s", "t")).ok) toOne++;
+  ok("one address gets at most 5 sign-in mails an hour", toOne === 5, toOne);
+  ok("the refusal says why", /Too many/.test((await mailer.toUser("reset", "same@example.org", "s", "t")).error));
+  mailer._reset(); cfg(); let tests = 0; for (let i = 0; i < 12; i++) if ((await mailer.test("", "x")).ok) tests++; ok("ten test messages an hour", tests === 10, tests);
+  mailer._reset(); set({}); ok("switched off: owner mail is not sent and says false", (await mailer.toOwner("x", "s", "t")) === false && !(await mailer.toUser("reset", "a@b.co", "s", "t")).ok);
+  mailer._reset(); cfg({ notify: "" }); ok("no owner address: sign-in mail still works, owner mail does not", !mailer.configured() && mailer.canSend() && (await mailer.toUser("notice", "a@b.co", "s", "t")).ok && (await mailer.toOwner("x", "s", "t")) === false);
+  await srv.stop();
+
+  console.log("\n-- encrypted connections (a real TLS handshake with a throw-away certificate) --");
+  const cert = smtp.tlsCert();
+  if (!cert) ok("skipped: the openssl program is not available here", true);
+  else {
+    const tcfg = (port, o) => set(Object.assign({ enabled: true, host: "127.0.0.1", port, username: "mailer", fromAddress: "noreply@example.org", notify: "owner@example.org" }, o)); secrets.update({ smtpPassword: "p4ss-word-xyz" });
+    const imp = await smtp.start({ user: "mailer", pass: "p4ss-word-xyz", tls: cert, mode: "implicit" });
+    tcfg(imp.port, { security: "tls" }); mailer._reset(); r = await mailer.toUser("notice", "a@b.co", "s", "t");
+    ok("SSL/TLS from the start: a certificate nobody vouches for is refused, with a hint", !r.ok && imp.messages.length === 0 && /certificate/.test(r.hint), JSON.stringify(r));
+    tcfg(imp.port, { security: "tls", selfSigned: true }); mailer._reset(); r = await mailer.toUser("notice", "a@b.co", "s", "t");
+    ok("with \"do not check the certificate\" the same server works, and the connection really was encrypted", r.ok && imp.messages.length === 1 && imp.attempts.tls >= 1 && imp.attempts.plain === 0, JSON.stringify(r));
+    await imp.stop();
+    const st = await smtp.start({ user: "mailer", pass: "p4ss-word-xyz", tls: cert, mode: "starttls" });
+    tcfg(st.port, { security: "starttls" }); mailer._reset(); r = await mailer.toUser("notice", "a@b.co", "s", "t");
+    ok("STARTTLS: an unknown certificate is refused too, and nothing is sent in the clear", !r.ok && st.messages.length === 0 && /certificate/.test(r.hint), JSON.stringify(r));
+    tcfg(st.port, { security: "starttls", selfSigned: true }); mailer._reset(); r = await mailer.toUser("notice", "a@b.co", "s", "t");
+    ok("STARTTLS with the box ticked: upgraded to TLS, logged in over it, delivered", r.ok && st.messages.length === 1 && st.attempts.tls >= 1 && st.messages[0].user === "mailer", JSON.stringify(r));
+    tcfg(st.port, { security: "none" }); mailer._reset(); r = await mailer.toUser("notice", "a@b.co", "s", "t");
+    ok("\"None\" never starts encryption (a plain connection to the same server)", r.ok && st.messages.length === 2 && st.attempts.plain >= 1);
+    await st.stop();
+    const plain = await smtp.start({ user: "mailer", pass: "p4ss-word-xyz" });
+    tcfg(plain.port, { security: "starttls" }); mailer._reset(); r = await mailer.toUser("notice", "a@b.co", "s", "t");
+    ok("STARTTLS against a server that does not offer it fails instead of sending the password in the clear", !r.ok && plain.messages.length === 0 && plain.attempts.auth === 0, JSON.stringify(r));
+    tcfg(plain.port, { security: "tls" }); mailer._reset(); r = await mailer.toUser("notice", "a@b.co", "s", "t");
+    ok("SSL/TLS against a plain port fails with the hint about port and security", !r.ok && plain.messages.length === 0 && plain.attempts.auth === 0, JSON.stringify(r));
+    await plain.stop();
+  }
+
+  console.log("\n-- email addresses and one-time links (userstore.js) --");
+  const a = S.addUser({ username: "frank", role: "author", email: "Frank@Example.org", by: "t" }), b = S.addUser({ username: "gina", role: "editor", by: "t" });
+  ok("a user can be created with an address; without one it is just absent", !a.error && a.user.email === "Frank@Example.org" && !b.error && b.user.email === undefined);
+  ok("addresses are unique, whatever the capitals", /already has/.test(S.addUser({ username: "hank", role: "author", email: "frank@example.ORG" }).error || ""));
+  ok("a bad address is refused", /does not look like/.test(S.addUser({ username: "ivy", role: "author", email: "nope" }).error || "") && S.checkEmail("", S.load()) === "" && S.checkEmail("a@b", S.load()) !== "");
+  ok("lookup by address ignores capitals", S.byEmail(S.load(), "FRANK@example.org").username === "frank" && S.byEmail(S.load(), "") === null);
+  ok("pub() shows the address but never a link hash", S.pub(S.byId(S.load(), a.user.id)).email === "Frank@Example.org");
+  const t1 = S.issueToken(a.user.id, "invite");
+  ok("an invitation link is the person's id, a dot and 48 hex characters", /^u_[0-9a-f]{10}\.[0-9a-f]{48}$/.test(t1));
+  ok("the file keeps only a hash of it", !rd(S.FILE()).includes(t1.split(".")[1]) && /"h": "[0-9a-f]{64}"/.test(rd(S.FILE())));
+  ok("it opens the right person, for the right purpose only", S.peekToken(t1, "invite").username === "frank" && S.peekToken(t1, "reset") === null);
+  ok("a changed character, a missing part or another person's id fails", S.peekToken(t1.slice(0, -1) + (t1.endsWith("0") ? "1" : "0"), "invite") === null && S.peekToken(t1.split(".")[1], "invite") === null && S.peekToken(b.user.id + "." + t1.split(".")[1], "invite") === null && S.peekToken("", "invite") === null && S.peekToken(null, "invite") === null);
+  ok("a reset link cannot be made for someone who has not finished setup", S.issueToken(a.user.id, "reset") === "");
+  const t2 = S.issueToken(a.user.id, "invite"); ok("a newer link replaces the older one", S.peekToken(t1, "invite") === null && S.peekToken(t2, "invite") !== null);
+  const realNow = Date.now; Date.now = () => realNow() + 8 * 24 * 3600e3; const late = S.peekToken(t2, "invite"); Date.now = realNow; ok("an invitation expires with the temporary password (7 days)", late === null);
+  S.edit(db => { S.byId(db, a.user.id).active = false; }); ok("a switched-off account's link is dead", S.peekToken(t2, "invite") === null); S.edit(db => { S.byId(db, a.user.id).active = true; });
+  const r1 = S.resetUser(a.user.id, "t"); ok("resetting a sign-in kills every link", !r1.error && S.peekToken(t2, "invite") === null);
+  const t3 = S.issueToken(a.user.id, "invite");
+  S.edit(db => { S.secretFor(S.byId(db, a.user.id)); }); const sec = S.byId(S.load(), a.user.id).pendingTotp;
+  const fin = S.finishEnroll(a.user.id, { password: "frank's long passphrase 1", code: authenticator.generate(sec) });
+  ok("finishing setup uses the link up", !fin.error && S.peekToken(t3, "invite") === null && !S.byId(S.load(), a.user.id).tokens.invite);
+  const rt = S.issueToken(a.user.id, "reset"); ok("an enrolled person can have a reset link, valid for an hour", /^u_/.test(rt) && S.peekToken(rt, "reset") && S.peekToken(rt, "invite") === null);
+  Date.now = () => realNow() + 61 * 60e3; const gone = S.peekToken(rt, "reset"); Date.now = realNow; ok("a reset link expires after 1 hour", gone === null);
+  const rt2 = S.issueToken(a.user.id, "reset"), svBefore = S.byId(S.load(), a.user.id).sv;
+  ok("a weak password is refused and the link stays usable", /at least 12/.test(S.resetPasswordByToken(rt2, "short").error) && S.peekToken(rt2, "reset") !== null);
+  ok("the current password is refused as the new one", /not used just now/.test(S.resetPasswordByToken(rt2, "frank's long passphrase 1").error));
+  ok("a wrong link is refused", /not valid/.test(S.resetPasswordByToken(rt2.slice(0, -1) + (rt2.endsWith("0") ? "1" : "0"), "another long passphrase 2").error));
+  const done = S.resetPasswordByToken(rt2, "frank's NEW long passphrase 2"), after = S.byId(S.load(), a.user.id);
+  ok("a good new password is set, other sessions end, the authenticator and recovery codes stay", !done.error && after.sv === svBefore + 1 && after.totp === sec && after.recovery.length === 8 && after.enrolled === true && require(APP + "/node_modules/bcryptjs").compareSync("frank's NEW long passphrase 2", after.hash));
+  ok("the link works once", S.peekToken(rt2, "reset") === null && /not valid/.test(S.resetPasswordByToken(rt2, "yet another long passphrase 3").error));
+  S.issueToken(a.user.id, "reset"); S.edit(db => { S.byId(db, a.user.id).email = "new@example.org"; S.byId(db, a.user.id).tokens = {}; });
+  ok("pub() never carries tokens", S.pub(S.byId(S.load(), a.user.id)).tokens === undefined);
+
+  console.log("\n-- the rest of the project --");
+  const bk = rd(APP + "/backup.js"), re = /const GENERATED = (\/.*\/);/.exec(bk);
+  const gen = re ? eval(re[1]) : null;
+  ok("backup.js never puts the mail password or the mail log in a backup, but keeps the settings", gen && gen.test("email-secrets.json") && gen.test("email-log.json") && !gen.test("email.json") && gen.test("offsite-secrets.json"));
+  ok("roles: Email is administrator-only and its address is known", roles.capFor("GET", "/email/") === "email" && roles.canDo("admin", "POST", "/email/save") && !roles.canDo("editor", "GET", "/email/") && !roles.canDo("author", "POST", "/email/test"));
+  const nav = require(APP + "/adminnav"); ok("the admin menu lists Email in the System group, for administrators only", nav.sidebar({ role: "admin", path: "/", extra: [], esc: s => s }).includes("/admin/email/") && !nav.sidebar({ role: "editor", path: "/", extra: [], esc: s => s }).includes("/admin/email/"));
+  ok(".env.example names the three settings and says Admin > Email is the other way", /SMTP_URL=/.test(rd(ROOT + "/app/.env.example")) && /Admin > Email/.test(rd(ROOT + "/app/.env.example")));
+  fs.rmSync(DATA, { recursive: true, force: true });
+  T.done();
+})().catch(e => { console.log("  CRASH  " + (e && e.stack || e)); process.exit(1); });

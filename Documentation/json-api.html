@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON API | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Public JSON API</h1>
+<p class="lead">Where: <strong>Admin &gt; API</strong> (a tile on the dashboard). Publishes your posts, pages, sections and search index as plain, versioned JSON files that another website or an app can read. It is <strong>read-only</strong> and <strong>off until you turn it on</strong>.</p>
+
+<h2>1. What it is</h2>
+<div class="card">
+<h3>How it works</h3>
+<p>VibePress writes files into <code>site/api/v1/</code> and Nginx hands them out like any other file. No visitor request reaches the VibePress program, so the API adds no load and has nothing to attack: there is no way to send or change anything through it. The files are rebuilt in the background: within seconds of saving, hiding or deleting a post, and within a minute of other changes.</p>
+</div>
+<div class="card">
+<h3>The addresses (version 1)</h3>
+<div class="scroll"><table>
+<thead><tr><th>Address</th><th>What it holds</th></tr></thead>
+<tbody>
+<tr><td><code>/api/v1/index.json</code></td><td>Start here: API version, site name and address, counts, every endpoint and the address templates.</td></tr>
+<tr><td><code>/api/v1/posts.json</code>, <code>posts-2.json</code>, ...</td><td>Public posts, newest first, 50 to a file. Each file has <code>page</code>, <code>pages</code>, <code>total</code>, <code>first</code>, <code>prev</code>, <code>next</code>, <code>last</code> and <code>items</code>.</td></tr>
+<tr><td><code>/api/v1/post/&lt;slug&gt;.json</code></td><td>One post: title, address, dates, excerpt, first picture, tags, categories, clean <code>html</code> and plain <code>text</code>.</td></tr>
+<tr><td><code>/api/v1/pages.json</code>, <code>pages-2.json</code>, ...</td><td>Pages made in Admin &gt; Pages, 50 to a file.</td></tr>
+<tr><td><code>/api/v1/page/&lt;section&gt;/&lt;slug&gt;.json</code></td><td>One page, with clean <code>html</code> and <code>text</code>. A top-level page uses the section name <code>root</code>.</td></tr>
+<tr><td><code>/api/v1/sections.json</code></td><td>The sections from Admin &gt; Sections.</td></tr>
+<tr><td><code>/api/v1/section/&lt;slug&gt;.json</code></td><td>One section: intro, picture, layout, what its page lists (<code>items</code>) and its pages made in the admin (<code>pages</code>).</td></tr>
+<tr><td><code>/api/v1/search.json</code></td><td>The search index: <code>url</code>, <code>title</code>, <code>kind</code> (page, post, app, pdf), <code>description</code>, <code>text</code>. Only while <strong>Site search</strong> is on.</td></tr>
+</tbody></table></div>
+</div>
+<div class="card alt">
+<h3>What never appears</h3>
+<ul>
+<li><strong>Drafts</strong>, scheduled posts that are not due yet, and posts shared only by a preview link. A post that stops being public has its file deleted.</li>
+<li>Pages that are not published, pages marked <code>noindex</code>, and pages in a section that was removed.</li>
+<li>Projects marked <code>"hidden": true</code> in their <code>meta.json</code>, and anything you list under <em>Left out of search</em> (also from the search file).</li>
+<li>Authors, preview tokens, comment settings and revision history: each file is built from a short list of allowed fields, so a field added to a post later is not published by accident.</li>
+<li>Scripts, styles, forms, frames and event handlers: the HTML is cleaned by the same rules as the site's own pages.</li>
+</ul>
+</div>
+
+<h2>2. Searching</h2>
+<p>The search file is a static index, like the one the site's own search page uses; searching happens in the reader's program, so no request ever asks your server a question. A minimal example for a web page (or any program that can fetch a URL):</p>
+<pre>const idx = await (await fetch("https://example.org/api/v1/search.json")).json();
+const words = "sourdough starter".toLowerCase().split(/\s+/);
+const hits = idx.docs.filter(d =&gt; words.every(w =&gt; (d.title + " " + d.text).toLowerCase().includes(w)));</pre>
+<p>The file can be large on a big site (it holds the text of every page, post and PDF); Nginx compresses it. If you only need titles, read <code>posts.json</code> and <code>pages.json</code> instead.</p>
+
+<h2>3. Use cases</h2>
+<div class="use"><strong>Use case: a separate front end.</strong> You want a fast single-page site in another framework. It reads <code>posts.json</code> for the home page and <code>post/&lt;slug&gt;.json</code> for each article, and shows the <code>html</code> as it is. You keep writing in VibePress.</div>
+<div class="use"><strong>Use case: a phone app.</strong> The app lists the section <code>tools</code> from <code>section/tools.json</code> and opens each tool's <code>url</code> in the browser.</div>
+<div class="use"><strong>Use case: a draft that must not leak.</strong> You write a post as a draft. It is in no file. You publish it: within seconds it appears. You change your mind and set it back to draft: within seconds its file is gone.</div>
+
+<h2>4. Step by step</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; API</strong>, set <em>Public JSON API</em> to <em>On</em> and press <strong>Save</strong>.</li>
+<li>The page shows the counts and links to the files once they are built.</li>
+<li>Open <code>/api/v1/index.json</code> in a browser and follow the links.</li>
+<li>For the search file, turn on <strong>Admin &gt; Search</strong> as well.</li>
+</ol>
+<p><strong>Nginx.</strong> The files work with the Nginx settings you already have. Updating with <code>update.sh</code> also rewrites the VibePress Nginx include file so <code>/api/v1/</code> is served with a 5-minute cache (<code>Cache-Control: public, max-age=300</code>) and <code>Access-Control-Allow-Origin: *</code>, so scripts on other websites can read it. If only your own site should read it, delete that one line in <code>app/data/nginx-plugins.conf</code> (the next update puts it back; edit <code>nginx/plugins.conf.template</code> too). Maintenance mode closes the API with the rest of the site.</p>
+
+<h2>5. Versions</h2>
+<p>The address contains the version. Inside <code>v1</code>, fields may be <strong>added</strong> but never renamed, removed or changed in meaning. A breaking change would be published as <code>v2</code> beside it, with <code>v1</code> kept for a while. Every file also carries <code>apiVersion</code>.</p>
+
+<h2>6. Limits</h2>
+<ul>
+<li>Up to 20,000 posts and 5,000 pages are published (the newest, or most recently changed); the Admin page says if more exist.</li>
+<li>Search file: up to 50,000 entries.</li>
+<li>Pictures in the HTML are the single stored picture, not the <code>srcset</code> sizes; tag and category lists are inside each post, there are no files per tag or category yet.</li>
+<li>Only content VibePress itself knows (posts, Admin pages, sections, the search index) is included. Apps and Links are not.</li>
+<li>It is not a query service: no filtering, no sorting options, no keys, no write access. Users and roles are not involved because nothing can be changed.</li>
+</ul>
+
+<h2>7. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>A folder that VibePress did not make already exists at <code>site/api/v1/</code></td><td>You or another program put files there. VibePress writes nothing and removes nothing; move them away and press Rebuild.</td></tr>
+<tr><td>Site search is off, so there is no search file</td><td>Turn on Admin &gt; Search.</td></tr>
+<tr><td>The search index has not been built yet</td><td>It is built in the background; the API picks it up within a minute.</td></tr>
+<tr><td>There are N public posts; only the newest 20000 are in the API</td><td>The limit above.</td></tr>
+</tbody></table></div>
+</main>
+<footer><div class="in">VibePress documentation &middot; Site search &middot; version 0.7.8 &middot; <a href="index.html">All documentation</a></div></footer>
+</body>
+</html>

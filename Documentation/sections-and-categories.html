@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sections and categories | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Sections and categories</h1>
+<p class="lead">New in 0.10.0. <strong>Sections</strong> are the main areas of your site (Games, 3D Things and Tools to begin with). You can now add your own, rename them, put them in any order and delete the ones you do not want. <strong>Categories</strong> are a short list you define for your blog: a post can have categories as well as tags, each category has its own page and its own RSS feed.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>A list of sections instead of three fixed ones</h3>
+<p>In <strong>Admin &gt; Sections</strong> every section has a name, a one-line intro, a picture, a card layout, the blog tags whose latest posts it shows, and a switch for its card on the home page. Games, 3D Things and Tools are in the list from the start and keep their addresses (<code>/games/</code>, <code>/other/</code>, <code>/tools/</code>).</p></div>
+<div class="card alt"><h3>Your existing site is not changed by updating</h3>
+<p>Nothing is moved or rewritten when you update. The settings file (<code>brand.json</code>) keeps its old shape, an object with the three names, and VibePress reads it exactly as before. It is written in the new list shape only the first time you press a button on the Sections page. No folder, project or page moves, because a section's key is its folder name.</p></div>
+<div class="card"><h3>Every part of the site reads the same list</h3>
+<p>The top menu editor offers each section, and its <em>standard menu</em> button lists them in order. The sitemap lists each section's page and its projects. The home page shows a card per section. Search settings get a choice per section, and pages made in <strong>Admin &gt; Pages</strong> and in content bundles can be published into any section. Social post suggestions list their projects too.</p></div>
+<div class="card alt"><h3>Categories on blog posts</h3>
+<p><strong>Admin &gt; Categories</strong> holds the list (a name, a key and an intro each). In the post editor you tick the ones that fit, up to five. A category has a page at <code>/blog/category/key</code> with the posts in it (in pages, like the blog), a link to its feed, and a place in the sitemap once it has a published post. The blog list shows a bar of categories that have posts, and each post shows its categories before its tags.</p></div>
+<div class="card"><h3>RSS per category</h3>
+<p>Each category has a feed at <code>/blog/category/key/rss.xml</code>, announced in the page's head so feed readers find it. It holds the newest 20 published posts of that category, never drafts or scheduled posts. Items in the main blog feed now also name their categories.</p></div>
+
+<div class="use"><strong>Use case: a photo area.</strong> Add a section called Photos. It gets a folder, a list page, a card on the home page and a link in the top menu in one step. Put a gallery in a folder inside it and it is listed within five minutes.</div>
+<div class="use"><strong>Use case: you never use 3D Things.</strong> Delete it. The card and the menu link go; the folder and everything in it stay on the server, and you can add it back later with the same key.</div>
+<div class="use"><strong>Use case: news and tips on one blog.</strong> Make two categories, News and Tips. Tick one on each post. Visitors can browse each, and subscribe to just one by its feed.</div>
+<div class="use"><strong>Use case: the Games page shows game posts.</strong> A section shows the latest posts that carry one of its tags, and also posts in a category with the same key as the section. Make a category with the key <code>games</code> and every post you tick it on appears on the Games page.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Sections</strong>. Scroll to <strong>Add a section</strong>.</li>
+<li>Type a name. Leave the key blank to build it from the name (it becomes the folder and the web address and cannot be changed later). Choose a layout and picture if you like.</li>
+<li>Leave <em>Add it to the top menu</em> and <em>Show a card on the home page</em> ticked, or untick them.</li>
+<li>Press <strong>Add the section</strong>. Use <strong>Up</strong> and <strong>Down</strong> under any section to reorder; the home page cards follow.</li>
+<li>To rename a section, change its name and press its own <strong>Save</strong>. Menu and footer links that still carry the old name follow it.</li>
+<li>To delete one, press <strong>Delete</strong> under it and confirm on the next page.</li>
+<li>For categories, open <strong>Admin &gt; Categories</strong>, add a few, then tick them in the post editor.</li>
+</ol>
+
+<h2>3. How it behaves</h2>
+<ul>
+<li><strong>The key is the folder.</strong> A section's key cannot be changed after it is made; rename the section (its name) instead. A category's key is stored in your posts, so it is fixed too; its name and intro can change at any time.</li>
+<li><strong>Names that are not allowed as a key</strong> are the ones the site already uses (for example <code>blog</code>, <code>apps</code>, <code>links</code>, <code>shared</code>, <code>uploads</code>, <code>search</code>, <code>admin</code>), a name that is already a section, a top-level page already at that address, or a plain file of that name. Letters, numbers and single dashes only, up to 40 characters. Other characters are turned into dashes.</li>
+<li><strong>Deleting never deletes your work.</strong> VibePress removes the section from the list, the home page, the menu and footer links, the sitemap and the search settings, and removes only files it generated (<code>projects.json</code>, a list page that carries VibePress's mark, a picture it uploaded), plus the folder if that leaves it empty. A game or tool still in the folder can still be opened by its address. A list page you wrote by hand is never touched.</li>
+<li><strong>A section that holds pages</strong> made in Admin &gt; Pages cannot be deleted until those pages are moved or deleted.</li>
+<li><strong>Deleting a category</strong> only takes it out of the list. No post file is changed: the post stops showing it, and shows it again if you add the same key back. The category page and feed give &quot;not found&quot; while it is gone.</li>
+<li><strong>Adopting a folder.</strong> If you add a section whose key is a folder that already exists, the folder is used as it is.</li>
+<li><strong>The home page card</strong> of a section follows its name, intro and picture whenever you save the section. If you edit a card's wording by hand in <code>brand.json</code>, the next save of that section replaces it.</li>
+<li><strong>Search</strong> finds a post by its category name too. The list page of a new section shows the search box by default, like the first three.</li>
+</ul>
+
+<h2>4. Limits</h2>
+<ul>
+<li>Up to 30 sections, 50 categories, and up to 5 categories on a post. The top menu holds up to 20 links (it was 12).</li>
+<li>Adding a section puts it in the top menu when you leave the box ticked and the menu has room (20 links). Reordering sections does not reorder the menu; use the menu editor for that.</li>
+<li>The sitemap and search index follow a change at once from the Sections and Categories pages; a project you upload by hand appears in them within about 5 minutes.</li>
+<li>The WordPress import still turns WordPress categories into tags, as decided when it was built; it does not create categories. Content bundles can put a post in categories that already exist but never create one (they warn and leave the category out).</li>
+<li>A section's key cannot be changed from the admin. To change it, add a new section and move the folder's contents by hand.</li>
+<li>Apps and Blog are not sections: they keep their fixed addresses and only their home page cards can be edited.</li>
+</ul>
+
+<h2>5. Messages you may see</h2>
+<ul>
+<li><strong>&quot;That is a name the site already uses. Choose another key.&quot;</strong> The key is one of the site's own addresses. Pick another.</li>
+<li><strong>&quot;A page already lives at /name/.&quot;</strong> A top-level page has that address.</li>
+<li><strong>&quot;N pages are published in this section.&quot;</strong> Move or delete them in Admin &gt; Pages, then delete the section.</li>
+<li><strong>&quot;Some categories do not exist on this site and were left out.&quot;</strong> A content bundle named a category you have not made. Add it in Admin &gt; Categories first.</li>
+</ul>
+</main>
+</body>
+</html>

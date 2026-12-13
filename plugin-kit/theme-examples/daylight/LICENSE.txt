@@ -1,0 +1,4 @@
+This theme is licensed under the GNU Affero General Public License, version 3 or (at your option) any later version (AGPL-3.0-or-later), the same licence as VibePress.
+The full text is in LICENSE.txt at the top of the VibePress package and at https://www.gnu.org/licenses/agpl-3.0.html
+
+The font named in brand.json is loaded from Google Fonts when the theme is in use and has its own licence (SIL Open Font License).

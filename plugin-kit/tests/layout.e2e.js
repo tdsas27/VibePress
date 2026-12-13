@@ -138,7 +138,8 @@ with p.sync_playwright() as pw:
         route.fulfill(status=200, content_type="text/html", body="<html><body>saved</body></html>")
     pg.route("http://test.local/**", h2); pg.goto("http://test.local/sections")
     res["sec_nested"] = pg.evaluate("document.querySelectorAll('form form').length")
-    res["sec_forms"] = pg.evaluate("[...document.querySelectorAll('form')].map(f => [f.getAttribute('action'), f.enctype, f.querySelectorAll('[name=_csrf]').length, f.querySelectorAll('input[type=file]').length, f.querySelector('[name=key]').value])")
+    res["sec_forms"] = pg.evaluate("[...document.querySelectorAll('form[action=\"/admin/sections/save\"]')].map(f => [f.getAttribute('action'), f.enctype, f.querySelectorAll('[name=_csrf]').length, f.querySelectorAll('input[type=file]').length, f.querySelector('[name=key]').value])")
+    res["sec_other_forms"] = pg.evaluate("[...document.querySelectorAll('form:not([action=\"/admin/sections/save\"])')].map(f => [f.getAttribute('action'), f.querySelectorAll('[name=_csrf]').length, f.querySelectorAll('input[type=file]').length])")
     pg.set_input_files("#cat-tools input[type=file]", {"name": "a.png", "mimeType": "image/png", "buffer": open(cfg["png"], "rb").read()})
     pg.fill("#cat-tools input[name=title]", "Gadgets")
     pg.click("#cat-tools button:text-is('Save Tools')")
@@ -182,8 +183,9 @@ print(json.dumps(res))`;
   ok("with banner pictures the section picture spans the page width", o.sec_banner_img && o.sec_banner_img[0] > 600 && near(o.sec_banner_img[0], o.sec_banner_img[1] - 40, 45), JSON.stringify(o.sec_banner_img));
   console.log("\n-- Admin > Sections forms (what each button really submits) --");
   ok("no form is nested inside another", o.sec_nested === 0);
-  ok("five separate multipart forms, each with one CSRF token, one file input and its own category key", o.sec_forms && o.sec_forms.length === 5 && o.sec_forms.every(f => f[0] === "/admin/sections/save" && f[1] === "multipart/form-data" && f[2] === 1 && f[3] === 1) && JSON.stringify(o.sec_forms.map(f => f[4])) === JSON.stringify(["games", "other", "tools", "apps", "blog"]), JSON.stringify(o.sec_forms));
+  ok("five separate multipart Save forms (three sections, Apps, Blog), each with one CSRF token, one file input and its own category key", o.sec_forms && o.sec_forms.length === 5 && o.sec_forms.every(f => f[0] === "/admin/sections/save" && f[1] === "multipart/form-data" && f[2] === 1 && f[3] === 1) && JSON.stringify(o.sec_forms.map(f => f[4])) === JSON.stringify(["games", "other", "tools", "apps", "blog"]), JSON.stringify(o.sec_forms));
   const q = (o.sec_requests || [])[0] || {}, qb = String(q.body || "");
+  ok("the add form and every Up and Down button are their own forms with one token each (only Add has a file input)", (o.sec_other_forms || []).length >= 5 && o.sec_other_forms.every(f => f[1] === 1 && (f[0] === "/admin/sections/add" ? f[2] === 1 : f[2] === 0)) && o.sec_other_forms.some(f => f[0] === "/admin/sections/add") && o.sec_other_forms.some(f => f[0] === "/admin/sections/move"), JSON.stringify(o.sec_other_forms));
   ok("pressing Save Tools sends exactly one request, to /admin/sections/save", (o.sec_requests || []).length === 1 && /\/admin\/sections\/save$/.test(q.url || ""), JSON.stringify(o.sec_requests).slice(0, 200));
   ok("...carrying key=tools only, the new name, the picture and a single token", /name="key"\r\n\r\ntools/.test(qb) && !/\r\n\r\ngames\r\n/.test(qb) && /name="title"\r\n\r\nGadgets/.test(qb) && /filename="a\.png"/.test(qb) && (qb.match(/name="_csrf"/g) || []).length === 1, qb.slice(0, 300));
   if (process.env.VP_SHOTS) console.log("\nScreenshots in " + OUT);

@@ -1,0 +1,10 @@
+{
+  "id": "daylight",
+  "name": "Daylight",
+  "version": "1.0.0",
+  "author": "VibePress",
+  "description": "A bright, clean light theme with a plain sans-serif font, wide pages and underlined menu.",
+  "license": "AGPL-3.0-or-later",
+  "vibepress": "0.21.0",
+  "homepage": "https://vibepress.tiedyesasquatch.online"
+}

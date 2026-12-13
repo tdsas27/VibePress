@@ -1,6 +1,6 @@
 /* Social post creator: write once, get ready-to-post text for each network (with limits, hashtags, tracked links, share buttons) and a downloadable share card image. */
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), express = require("express");
-const store = require("./store"), UI = require("./ui");
+const store = require("./store"), UI = require("./ui"), postindex = require("./postindex"), blocks = require("./blocks");
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf, SITE_URL }) => {
   const SITE = process.env.SITE_DIR || "/var/www/vibepress/site", FILE = "social.json", all = () => store.read(FILE), enc = encodeURIComponent;
@@ -34,12 +34,12 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, SITE_URL }) => {
   const readJson = f => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
   const plain = md => String(md || "").replace(/[#*_`>\[\]()!~-]/g, "").replace(/\s+/g, " ").trim();
   const sources = () => {                                           // things on the site you can post about
-    const out = [], secDir = { games: "/games/", other: "/other/", tools: "/tools/", root: "/" };
-    try { fs.readdirSync(path.join(__dirname, "data", "posts")).filter(f => f.endsWith(".json")).forEach(f => { const p = readJson(path.join(__dirname, "data", "posts", f));
-      if (p && p.status === "published") out.push({ key: "blog:" + p.slug, label: "Blog: " + p.title, title: p.title, message: "New post: " + p.title + ". " + plain(p.body).slice(0, 110), link: SITE_URL + "/blog/" + p.slug, tags: (p.tags || []).join(",") }); }); } catch {}
+    const out = [], SECS = require("./brand").sections(), secDir = Object.assign({ root: "/" }, ...SECS.map(x => ({ [x.slug]: "/" + x.slug + "/" })));
+    try { postindex.forDir(postindex.postsDir()).live().forEach(p => {
+      out.push({ key: "blog:" + p.slug, label: "Blog: " + p.title, title: p.title, message: "New post: " + p.title + ". " + plain(blocks.text(p.body)).slice(0, 110), link: SITE_URL + "/blog/" + p.slug, tags: (p.tags || []).join(",") }); }); } catch {}
     store.read("apps.json").forEach(a => out.push({ key: "app:" + a.slug, label: "App: " + a.name, title: a.name, message: a.name + ": " + (a.tagline || ""), link: SITE_URL + "/apps/" + a.slug, tags: "apps" }));
-    ["games", "other", "tools"].forEach(s => ((readJson(path.join(SITE, s, "projects.json")) || {}).items || []).forEach(i =>
-      out.push({ key: s + ":" + i.href, label: ({ games: "Game", other: "3D", tools: "Tool" })[s] + ": " + i.title, title: i.title, message: i.title + ": " + (i.description || ""), link: SITE_URL + i.href, tags: s === "games" ? "indiegame,gamedev" : "" })));
+    SECS.map(x => x.slug).forEach(s => ((readJson(path.join(SITE, s, "projects.json")) || {}).items || []).forEach(i =>
+      out.push({ key: s + ":" + i.href, label: ({ games: "Game", other: "3D", tools: "Tool" }[s] || SECS.find(x => x.slug === s).title) + ": " + i.title, title: i.title, message: i.title + ": " + (i.description || ""), link: SITE_URL + i.href, tags: s === "games" ? "indiegame,gamedev" : "" })));
     store.read("pages.json").filter(p => p.status === "published").forEach(p => out.push({ key: "page:" + p.id, label: "Page: " + p.title, title: p.title, message: p.title + ": " + (p.description || ""), link: SITE_URL + (secDir[p.section] || "/") + p.slug + "/", tags: "" }));
     return out;
   };
@@ -56,17 +56,17 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, SITE_URL }) => {
 <label>Hashtags (separate with commas or spaces)<input name="tags" value="${esc(st.tags || "")}" maxlength="200"></label>
 <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="utm" value="1" style="width:auto"${st.utm !== false ? " checked" : ""}> Tag each link so the Traffic page shows which network sent visitors</label>
 <div><button>Preview posts</button> <button formaction="/admin/social/save" class="danger" style="background:var(--green)!important">Save draft</button></div></form>
-${results ? `<h3 class="cat">Ready to post</h3>${results.map(r => `<div class="card" style="--c:${r.over ? "var(--red)" : "var(--blue)"};margin:1rem 0"><div class="row" style="border:0;padding:0"><strong>${esc(r.p.n)}</strong><span class="meta"${r.over ? ' style="color:var(--red)"' : ""}>${r.count} of ${r.p.limit}</span>${r.posted ? '<span class="badge" style="background:var(--green)">posted</span>' : ""}</div>
+${results ? `<h2 class="cat">Ready to post</h2>${results.map(r => `<div class="card" style="--c:${r.over ? "var(--red)" : "var(--blue)"};margin:1rem 0"><div class="row" style="border:0;padding:0"><strong>${esc(r.p.n)}</strong><span class="meta"${r.over ? ' style="color:var(--red)"' : ""}>${r.count} of ${r.p.limit}</span>${r.posted ? '<span class="badge" style="background:var(--green)">posted</span>' : ""}</div>
 <textarea id="t-${r.p.k}" class="snip" readonly rows="${Math.min(10, Math.max(3, Math.ceil(r.full.length / 60) + 1))}" style="width:100%">${esc(r.full)}</textarea>
 <p><button type="button" data-copy-target="t-${r.p.k}">Copy</button> ${r.intent ? `<a class="btn" style="--c:var(--blue)" href="${esc(r.intent)}" target="_blank" rel="noopener noreferrer">Open in ${esc(r.p.n)}</a>` : ""}
 ${st.id ? `<form class="inline" method="post" action="/admin/social/mark">${hidden(req)}<input type="hidden" name="id" value="${esc(st.id)}"><input type="hidden" name="k" value="${r.p.k}"><button>${r.posted ? "Unmark posted" : "Mark as posted"}</button></form>` : ""}</p>${r.p.note ? `<p class="meta">${esc(r.p.note)}</p>` : ""}${r.p.title && r.url ? `<p class="meta">Link to add: ${esc(r.url)}</p>` : ""}</div>`).join("")}` : ""}
-<h3 class="cat">Share card image</h3>
+<h2 class="cat">Share card image</h2>
 <p class="meta">Make a picture for Instagram, stories, or any post. It is drawn in your browser and downloads as a PNG.</p>
 <div class="row"><label>Size<select id="sc-size"><option value="1200x630">Wide (links, X, Facebook)</option><option value="1080x1080">Square (Instagram)</option><option value="1080x1920">Tall (stories)</option></select></label>
 <label>Picture<select id="sc-art"><option value="/shared/img/logo.webp">Logo</option><option value="/shared/img/games.webp">Games art</option><option value="/shared/img/3d.webp">3D art</option><option value="/shared/img/tools.webp">Tools art</option><option value="/shared/img/apps.webp">Apps art</option><option value="/shared/img/blog.webp">Blog art</option></select></label></div>
 <div class="row"><label>Card title<input id="sc-title" value="${esc(st.title || "")}" maxlength="90"></label><label>Small line<input id="sc-sub" value="${esc(st.sub || "")}" maxlength="90" placeholder="${esc(require("./brand").name)}"></label><button type="button" id="sc-dl">Download PNG</button></div>
 <canvas id="sc-canvas" width="1200" height="630" style="max-width:100%;height:auto;border-radius:1rem;border:2px solid #3b3463"></canvas>
-<h3 class="cat">Saved drafts</h3>${saved.map(s => `<div class="row"><strong>${esc(s.title || s.message.slice(0, 40))}</strong><span class="meta">${new Date(s.created).toLocaleDateString("en-US", { dateStyle: "medium" })}${Object.keys(s.posted || {}).filter(k => s.posted[k]).length ? " | posted: " + Object.keys(s.posted).filter(k => s.posted[k]).join(", ") : ""}</span><a href="/admin/social/?load=${esc(s.id)}">Open</a><form class="inline" method="post" action="/admin/social/delete">${hidden(req)}<input type="hidden" name="id" value="${esc(s.id)}"><button class="danger">Delete</button></form></div>`).join("") || '<p class="note">No saved drafts yet.</p>'}
+<h2 class="cat">Saved drafts</h2>${saved.map(s => `<div class="row"><strong>${esc(s.title || s.message.slice(0, 40))}</strong><span class="meta">${new Date(s.created).toLocaleDateString("en-US", { dateStyle: "medium" })}${Object.keys(s.posted || {}).filter(k => s.posted[k]).length ? " | posted: " + Object.keys(s.posted).filter(k => s.posted[k]).join(", ") : ""}</span><a href="/admin/social/?load=${esc(s.id)}">Open</a><form class="inline" method="post" action="/admin/social/delete">${hidden(req)}<input type="hidden" name="id" value="${esc(s.id)}"><button class="danger">Delete</button></form></div>`).join("") || '<p class="note">No saved drafts yet.</p>'}
 <script src="/shared/admin-copy.js"></script><script src="/shared/social-card.js"></script>`, { head: UI });
   };
   const results = (st, id) => {

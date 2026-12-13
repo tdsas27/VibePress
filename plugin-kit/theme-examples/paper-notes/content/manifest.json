@@ -1,0 +1,32 @@
+{
+  "vibepress_bundle": 1,
+  "bundle_id": "paper-notes-sample",
+  "title": "Paper Notes sample content",
+  "generator": "VibePress theme Paper Notes 1.0.0",
+  "notes": "A short welcome post and an About page to see the theme with real text. Add only what you want.",
+  "items": [
+    {
+      "id": "welcome",
+      "type": "post",
+      "title": "Welcome to the notebook",
+      "slug": "welcome-to-the-notebook",
+      "tags": [
+        "welcome"
+      ],
+      "status": "published",
+      "format": "markdown",
+      "body": "This is a sample post that came with the **Paper Notes** theme.\n\nIt is here so you can see how headings, paragraphs and lists look with a narrow page and a serif font.\n\n## A list\n\n- Write something small\n- Keep what you like\n- Delete the rest\n\nYou can remove this post any time in Admin > Blog."
+    },
+    {
+      "id": "about",
+      "type": "page",
+      "title": "About this notebook",
+      "slug": "about-this-notebook",
+      "destination": "root",
+      "status": "published",
+      "format": "markdown",
+      "description": "A sample About page.",
+      "body": "# About this notebook\n\nThis page is sample text from the **Paper Notes** theme. Replace it with a few words about you and your site.\n"
+    }
+  ]
+}

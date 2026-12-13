@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reusable blocks | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Reusable blocks</h1>
+<p class="lead">New in 0.17.0. Admin &gt; Blocks. For administrators and editors. <strong>Use case:</strong> the same address, call to action, sign-up form or notice appears on many pages and you want to change it in one place.</p>
+<p>A block is a piece of text you write once and use on many pages: an address, a call to action, a sign-up form, a notice. You put its <strong>tag</strong> where you want it. Change the block and every page and post that uses it changes.</p>
+
+<h2>Make a block</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Blocks</strong> and choose <strong>New block</strong>.</li>
+<li>Give it a <strong>title</strong> (only you see it) and a <strong>name</strong>. The name is what the tag uses: letters, numbers and dashes. It is made from the title if you leave it empty, and it cannot be changed later. To rename, make a new block and delete the old one.</li>
+<li>Choose the <strong>format</strong>, Markdown (like a post) or HTML, write the text and save.</li>
+</ol>
+<p>The Blocks list shows each block's tag with a <strong>Copy tag</strong> button, how many pages and posts use it, and a search box that looks in names, titles and text. Up to 200 blocks, 100,000 characters each.</p>
+
+<h2>Use a block</h2>
+<p>Write the tag: <code>{{block:signup}}</code>. It works in:</p>
+<ul>
+<li><strong>Blog posts</strong>: type the tag, or use <em>Reusable block &rarr; Insert at the cursor</em> under the text box.</li>
+<li><strong>Pages</strong> (Admin &gt; Pages), Markdown or HTML: the visual editor has <em>Reusable blocks</em> in its side panel, in both the Visual and the HTML view; or type the tag.</li>
+</ul>
+<p>A tag on a line of its own (or alone in a paragraph) brings in the whole block, with its paragraphs. A tag inside a sentence brings in the block's words without a paragraph of their own: <code>Call {{block:phone}} today.</code> Spaces inside the braces do not matter. To show a tag as text, put a backslash in front: <code>\{{block:signup}}</code>.</p>
+<p>A tag that names a block that does not exist shows nothing to visitors. The Blocks page lists those tags, with a link to make the block.</p>
+
+<h2>Editing a block changes every page that uses it</h2>
+<ul>
+<li><strong>Posts</strong> are drawn when a visitor asks, so they show the new text at once. List excerpts and the RSS feed follow too.</li>
+<li><strong>Pages from Admin &gt; Pages</strong> are saved as files. When you save, restore or delete a block, VibePress writes again exactly the published pages that use it (also through another block), then tells you how many pages and posts follow. Draft pages are left alone.</li>
+<li>The page editor always gets a page as you wrote it, with tags, never the block's text, so saving a page never copies a block into it.</li>
+</ul>
+<p>After restoring a <em>data</em> backup, use <em>Pages &gt; Rebuild all pages</em> as you do for every data restore: it puts the blocks into the page files again.</p>
+
+<h2>Blocks inside blocks</h2>
+<p>A block may use other blocks, up to 5 levels. A save that would make a loop (a uses b uses a) or go deeper is refused, and the message names the loop. If a loop ever gets in some other way, a block that is already being drawn is left out. One page can pull in at most 300 blocks.</p>
+
+<h2>HTML blocks and safety</h2>
+<p>In a <strong>post or Markdown page</strong>, an HTML block goes through the same cleaner as the post, so it can never bring in a script, a style or an event handler. In an <strong>HTML page</strong>, which an editor or administrator already writes as raw HTML, an HTML block is inserted as written. Authors can put tags in their posts but cannot edit blocks. The preview on the edit page takes out scripts and styles.</p>
+
+<h2>History, search, backup</h2>
+<ul>
+<li><strong>Versions:</strong> every save keeps the text it replaces (title, text, format). <em>History</em> compares versions and restores one in a click; a restore can itself be undone and reaches every page that uses the block. Deleting a block deletes its history. The size limits are the same as for posts (see <a href="revision-history.html">Revision history</a>).</li>
+<li><strong>Search:</strong> site search indexes a block's words as part of each page or post that uses it, and is refreshed when a block changes. The JSON API, the link check (a broken link inside a block is reported on the pages that show it) and the unused-picture report (a picture in a block counts as used) see the finished text too.</li>
+<li><strong>Backup:</strong> <code>blocks.json</code> is in the data folder, so every data backup holds it and a restore puts it back. The export has each block as a file in <code>blocks/</code>.</li>
+<li><strong>Audit log:</strong> every change is filed under <em>Reusable blocks</em> (see <a href="audit-log.html">Audit log</a>).</li>
+</ul>
+
+<h2>Limits</h2>
+<ul>
+<li>Content bundles cannot create or use blocks.</li>
+<li>A tag inside a Markdown code block is still replaced; write <code>\{{block:name}}</code> to show it.</li>
+<li>A block has no draft state: once saved it is live wherever it is used.</li>
+</ul>
+</main>
+</body>
+</html>

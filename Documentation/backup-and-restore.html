@@ -24,7 +24,7 @@
 </tbody></table></div>
 <p>Two extras can be added to the first three kinds with a choice on the same page:</p>
 <ul>
-<li><strong>Admin login file</strong> (<code>-login</code> in the name): your password hash and two-step secret. Off by default.</li>
+<li><strong>Admin login file</strong> (<code>-login</code> in the name): your password hash and two-step secret. Off by default. Since 0.14.0 it holds every user's hash and secret.</li>
 <li><strong>Plugin private files</strong> (<code>-pfiles</code> in the name): the files you uploaded under Plugins &gt; Files, such as shop downloads. Off by default.</li>
 </ul>
 <p>A name looks like <code>tds-full-login-pfiles-20261121-0635.tar.gz</code>: kind, the extras that were chosen, then the date and time (UTC). The saved-backups list also spells out what is inside each file, so you do not have to read the name.</p>
@@ -36,7 +36,7 @@
 <thead><tr><th>Item</th><th>What it covers</th><th>Data only</th><th>Entire site</th><th>Everything</th></tr></thead>
 <tbody>
 <tr><td><strong>Saved look</strong><br><code>brand.json</code></td><td>Site name, tagline, colours, font, menu, section names, layout, footer, home cards, support page, 404 page, banner</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td></tr>
-<tr><td><strong>Data</strong><br>the app's <code>data/</code> folder</td><td>Blog posts, links, feedback, apps list, pages, SEO and footer settings, firewall rules, image list, installed plugins and their data</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td></tr>
+<tr><td><strong>Data</strong><br>the app's <code>data/</code> folder</td><td>Blog posts, links, feedback, apps list, pages, SEO and footer settings, firewall rules, redirect rules, image list, installed plugins and their data</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td></tr>
 <tr><td><strong>Site files</strong><br>the <code>site/</code> folder</td><td>Uploaded pictures (blog images, section pictures), your games, 3D things and tools pages, the built pages and plugin pages</td><td class="no">no</td><td class="yes">yes</td><td class="yes">yes</td></tr>
 <tr><td><strong>App download files</strong></td><td>The files people download from your Apps page (can be large)</td><td class="no">no</td><td class="no">no</td><td class="yes">yes</td></tr>
 <tr><td><strong>Admin login file</strong></td><td>Password hash and two-step secret</td><td colspan="3">only if you choose it</td></tr>
@@ -138,7 +138,7 @@
 <li><strong>Upload limit.</strong> The upload form accepts files up to 1 GB.</li>
 <li><strong>Restore does not delete.</strong> It overwrites files that are in the backup and leaves everything else. Restoring onto a server that has other content mixes the two.</li>
 <li><strong>Automatic backups</strong> are Data only and the newest 7 are kept. Your own backups and <code>prerestore-</code> copies stay until you delete them.</li>
-<li><strong>Update copies.</strong> <code>update.sh</code> also saves its own <code>before-update-...tar.gz</code> in the same folder before each update. It includes the <code>.env</code> file, and it is in a different layout, so the Backup page lists it but cannot restore it. To use one, unpack it by hand on the server: <code>sudo tar xzf before-update-YYYYMMDD-HHMM.tar.gz -C /var/www/vibepress</code>.</li>
+<li><strong>Update copies.</strong> <code>update.sh</code> also saves its own <code>before-update-...tar.gz</code> in the same folder before each update. From 0.9.0 it holds the program files and templates as well, and it includes the <code>.env</code> file. It is in a different layout, so the Backup page lists it but cannot restore it. Use <code>sudo bash update.sh --rollback</code> from a release folder (see <a href="automatic-updates.html">Automatic updates and rollback</a>), or unpack it by hand on the server: <code>sudo tar xzf before-update-YYYYMMDD-HHMMSS.tar.gz -C /var/www/vibepress</code>.</li>
 <li><strong>By hand.</strong> <code>docs/CHEATSHEET.md</code> has a one-line <code>tar</code> command that also saves the <code>.env</code> file, which Admin &gt; Backup never does.</li>
 </ul>
 

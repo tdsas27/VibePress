@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docker image and Debian | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Docker image and Debian</h1>
+<p class="lead">New in 0.23.0. VibePress can now run from a container image (Debian 12 inside, Node.js 22, Nginx) and the installer works on Debian 12 and 13 as well as Ubuntu 22.04 and 24.04. You still need a computer that is always on and reachable: a container removes the setup, not the host.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>The container image</h3>
+<p>The <code>Dockerfile</code> builds one image for <code>linux/amd64</code> and <code>linux/arm64</code>. It holds the program only. Inside run Nginx (the same site settings a server install uses), the VibePress app (as an ordinary user, never root) and a small watcher that reloads Nginx when the Firewall, Maintenance or Redirects pages change a rule. HTTPS is not inside: a proxy in front provides it (section 3).</p></div>
+<div class="card alt"><h3>Five volumes keep what is yours</h3>
+<p><code>vp-data</code> (accounts, posts, settings, plugin data, audit log), <code>vp-site</code> (pages, uploads, downloads), <code>vp-state</code> (<code>brand.json</code>, the secret key and the admin address), <code>vp-backups</code> (backups made in Admin &gt; Backup and the safety copies made before an upgrade) and <code>vp-logs</code> (the Nginx access log that Traffic and Firewall read). Replace or delete the container and these stay.</p></div>
+<div class="card"><h3>Debian support in install.sh and update.sh</h3>
+<p>Debian 12 and 13 are accepted (other Debian or Ubuntu based systems continue with a warning). The installer installs <code>curl</code> first if it is missing, asks apt which Node.js it would install before installing it (Debian 12 offers 18, which is too old, so Node.js 22 comes from the signed NodeSource repository as on Ubuntu), and no longer needs <code>sudo</code>: log in as root and it creates a service user called <code>vibepress</code> (change the name with <code>VP_RUN_USER</code>). The app never runs as root. <code>update.sh</code> works the same way.</p></div>
+<div class="card alt"><h3>Backup, upgrade and go back</h3>
+<p>Admin &gt; Backup works unchanged inside the container. <code>docker/backup.sh</code> makes one complete copy of everything of yours on the Docker computer, and <code>docker/restore.sh</code> puts one back. Whenever the container starts with a different VibePress version than the data was last used with, it first writes <code>before-upgrade-OLD-to-NEW-&lt;date&gt;.tar.gz</code> into the backups volume (the newest five are kept).</p></div>
+
+<div class="use"><strong>Use case: you want VibePress on a small home server or a Raspberry Pi.</strong> The same image runs on a 64-bit ARM board. Put <code>VP_SITE_URL</code> and <code>VP_DOMAIN</code> in <code>.env</code>, start it, create your administrator, and put your router or a tunnel in front.</div>
+<div class="use"><strong>Use case: you already run several containers behind one proxy (Traefik, Caddy, Nginx Proxy Manager).</strong> Leave the published port on <code>127.0.0.1</code> or remove it, join the container to the proxy's network and point the proxy at port 80 of the <code>vibepress</code> service. VibePress trusts the visitor address and "https" from private networks only.</div>
+<div class="use"><strong>Use case: a Debian VPS where you only have root.</strong> Unpack the release, run <code>bash install.sh</code> as root. A <code>vibepress</code> user is created, the rest is as on Ubuntu.</div>
+<div class="use"><strong>Use case: an upgrade went wrong.</strong> <code>docker compose stop</code>, then <code>bash docker/restore.sh</code> with the <code>before-upgrade-*.tar.gz</code> file (copy it out of the backups volume first, or see section 4), and start the previous image tag.</div>
+
+<h2>2. Steps: run it in Docker</h2>
+<ol class="steps">
+<li>Unpack the release on the Docker computer and open a terminal in that folder.</li>
+<li>Copy <code>docker/env.example</code> to <code>.env</code> and set <code>VP_SITE_URL</code> (the public address, for example <code>https://example.com</code>), <code>VP_DOMAIN</code> and <code>VP_SITE_NAME</code>.</li>
+<li>Build and start: <code>docker compose up -d --build</code>. The first start creates the secret key, a hidden admin address, the site pages and <code>brand.json</code>.</li>
+<li>Create your administrator: <code>docker compose exec -it vibepress vp setup-admin</code> (password, authenticator QR code, recovery codes).</li>
+<li>Show the admin address: <code>docker compose exec vibepress vp info</code>. Bookmark it.</li>
+</ol>
+
+<h2>3. HTTPS</h2>
+<p>For automatic free certificates run <code>docker compose -f docker-compose.yml -f docker-compose.https.yml up -d</code>. It adds Caddy in front on ports 80 and 443; <code>VP_DOMAIN</code> must have an A record pointing at the server. With your own proxy, send <code>X-Forwarded-For</code> and <code>X-Forwarded-Proto</code>. The proxy's address must be inside <code>VP_TRUSTED_PROXIES</code> (private networks by default); an address outside it can never claim to be someone else or to be on HTTPS. Without a trusted proxy in front, set <code>VP_SITE_URL</code> to the <code>http://</code> address you use.</p>
+
+<h2>4. Backups and upgrades</h2>
+<ol class="steps">
+<li><strong>Everyday backups:</strong> Admin &gt; Backup and the daily automatic backup work as before and write to the backups volume. Off-site backups (Admin &gt; Off-site backups) are the way to get copies off the machine.</li>
+<li><strong>Whole copy:</strong> <code>bash docker/backup.sh</code> writes <code>vibepress-VERSION-all-DATE.tar.gz</code> into <code>./vibepress-backups</code>. It holds site, data, settings, brand and the secret key, so keep it private. The site can keep running.</li>
+<li><strong>Upgrade:</strong> get the new release (or <code>docker compose pull</code> for a published image), then <code>docker compose up -d --build</code>. The safety copy is written first; the pages are rebuilt like <code>update.sh</code> does.</li>
+<li><strong>Go back:</strong> <code>bash docker/restore.sh FILE</code> with a whole copy or a <code>before-upgrade-*</code> file. It stops the site, keeps what is there now as <code>failed-upgrade-*.tar.gz</code>, puts the files back (nothing is deleted), and starts it. Use the image tag of the version the file came from.</li>
+</ol>
+<p>Admin &gt; Updates only explains this inside a container: nothing there can change the running program.</p>
+
+<h2>5. Debian install steps</h2>
+<ol class="steps">
+<li>Point an A record for your domain at the server.</li>
+<li>Unpack the release (<code>apt-get install unzip</code> first on a minimal Debian) and run <code>bash install.sh</code> as root, or <code>sudo bash install.sh</code> as a user with sudo.</li>
+<li>Answer the questions; the rest is the same as Ubuntu. Services are named <code>vibepress*</code>.</li>
+<li>One-click updates in Admin &gt; Updates need <code>sudo</code> and the one-line rule shown there; on a Debian without sudo run <code>bash update.sh</code> as root over SSH instead.</li>
+</ol>
+
+<h2>6. How it behaves</h2>
+<p>Firewall, Maintenance and Redirects use the same files and the same root checker as a server install; the watcher in the container runs the checker and <code>nginx -t</code> before each reload, so a refused rule leaves the old rules running. In a container the app and Nginx share one container, so the separation between "app user" and "root checker" is the same as on a server (the checker runs as root, the app does not). The access log is kept to one old copy once it passes 50 MB (<code>VP_LOG_MAX_MB</code>). The container is marked healthy only when the home page and the blog (served by the app) both answer.</p>
+
+<h2>7. Limits</h2>
+<p>A container needs a host: Docker or Podman with compose, a public address, a domain and backups of your own. IPv6 is not enabled inside the container. Plugins run in the same container. Not tested here: a real build of the image, a real Debian machine and real ARM hardware (see the CHANGELOG entry for what was run). Podman works through <code>podman compose</code> but was not tried.</p>
+
+<h2>8. Messages you may see</h2>
+<p><strong>"No administrator yet"</strong> at start: run the <code>setup-admin</code> command above. <strong>"Not enough free disk space for the safety copy"</strong>: free space, or set <code>VP_SKIP_UPGRADE_BACKUP=1</code> if you have your own backup. <strong>"The site is running in this container"</strong> from restore: stop it first. <strong>"That archive has an unexpected layout"</strong>: the file is not a VibePress copy; nothing was changed. <strong>"This installer needs systemd"</strong>: you are inside a container; use the image.</p>
+</main>
+</body>
+</html>

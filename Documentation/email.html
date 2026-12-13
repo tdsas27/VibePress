@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Email</h1>
+<p class="lead">New in 0.20.0. Where: <strong>Admin &gt; Email</strong> (under System, administrators only). One place to tell VibePress which mail server to use. It then sends four kinds of short plain-text email: alerts to <strong>you</strong>, an <strong>invitation link</strong> for a new user, a <strong>password reset link</strong>, and a <strong>notice</strong> when a password or email address changed. Visitors are never emailed.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Mail server settings on a page, not in a file</h3>
+<p>Server name, port, security (STARTTLS, SSL/TLS from the start, or none for a server on your own machine), user name, password, sender name and address, and your own address. Before 0.20.0 this needed <code>SMTP_URL</code> in <code>.env</code> and a restart. That still works; what is saved here wins while <em>Send email through this server</em> is ticked.</p></div>
+<div class="card alt"><h3>The password is sealed and never shown again</h3>
+<p>Kept in <code>data/email-secrets.json</code>, sealed with a key made from <code>SESSION_SECRET</code>, readable only by the VibePress user. That file and the mail log are <strong>never put in a backup</strong>. The page only says when a password was saved. Leave the box empty to keep it; <em>Forget the saved password</em> removes it.</p></div>
+<div class="card"><h3>A test button that tells you the real reason</h3>
+<p><em>Send a test email</em> goes to your address and shows the mail server's own answer in plain words if it fails: wrong password, nothing listening on that port, certificate not accepted, port and security that do not match. The password never appears in an error.</p></div>
+<div class="card alt"><h3>A short log</h3>
+<p>The last 100 messages: when, what kind, to whom (only the first letter and the domain, like <code>f***@example.org</code>) and whether the mail server accepted it. Never the message and never a link. <em>Clear the log</em> empties it.</p></div>
+<div class="card"><h3>Invitations without a password in the email</h3>
+<p>Add a user with an email address and leave <em>Email them a link</em> ticked. They get a link that starts the normal first-time setup: they choose their own password and link their own authenticator. No password is shown to you or sent by email. The link works for 7 days and stops working the moment setup is finished. <em>Email the invitation again</em> sends a fresh one; <em>Reset sign-in and email a link</em> does a full reset (password, authenticator, recovery codes) and emails the setup link. If the email cannot be sent you see the reason and the old way, a temporary password, is shown instead.</p></div>
+<div class="card alt"><h3>Forgot your password</h3>
+<p>The sign-in page gets a <em>Forgot your password?</em> link. A person types their user name or email address and receives a link to choose a new password. It works <strong>once</strong> and for <strong>one hour</strong>; the next one replaces it, and only one is sent every 5 minutes per person. Choosing a new password signs them out everywhere. <strong>The authenticator is not reset by email</strong>: they still need their authenticator or a recovery code to sign in, so someone who only has the mailbox cannot get in. A lost authenticator is still handled with a recovery code or an administrator's <em>Reset sign-in</em>. The page answers the same whether or not an account matched, so it cannot be used to find out who has an account. Untick <em>Let people ... reset a forgotten password by email</em> to turn it off.</p></div>
+<div class="card"><h3>Each person's own address</h3>
+<p><strong>My account</strong> has an email field (needs the current password). Addresses are unique. When a password or address is changed, a notice goes to the address on file, and when the address itself changes the <em>old</em> address is told, in case the account was taken over.</p></div>
+<div class="card alt"><h3>Safe by design</h3>
+<p>The mail server's address is checked before every connection: link-local and reserved addresses (where cloud servers keep their secrets) are refused, a server on this machine or your own network is allowed. Subjects lose line breaks so nothing can add a header. A plugin with <code>mail:owner</code> can still only write to you, 6 an hour. One address receives at most 5 sign-in emails an hour and the whole site 60.</p></div>
+
+<h2>2. Use cases</h2>
+<div class="use"><strong>Use case: a new editor.</strong> You type their name and address and press Create user. They open the email on their phone, scan the QR code, choose a password. You never see or send a password, and there is nothing to clean up afterwards.</div>
+<div class="use"><strong>Use case: Monday morning, locked out.</strong> An author forgot her password. She uses <em>Forgot your password?</em>, picks a new one from the emailed link, and signs in with her authenticator. You were not involved.</div>
+<div class="use"><strong>Use case: "is mail even working?"</strong> You change hosting provider. You press <em>Send a test email</em> and it says "The server did not accept the user name or password. Many providers need an app password", which is the whole problem, found in ten seconds.</div>
+<div class="use"><strong>Use case: someone else got into her mailbox.</strong> They ask for a reset and choose a password. They still cannot sign in without her phone, and she gets a "password was changed" email within a minute.</div>
+
+<h2>3. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Email</strong>. Check the line about <code>SITE_URL</code>: links in emails start with it, so it must be your real https address in <code>.env</code>.</li>
+<li>Fill in the server name, port, security, user name and password from your mail provider. Port 587 with STARTTLS or port 465 with SSL/TLS are the usual pair; many hosts block port 25.</li>
+<li>Fill in the sender address (it usually has to be one the mail account may send from) and your own address. Tick <em>Send email through this server</em> and press <strong>Save</strong>.</li>
+<li>Press <strong>Send a test email</strong> and check the mailbox (and spam).</li>
+<li>Add a user with an address and the box ticked, or just share the sign-in page: it now has <em>Forgot your password?</em>.</li>
+<li>Remember that the mail password is deliberately not in backups: after moving to a new server, enter it again on this page.</li>
+</ol>
+
+<h2>4. Messages you may see</h2>
+<div class="card"><h3>What they mean</h3>
+<p><strong>The server did not accept the user name or password</strong>: wrong login, or the provider needs an app password. <strong>Nothing is listening there</strong>: wrong name or port. <strong>The server did not answer in time</strong>: wrong port, or this machine may not connect out on it. <strong>The server's certificate was not accepted</strong>: use the server's real name; only for a server on your own network tick the box that skips the check. <strong>The security setting does not match the port</strong>: 465 is SSL/TLS, 587 is STARTTLS. <strong>That address is one that is never used for mail servers</strong>: link-local, multicast or reserved. <strong>Too many emails were sent recently</strong>: the hourly limit, try later. <strong>This link is not valid any more</strong>: used, expired, or replaced by a newer one.</p></div>
+
+<h2>5. Good to know</h2>
+<div class="card alt"><h3>Limits</h3>
+<p>Mail is plain text. If the mail server is down, the sign-in code path never waits for it. Reset and invitation mail need <code>SITE_URL</code> to be right. This was tested with the real mail library against a stand-in mail server, including real TLS and STARTTLS handshakes; it was not tested against Gmail, Microsoft 365 or a hosting provider's server, so use the test button once with yours.</p></div>
+</main>
+</body>
+</html>

@@ -139,7 +139,7 @@ const form = o => Object.assign({ headline: "Back soon", message: "We are tuning
   // wiring + installer/updater
   const srv = fs.readFileSync(path.join(ROOT, "app", "server.js"), "utf8"), tpl = fs.readFileSync(path.join(ROOT, "nginx", "vibepress.conf.template"), "utf8"), inst = fs.readFileSync(path.join(ROOT, "install.sh"), "utf8");
   ok("server.js mounts the guard before the public routes and the admin page behind sign-in", srv.indexOf("app.use(maint.guard)") > 0 && srv.indexOf("app.use(maint.guard)") < srv.indexOf('app.use("/blog"') && /r\.use\("\/maintenance", requireAuth, maint\.admin\)/.test(srv) && /maint\.start\(\)/.test(srv));
-  ok("the dashboard has a Maintenance tile and an ON banner", /"Maintenance", "var\(--red\)", "\/admin\/maintenance\/"/.test(srv) && /Maintenance mode is ON/.test(srv));
+  ok("the dashboard has a Maintenance tile and an ON banner", /"Maintenance", "var\(--red\)", "\/admin\/maintenance\/"/.test(fs.readFileSync(path.join(ROOT, "app", "adminnav.js"), "utf8")) && /Maintenance mode is ON/.test(srv));
   ok("the Nginx site template includes the maintenance file right after the firewall one", /nginx-firewall\.conf;[^\n]*\n\s*include __APP_DIR__\/data\/nginx-maintenance\.conf;/.test(tpl));
   ok("a fresh install creates the include file and watches it for changes", /echo "# Maintenance mode is off\." > "\$DIR\/app\/data\/nginx-maintenance\.conf"/.test(inst) && /PathChanged=\$DIR\/app\/data\/nginx-firewall\.conf\nPathChanged=\$DIR\/app\/data\/nginx-maintenance\.conf/.test(inst));
 

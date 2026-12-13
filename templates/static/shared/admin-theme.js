@@ -31,6 +31,12 @@ document.addEventListener("click", function (e) { var b = e.target.closest && e.
       c.onaccent = hsl(h, 40, 10); c.glow1 = hsl(h + 15, 55, 17); c.glow2 = hsl(h - 45, 65, 17); }
     else { c.bg = hsl(h, 40, 96); c.card = hsl(h, 40, 99); c.ink = hsl(h, 35, 13); c.muted = hsl(h, 15, 36); c.line = hsl(h, 25, 78); c.bar = hsl(h, 40, 98); c.foot = hsl(h, 35, 92);
       c.onaccent = "#ffffff"; c.glow1 = hsl(h + 15, 70, 91); c.glow2 = hsl(h - 45, 70, 91); }
+    /* accessibility: nudge each accent until text on it, links and card headings read clearly (WCAG: 4.5 for text, 3 for large headings) */
+    ["red", "orange", "yellow", "green", "blue", "purple"].forEach(function (k) {
+      var t = toHsl(c[k]), l = t.l, n = 0, ok = function () {
+        return ratio(c.onaccent, c[k]) >= 4.6 && ratio(c[k], c.card) >= 3.1 && (k !== "red" || (ratio(c.red, c.bg) >= 4.6 && ratio(c.red, c.card) >= 4.6)) && (k !== "blue" || (ratio(c[k], c.bg) >= 4.6 && ratio(c[k], c.card) >= 4.6 && ratio(c[k], c.foot) >= 4.6)); };
+      while (!ok() && n++ < 70) { l += dark ? 1 : -1; if (l < 3 || l > 97) break; c[k] = hsl(t.h, t.s, l); }
+    });
     return c;
   }
   var CLASSIC = { bg: "#110e1f", card: "#1c1833", ink: "#f6f3ff", muted: "#b9b0d9", red: "#ff3b6b", orange: "#ff9f1c", yellow: "#ffe14d", green: "#3ddc84", blue: "#2ec4ff", purple: "#a66bff",
@@ -56,9 +62,12 @@ document.addEventListener("click", function (e) { var b = e.target.closest && e.
     pv.style.setProperty("--rainbow", "linear-gradient(90deg,var(--red),var(--orange),var(--yellow),var(--green),var(--blue),var(--purple),var(--red))");
     var m = { mode: $("gmode").value, base: $("gbase").value, spread: $("gspread").value, punch: $("gpunch").value };
     $("scheme").value = m.mode; $("meta").value = JSON.stringify(m); pv.style.colorScheme = m.mode;
-    var w = [], bg = $("c_bg").value;
-    [["ink", "Main text", 4.5], ["muted", "Soft text", 3.5], ["blue", "Links", 3]].forEach(function (t) { var r = ratio($("c_" + t[0]).value, bg); if (r < t[2]) w.push(t[1] + " is hard to read on the page background (contrast " + r.toFixed(1) + ", aim for " + t[2] + "+)."); });
-    $("warn").textContent = w.join(" ");
+    var cols = {}; KEYS.forEach(function (k) { cols[k] = $("c_" + k).value; });
+    var w = window.VPContrast ? window.VPContrast.paletteWarnings(cols) : [];                  // every pair the stylesheet draws (contrast.js)
+    var css = $("customcss"); if (css && window.VPContrast) window.VPContrast.checkCss(css.value, cols).forEach(function (x) { w.push("Custom CSS: " + x.message); });
+    var box = $("warn"); box.textContent = "";
+    if (w.length) { var ul = document.createElement("ul"); w.slice(0, 12).forEach(function (m) { var li = document.createElement("li"); li.textContent = m; ul.appendChild(li); }); if (w.length > 12) { var more = document.createElement("li"); more.textContent = (w.length - 12) + " more."; ul.appendChild(more); } box.appendChild(ul); }
+    box.hidden = !w.length;
   }
   function setColors(c) { KEYS.forEach(function (k) { if (c[k]) $("c_" + k).value = c[k]; }); refresh(); }
   function regen() { setColors(generate({ base: $("gbase").value, mode: $("gmode").value, spread: $("gspread").value, punch: $("gpunch").value })); }
@@ -78,6 +87,7 @@ document.addEventListener("click", function (e) { var b = e.target.closest && e.
   ["gbase", "gmode", "gspread", "gpunch"].forEach(function (id) { $(id).addEventListener("input", regen); $(id).addEventListener("change", regen); });
   KEYS.forEach(function (k) { $("c_" + k).addEventListener("input", refresh); });
   $("font").addEventListener("change", loadFont);
+  if ($("customcss")) $("customcss").addEventListener("input", refresh);
   $("surprise").addEventListener("click", function () {
     var r = function (a) { return a[Math.floor(Math.random() * a.length)]; }, s = $("font");
     $("gbase").value = hsl(Math.random() * 360, 75, 55); $("gmode").value = r(["dark", "dark", "light"]); $("gspread").value = r(["rainbow", "analogous"]); $("gpunch").value = r(["soft", "bold", "neon"]);

@@ -61,7 +61,7 @@ let srv;
   bsrv.close();
 
   console.log("\n-- maintenance check: certificate verification is on --");
-  const msrc = fs.readFileSync(path.join(APPSRC, "maintenance.js"), "utf8");
+  const msrc = fs.readFileSync(path.join(APPSRC, "maintenance.js"), "utf8") + fs.readFileSync(path.join(APPSRC, "sitecheck.js"), "utf8");   // the probe moved to sitecheck.js in 0.9.0 (shared with the update health check)
   ok("the self-check no longer turns certificate verification off", !/rejectUnauthorized\s*:\s*false/.test(msrc));
   ok("it still sends the site name (SNI) so the real certificate can be checked", /servername:\s*host/.test(msrc));
   const certFail = await new Promise(resolve => {           // a server with a certificate nobody trusts must be reported as an error, not accepted

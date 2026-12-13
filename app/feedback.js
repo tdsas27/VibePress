@@ -7,7 +7,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
   const TYPES = { bug: "Bug", idea: "Idea", praise: "Praise", tester: "Apply to be a tester", other: "Other" };
   const COLOR = { bug: "var(--red)", idea: "var(--blue)", praise: "var(--green)", tester: "var(--orange)", other: "var(--purple)" };
   const AGES = ["Under 18", "18-24", "25-34", "35-44", "45-54", "55+"];
-  const SITEKEY = process.env.TURNSTILE_SITEKEY || "", SECRET = process.env.TURNSTILE_SECRET || "";
+  const humanCheck = require("./human"), SITEKEY = humanCheck.sitekey();
   const all = () => store.read(FILE);
   const date = iso => new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
   const clip = (s, n) => String(s || "").trim().slice(0, n);
@@ -34,15 +34,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
   };
   const chips = f => { const l = f.links || {}; const out = PLAT.filter(p => l[p.k]).map(p => p.text ? `<span class="tag">${esc(p.n)}: ${esc(l[p.k])}</span>` : `<a class="tag" href="${esc(l[p.k])}" target="_blank" rel="noopener noreferrer">${esc(p.n)}</a>`); return out.length ? `<div>${out.join("")}</div>` : ""; };
 
-  const human = async req => {                                   // Cloudflare Turnstile (skipped if no keys are set)
-    if (!SECRET) return true;
-    try {
-      const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ secret: SECRET, response: String(req.body["cf-turnstile-response"] || ""), remoteip: req.ip || "" }) });
-      return !!(await r.json()).success;
-    } catch { return false; }
-  };
+  const human = req => humanCheck.verify(req.body["cf-turnstile-response"], req.ip);   // Cloudflare Turnstile (skipped if no keys are set; see human.js)
 
   const pub = express.Router();
   const limiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false, message: "Too many messages from your network. Please try again later." });
@@ -103,7 +95,7 @@ ${spam ? btn(f, "new", "Not spam") : (f.status === "new" ? btn(f, "read", "Mark 
   admin.get("/links", (req, res) => {                              // every social link testers have added, grouped by platform
     const apps = all().filter(f => f.type === "tester" && f.status !== "spam" && f.links).reverse();
     const body = PLAT.map(p => { const rows = apps.filter(f => f.links[p.k]); if (!rows.length) return "";
-      return `<h3 class="cat">${esc(p.n)} (${rows.length})</h3>${rows.map(f => `<div class="row"><strong>${esc(f.name || "Anonymous")}</strong>${p.text ? `<span>${esc(f.links[p.k])}</span>` : `<a href="${esc(f.links[p.k])}" target="_blank" rel="noopener noreferrer">${esc(f.links[p.k])}</a>`}<span class="meta">${esc(f.contact)} | ${esc(f.app)} | ${date(f.created)}</span></div>`).join("")}`; }).join("");
+      return `<h2 class="cat">${esc(p.n)} (${rows.length})</h2>${rows.map(f => `<div class="row"><strong>${esc(f.name || "Anonymous")}</strong>${p.text ? `<span>${esc(f.links[p.k])}</span>` : `<a href="${esc(f.links[p.k])}" target="_blank" rel="noopener noreferrer">${esc(f.links[p.k])}</a>`}<span class="meta">${esc(f.contact)} | ${esc(f.app)} | ${date(f.created)}</span></div>`).join("")}`; }).join("");
     res.send(page("Tester links", `${h1("Tester links")}<p><a href="/admin/feedback/">&larr; Feedback inbox</a></p>${body || '<p class="note">No tester links yet.</p>'}`, { head: UI }));
   });
   const back = req => "/admin/feedback/" + (req.body.v === "spam" ? "?v=spam" : "");

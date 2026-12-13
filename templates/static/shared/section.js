@@ -11,9 +11,9 @@
     if (h && d.section && !h.hasAttribute("data-keep")) h.textContent = d.section;       // a title or intro changed in Admin > Sections shows without editing the page
     if (ip && d.intro) ip.textContent = d.intro;
     if (d.image && h && !document.querySelector(".sec-img")) h.insertAdjacentHTML("beforebegin", '<img class="sec-img" src="' + esc(d.image) + '" alt="" width="140" height="140">');
-    if (d.feedTags && d.feedTags.length && !document.querySelector("[data-blog-feed]")) {   // latest posts about this section
+    if (((d.feedTags && d.feedTags.length) || (d.feedCategories && d.feedCategories.length)) && !document.querySelector("[data-blog-feed]")) {   // latest posts about this section
       const b = document.createElement("section"); b.setAttribute("data-blog-feed", ""); b.hidden = true;
-      b.setAttribute("data-tags", d.feedTags.join(",")); b.setAttribute("data-limit", "3"); b.setAttribute("data-title", "Latest " + d.section + " posts");
+      b.setAttribute("data-tags", (d.feedTags || []).join(",")); b.setAttribute("data-categories", (d.feedCategories || []).join(","));   // posts with one of the section's tags, or in a category with the same key b.setAttribute("data-limit", "3"); b.setAttribute("data-title", "Latest " + d.section + " posts");
       el.parentNode.insertBefore(b, el);
       const s = document.createElement("script"); s.src = "/shared/blog-feed.js"; document.body.appendChild(s);
     }

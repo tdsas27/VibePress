@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Users and roles | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Users and roles</h1>
+<p class="lead">New in 0.14.0. More than one person can sign in to the admin, each with their own password and their own authenticator, and each with a role that decides what they may do: <strong>Administrator</strong>, <strong>Editor</strong> or <strong>Author</strong>. Everything they do is written to the <a href="audit-log.html">audit log</a> under their own name.</p>
+
+<h2>1. Who may do what</h2>
+<div class="use"><strong>Use case:</strong> you run the site, a colleague looks after the content, and two guest writers each post to the blog. The colleague is an Editor, the writers are Authors, and only you are an Administrator.</div>
+<p><strong>Administrator:</strong> Everything, including users, backups, updates and the audit log.<br><strong>Editor:</strong> All the content of the site, whoever wrote it. No settings, no users, no backups.<br><strong>Author:</strong> Writes posts and uses the image library. Sees and changes only their own posts.</p>
+<table class="perm" style="border-collapse:collapse;width:100%">
+<thead><tr><th>What</th><th>Administrator</th><th>Editor</th><th>Author</th></tr></thead>
+<tbody>
+<tr><td>Write, publish and delete your own blog posts</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&#10004;</td></tr>
+<tr><td>Edit, publish, preview, share and delete anyone's blog posts</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Image library: look, upload, write alt text</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&#10004;</td></tr>
+<tr><td>Delete pictures, clear out unused ones</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Pages, reusable blocks, links, apps, social posts, the feedback inbox</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Categories, sections and the menu</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Content bundles (add-only uploads of posts and pages)</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Theme, themes (install, switch, remove), languages (site languages, language files, switcher), layout, home page (default or uploaded), site name, footer, policies, SEO, search, JSON API, picture sizes, settings</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Redirects, firewall, traffic, maintenance mode</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Backups and restores, off-site backups, import and export, WordPress import</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Plugins, updates and the change log</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Email: mail server settings, test message, mail log</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Audit log: read, export, check, settings</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Users and roles: add, change, switch off, reset sign-in, delete</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&ndash;</td><td style="text-align:center">&ndash;</td></tr>
+<tr><td>Your own password, recovery codes and authenticator</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&#10004;</td><td style="text-align:center">&#10004;</td></tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Anything not in the table needs an administrator.</strong> A new admin page is closed to everyone else until it is given a line in <code>app/roles.js</code>.</li>
+<li><strong>Authors and posts.</strong> A post records who wrote it. An author sees only their own posts in the list and cannot open, preview, share, restore, rename over, or delete anyone else's. An author may publish their own posts. A post with no writer (written before users existed, or brought in by an import or a content bundle) belongs to nobody, so only an editor or administrator can change it. Editing a post never changes its writer.</li>
+<li><strong>Not included:</strong> comments and other plugin entries are administrator-only; there is no public author name on posts yet.</li>
+</ul>
+
+<h2>2. Add a person</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Users</strong> (administrators only). Type a user name (3 to 32 letters, digits, dots, dashes or underscores), an optional display name and choose a role.</li>
+<li>Press <strong>Create user</strong>. A temporary password is shown <strong>once</strong>. Give it to the person with the sign-in address. It works for 7 days. (If <a href="email.html">Admin &gt; Email</a> is set up, you can add the person's email address instead and tick <em>Email them a link</em>: no password is shown or sent, and the person gets a setup link. Forgotten passwords can then be reset by email too; the authenticator is never reset that way.)</li>
+<li>The person signs in with the temporary password. VibePress shows a QR code: they scan it in their own authenticator app, choose their own password (12 to 72 characters), and type the code from the app.</li>
+<li>They are shown <strong>8 recovery codes</strong> once. Nobody else, including you, ever sees their password, authenticator secret or recovery codes.</li>
+</ol>
+
+<h2>3. Look after people</h2>
+<ul>
+<li><strong>Change a role or display name:</strong> it applies on the person's very next click, with no new sign-in.</li>
+<li><strong>Switch off / on:</strong> a switched-off person cannot sign in and any open session ends at once. It stays ended after switching on; they sign in again.</li>
+<li><strong>Reset sign-in:</strong> for a lost phone with no recovery codes. It gives a new temporary password and removes the old password, authenticator and recovery codes; they set up again.</li>
+<li><strong>Delete:</strong> the person can no longer sign in. Their posts stay and become editor-only. Switching off is gentler and keeps the account.</li>
+<li><strong>Safety rules:</strong> you cannot change your own role, switch yourself off, reset yourself or delete yourself, and the last administrator who has finished setup can never be removed, demoted or switched off.</li>
+<li><strong>Lost every administrator login?</strong> On the server run <code>npm run setup</code> in the <code>app</code> folder and choose <strong>ADD</strong> to make another administrator.</li>
+</ul>
+
+<h2>4. My account (everyone)</h2>
+<ul>
+<li><strong>Change password</strong> (needs the current one). Every other browser you are signed in on is signed out.</li>
+<li><strong>New recovery codes</strong> (needs the current password): 8 new codes, the old ones stop working.</li>
+<li><strong>New authenticator</strong> for a new phone: scan, enter the current password and a code from the new app. Other browsers are signed out.</li>
+</ul>
+
+<h2>5. Upgrading from 0.13 and earlier</h2>
+<p>The first time 0.14.0 starts, the single admin in <code>app/data/admin.json</code> becomes the <strong>first administrator</strong>, with the same user name, password, authenticator and recovery codes. The old file is kept as <code>admin.json.v1</code>, and the audit log records the conversion. Nothing for you to do. Browsers that were signed in must sign in once more. To go back to 0.13, restore <code>admin.json.v1</code> as <code>admin.json</code>.</p>
+
+<h2>6. How it is protected</h2>
+<ul>
+<li>Passwords and recovery codes are stored only as bcrypt hashes in a file readable only by the program's user. An authenticator code works once.</li>
+<li>Every admin request looks the person up again, so switching off, deleting, a role change, a password change or a reset take effect immediately. A session lasts at most 2 hours.</li>
+<li>Every form carries a secret token tied to that sign-in; a form without it, or with another person's, is refused for every role.</li>
+<li>After 10 wrong codes for one account (across sign-ins) that account is paused for 15 minutes. The audit log says so.</li>
+<li>The audit log records user changes, setup, password and recovery changes, and every refused action (a page an author may not open is written as <code>access.denied</code>). It never contains a password, secret or code.</li>
+<li>Backups can include the login file (off by default): it now holds everyone's hashes and secrets, so treat such a backup like a password.</li>
+</ul>
+</main>
+</body>
+</html>

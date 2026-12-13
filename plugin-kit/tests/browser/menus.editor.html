@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Menu editor test</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>.mlist,.mlist ul{list-style:none;padding:0;margin:0;display:grid;gap:.6rem}.mlist ul{margin:.6rem 0 0 1.6rem;padding-left:.8rem}.mrow{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}.mrow input{flex:1;min-width:9rem}</style></head>
+<body><main><form method="post" action="/x" id="menuform">
+<ul id="mlist" class="mlist" data-items='[{"label":"Home","href":"/"},{"label":"Games","href":"/games/","children":[{"label":"Cards","href":"/games/cards/"}]},{"label":"Blog","href":"/blog/"}]' data-max="20" data-depth="4" data-total="100"></ul>
+<input type="hidden" name="nav" id="mnav" value="">
+<div class="row"><select id="mpick" aria-label="Page to add"><option value="/apps/">Apps (/apps/)</option><option value="/links/">Links (/links/)</option></select>
+<button type="button" id="madd">+ Add this page</button><button type="button" id="mblank">+ Add a custom link</button></div>
+<button>Save menu</button></form><script src="/admin-menu.js"></script></main></body></html>

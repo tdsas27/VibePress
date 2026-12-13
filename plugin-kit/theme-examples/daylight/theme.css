@@ -1,0 +1,4 @@
+/* Daylight: a little depth for cards, calm links. */
+.card{box-shadow:0 1px 3px rgba(27,39,51,.14)}
+.card:hover{box-shadow:0 4px 14px rgba(27,39,51,.18)}
+main a:not(.card):not(.btn){text-underline-offset:.2em}

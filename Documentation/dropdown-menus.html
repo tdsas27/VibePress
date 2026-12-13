@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drop-down menus | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Drop-down menus</h1>
+<p class="lead">New in 0.12.0. The top menu of your site can now have drop-downs: a link can open a list of more links, and those can open lists of their own, up to four levels. Use it when one flat row of links is no longer enough for a bigger site.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>A tree in Admin &gt; Menu</h3>
+<p>Every link is a row. <strong>&rarr;</strong> puts a link under the link above it, <strong>&larr;</strong> brings it back out one level, <strong>&uarr;</strong> and <strong>&darr;</strong> move it among the links at its own level, <strong>+ Under</strong> adds a new link inside it, and the cross removes it. A label on the row says <em>Top</em>, <em>Level 2</em>, and so on.</p></div>
+<div class="card alt"><h3>A link that only opens a drop-down</h3>
+<p>A link that has links under it may have an empty address. It then shows as a button that opens its list. If you give it an address, the link works as usual and a small arrow button beside it opens the list.</p></div>
+<div class="card"><h3>Keyboard and screen readers</h3>
+<p>Each drop-down is opened by a real button that tells a screen reader whether it is open or closed, and a closed list is hidden from the reader. <strong>Tab</strong> goes through links and buttons in order; <strong>Enter</strong> or <strong>Space</strong> opens or closes a list; <strong>Escape</strong> closes the list you are in and puts you back on its button; moving the focus out of the menu closes it. The arrow keys also work: <strong>Down</strong> on a link with a drop-down opens it and goes to its first link, <strong>Up</strong>, <strong>Down</strong>, <strong>Home</strong> and <strong>End</strong> move within a list, <strong>Right</strong> opens a list inside a list, <strong>Left</strong> closes it. Along the top row, <strong>Left</strong> and <strong>Right</strong> move between links.</p></div>
+<div class="card alt"><h3>Every menu style, and phones</h3>
+<p>Pills, underline, plain and solid all draw the top row in their own style; the lists have one clear look that follows your colours. On a phone, or when you chose <em>always a Menu button</em> in Admin &gt; Layout, the drop-downs open in place under their link inside the Menu button's list, which scrolls if it is long. With <em>never collapse</em> the lists open as small panels that stay inside the screen.</p></div>
+<div class="card"><h3>Your existing menu is untouched</h3>
+<p>A menu with no drop-downs is saved and drawn exactly as it was, and nothing in <code>brand.json</code> is rewritten when you update. Drop-downs appear only when you make one.</p></div>
+
+<div class="use"><strong>Use case: a bigger games site.</strong> Your menu has Games, Tools, Blog, About and ten more links. Make <em>Games</em> open a list (Cards, Board, Puzzle), and put the card games under <em>Cards</em>. The top row is short again, and every page is still two clicks away.</div>
+<div class="use"><strong>Use case: a group with no page of its own.</strong> Add a custom link called <em>Help</em> with an empty address, then put <em>Contact</em>, <em>Support</em> and <em>Privacy</em> under it. <em>Help</em> only opens its list.</div>
+<div class="use"><strong>Use case: someone who never uses a mouse.</strong> They press Tab to reach <em>Games</em>, Down to open it, Down again to reach <em>Board</em>, Right to open that, Enter on a game. Escape takes them back.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Menu</strong>.</li>
+<li>Add the pages or custom links you want, as before. Put them in the order you like with the up and down arrows.</li>
+<li>On a link that should sit in a drop-down, press <strong>&rarr;</strong>. It moves under the link above it. Repeat to go a level deeper.</li>
+<li>Or press <strong>+ Under</strong> on a link to add a new link inside it, then type its label and address.</li>
+<li>For a link that only opens a drop-down, leave its address empty.</li>
+<li>Press <strong>Save menu</strong>. The site is rebuilt; hard-refresh the site if you do not see the change.</li>
+</ol>
+
+<h2>3. How it behaves</h2>
+<ul>
+<li><strong>One list open at a time.</strong> Opening a drop-down closes the others next to it, and everything inside them.</li>
+<li><strong>Clicking elsewhere closes it</strong>, and so does pressing Escape or tabbing away.</li>
+<li><strong>The page you are on is marked.</strong> The link is marked as the current page, and the drop-down that holds it has the same outline as a current top-level link.</li>
+<li><strong>A drop-down near the right edge opens towards the left</strong> so it never runs off the screen.</li>
+<li><strong>The footer stays flat.</strong> Its standard column lists the top-level links that have an address (and, for one without an address, the links directly under it). Footer columns you edited yourself are not changed.</li>
+<li><strong>Removing a link that has links under it</strong> in the editor asks first. When a page's link is removed by another page (for example when you delete a section), the links that were under it move up one level instead of disappearing.</li>
+<li><strong>Renaming a section</strong> in Admin &gt; Sections renames its menu link wherever it sits, and adding or removing a plugin page in the menu finds it at any level.</li>
+<li><strong>Hand-edited <code>brand.json</code>:</strong> a link with <code>"children": [...]</code> works the same way. Anything unsafe or empty, and anything past the limits, is left out of the site rather than stopping the build.</li>
+</ul>
+
+<h2>4. Limits</h2>
+<ul>
+<li>Four levels: the top row and three levels of drop-downs.</li>
+<li>Up to 20 links along the top (as before), 30 in one drop-down, 100 links in all.</li>
+<li>A label is at most 40 characters. An address starts with <code>/</code> or <code>https://</code>.</li>
+<li>Drop-downs open on click or key press, not when the mouse only hovers. This works the same on a touch screen and with a keyboard.</li>
+<li>The footer and the other pages of the admin do not show drop-downs; only the top menu does.</li>
+</ul>
+
+<h2>5. Messages you may see</h2>
+<ul>
+<li><em>&ldquo;The top of the menu can hold 20 links. Put one under another to make a drop-down.&rdquo;</em> Press &rarr; on a link.</li>
+<li><em>&ldquo;The menu can hold 100 links in all.&rdquo;</em> Remove some, or use fewer levels.</li>
+<li><em>&ldquo;&hellip; is too deep: the menu can go 4 levels.&rdquo;</em> Press &larr; on that link.</li>
+<li><em>&ldquo;Check &hellip;: every link needs an address that starts with / or https://, or at least one link under it.&rdquo;</em> A row with no address needs something under it, or an address.</li>
+</ul>
+</main>
+</body>
+</html>

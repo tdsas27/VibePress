@@ -54,7 +54,7 @@ ok("notFound text is escaped, $-patterns are literal, unsafe button links are dr
 /* ---------- 2. the edition only adds files, so VibePress updates apply unchanged ---------- */
 const coreFiles = ["install.sh", "update.sh", "nginx/vibepress.conf.template", "app/server.js"];
 ok("update.sh keeps brand.json and shared/img (so an update cannot undo the edition)", /brand\.json/.test(rd(ROOT + "/update.sh")) && /--exclude 'shared\/img'/.test(rd(ROOT + "/update.sh")));
-ok("update.sh renders the site from brand.json after copying (404 comes back branded)", rd(ROOT + "/update.sh").indexOf("rsync -a --exclude 'shared/img'") < rd(ROOT + "/update.sh").indexOf("render-site.js"));
+ok("update.sh renders the site from brand.json after copying (404 comes back branded)", rd(ROOT + "/update.sh").indexOf("render-site.js", rd(ROOT + "/update.sh").indexOf("rsync -a --exclude 'shared/img'")) > 0);
 ok("no edition file is under app/, templates/ or nginx/ (the program files are the same in every edition)", !fs.readdirSync(ED, { recursive: true }).some(f => /^(app|templates|nginx)\//.test(String(f))));
 ok("edition scripts are valid bash", ["apply-edition.sh", "migrate-from-yeti.sh"].every(f => spawnSync("bash", ["-n", path.join(ED, f)]).status === 0));
 
@@ -101,7 +101,10 @@ const makeOld = (name) => {   // a pretend yeti-app install
   fs.mkdirSync(d + "/le/live/yeti.tiedyesasquatch.online", { recursive: true });
   return { d, app, site };
 };
-const envFor = (o, extra) => Object.assign({}, process.env, { PATH: bin + ":" + process.env.PATH, STUB_LOG: o.d + "/log", OLD_APP_FOR_STUB: o.app, VIBEPRESS_DIR: o.d + "/new", NGINX_DIR: o.d + "/nginx", SYSTEMD_DIR: o.d + "/units", BACKUP_ROOT: o.d + "/bk", LE_DIR: o.d + "/le", YES: "1" }, extra || {});
+// update.sh (also run by the migration) checks the site after the restart: give it a stand-in app to answer (a separate process, because spawnSync blocks this one)
+const HP = 20000 + Math.floor(Math.random() * 30000), hs = require("child_process").spawn(process.execPath, ["-e", `require("http").createServer((q,r)=>{r.statusCode=302;r.setHeader("location","/login");r.end()}).listen(${HP},"127.0.0.1")`], { stdio: "ignore" }); process.on("exit", () => hs.kill());
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 700);
+const envFor = (o, extra) => Object.assign({}, process.env, { PATH: bin + ":" + process.env.PATH, STUB_LOG: o.d + "/log", OLD_APP_FOR_STUB: o.app, VIBEPRESS_DIR: o.d + "/new", NGINX_DIR: o.d + "/nginx", SYSTEMD_DIR: o.d + "/units", BACKUP_ROOT: o.d + "/bk", LE_DIR: o.d + "/le", YES: "1", VP_HEALTH_APP: "http://127.0.0.1:" + HP, VP_HEALTH_STEP: "1", VP_HEALTH_WAIT: "10" }, extra || {});
 fs.mkdirSync(tmp + "/units", { recursive: true });
 
 const o = makeOld("m1"); fs.mkdirSync(o.d + "/units", { recursive: true });

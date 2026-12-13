@@ -1,0 +1,47 @@
+{
+  "policy": "open",
+  "themes": [
+    {
+      "id": "daylight",
+      "name": "Daylight",
+      "version": "1.0.0",
+      "author": "VibePress",
+      "description": "A bright, clean light theme with a plain sans-serif font, wide pages and underlined menu.",
+      "license": "AGPL-3.0-or-later",
+      "hash": "ef264dd643521250c4f4065528ed1c38ec32c0a6134aa55dbcaba534717affcc",
+      "file": "daylight/1.0.0.vptheme",
+      "size": 1655,
+      "scheme": "light",
+      "hasTemplate": false,
+      "hasContent": false
+    },
+    {
+      "id": "midnight-ink",
+      "name": "Midnight Ink",
+      "version": "1.0.0",
+      "author": "VibePress",
+      "description": "A deep blue dark theme with a bookish serif font, a left-aligned home page and squarer cards.",
+      "license": "AGPL-3.0-or-later",
+      "hash": "f3d4f018663f8e2a25a676808c657d4095cb9ca992bedb90a833e7aaa5700815",
+      "file": "midnight-ink/1.0.0.vptheme",
+      "size": 2502,
+      "scheme": "dark",
+      "hasTemplate": true,
+      "hasContent": false
+    },
+    {
+      "id": "paper-notes",
+      "name": "Paper Notes",
+      "version": "1.0.0",
+      "author": "VibePress",
+      "description": "A warm paper-coloured theme for writing: narrow pages, a sturdy serif font, a list of cards, and a short welcome post and About page as sample content.",
+      "license": "AGPL-3.0-or-later",
+      "hash": "9a534acf8491be1ab15eb8ee4fcf534913c025d74f957a3a55e07728b9512f97",
+      "file": "paper-notes/1.0.0.vptheme",
+      "size": 2354,
+      "scheme": "light",
+      "hasTemplate": false,
+      "hasContent": true
+    }
+  ]
+}

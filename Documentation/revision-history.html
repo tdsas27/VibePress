@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revision history | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Revision history</h1>
+<p class="lead">New in 0.8.5. Saving no longer overwrites your old text for good. Every post and page keeps its recent earlier versions, so a bad edit is one click away from being undone.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>The previous title and text, on every save</h3>
+<p>When you save a post or a page and something changed, the title and text it replaces are put on a list. A post keeps the list inside its own file in <code>data/posts</code>; a page keeps it inside its entry in <code>data/pages.json</code>. A page's HTML includes any <code>&lt;style&gt;</code> CSS it contains, so that CSS is covered too.</p></div>
+<div class="card alt"><h3>Compare and restore</h3>
+<p>The <strong>History</strong> link on each row of <strong>Admin &gt; Blog</strong> and <strong>Admin &gt; Pages</strong> (and under the post editor) lists the versions. <strong>Compare</strong> shows a simple line diff against the current text: red lines exist only in the old version, green lines only in the current text. <strong>Restore</strong> brings the old title and text back in one click.</p></div>
+<div class="card"><h3>Restore can be undone</h3>
+<p>A restore saves the text it replaces as a new version first. Restoring never changes the web address, status, tags or publish time. Restoring a page rewrites the live page at once.</p></div>
+<div class="card alt"><h3>In backups, gone with the item</h3>
+<p>History is part of the post or page record, so every data backup holds it and a restore brings it back. Deleting a post or page deletes its history with it.</p></div>
+
+<div class="use"><strong>Use case: you saved over the wrong text.</strong> Open <strong>Blog &gt; History</strong> for the post, choose <strong>Compare</strong> on the newest version to see what changed, then <strong>Restore</strong>.</div>
+<div class="use"><strong>Use case: a page redesign went wrong.</strong> In <strong>Pages &gt; History</strong>, restore the version from before the redesign. If you then change your mind, restore the newest entry, which is the redesign.</div>
+<div class="use"><strong>Use case: what did I change last week?</strong> Compare an older version with the current text and read the red and green lines.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Blog</strong> or <strong>Admin &gt; Pages</strong> and choose <strong>History</strong> on the row (the number is how many earlier versions are kept).</li>
+<li>Choose <strong>Compare</strong> to see the differences. Choose <strong>Show the full old text</strong> to read the whole version.</li>
+<li>Choose <strong>Restore</strong> (in the list or on the Compare page).</li>
+<li>Check the result. To go back, open History again and restore the newest entry.</li>
+</ol>
+
+<h2>3. Size cap</h2>
+<ul>
+<li><strong>Newest 20 versions</strong> per post or page, and no more than about <strong>2 MB</strong> of older text per item. The oldest versions are dropped first.</li>
+<li>The newest earlier version is always kept, even if it alone is bigger than 2 MB (a post is at most 200 KB; a page at most 2 MB).</li>
+<li>A save with no change, or one that saves back the text that is already the newest version, adds nothing.</li>
+<li>Change the numbers with <code>VP_HISTORY_KEEP</code> (1 to 100) and <code>VP_HISTORY_MAX_KB</code> (64 to 65536) in the environment of the app.</li>
+<li>History makes backups larger by at most that cap for each post and page.</li>
+</ul>
+
+<h2>4. Limits</h2>
+<ul>
+<li>Only title and text are remembered. Tags, schedule, status, description, icon and section are not, and a restore leaves them alone.</li>
+<li>A deleted post or page cannot be brought back from History; use a backup.</li>
+<li>The diff compares whole lines. A page saved as one very long line shows as one changed line, and a very large rewrite is shown as all old lines then all current lines.</li>
+<li>Standalone stylesheet files: VibePress 0.8.5 has no editor for them, so there is no History screen for them yet. The history code already handles stylesheet text.</li>
+<li>Old Markdown pages are remembered as Markdown; restoring one turns the page back into a Markdown page until you edit it in the visual editor again.</li>
+</ul>
+
+<h2>5. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>No earlier versions yet.</td><td>The item has not been saved with a change since it was created (or since 0.8.5).</td></tr>
+<tr><td>Restored. The text it replaced is the newest version below.</td><td>The restore worked; the previous text is first in the list.</td></tr>
+<tr><td>That version is no longer in the list.</td><td>It was pushed out by newer ones (the cap) or the link was old.</td></tr>
+<tr><td>This version has the same title and text as the current one.</td><td>Nothing would change if you restored it.</td></tr>
+</tbody></table></div>
+</main>
+<footer><div class="in">VibePress documentation &middot; Revision history &middot; version 0.8.5 &middot; <a href="index.html">All documentation</a></div></footer>

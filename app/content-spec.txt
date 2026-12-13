@@ -1,0 +1,514 @@
+==============================================================================
+VIBEPRESS CONTENT BUNDLE SPECIFICATION  (format version 1)
+For AI authors. Give this whole document to the AI, then say what you want.
+==============================================================================
+
+PURPOSE
+-------
+You are asked to prepare NEW content for a VibePress website: blog posts,
+pages, app listings, links and pictures. You produce one file (a .zip, or for
+text-only work a single manifest.json). The site owner uploads it in
+Admin > Content. It goes to an inbox, NOT to the live site. The owner then
+ticks the items they want on a checklist and chooses where each one goes.
+
+VibePress only ADDS. It never replaces or edits anything that already exists.
+So you cannot damage the site, but anything you get wrong has to be fixed by
+hand afterwards. Follow this document exactly. If a rule here conflicts with
+your habits, follow this document.
+
+Ask the owner for the "context pack" (vibepress-context.json) if you do not
+have it. It lists what already exists (titles, addresses, page destinations).
+Use it to avoid duplicates, to match naming and tone, and to link only to
+pages that really exist.
+
+
+1. WHAT YOU DELIVER
+-------------------
+Preferred: ONE zip file, named like  my-bundle.zip, containing:
+
+    manifest.json              REQUIRED, at the top of the zip
+    items/<name>.md            optional long text files (also .html, .txt)
+    images/<name>.png          optional pictures (jpg, jpeg, png, webp, gif)
+
+Rules for the zip:
+  * manifest.json must be at the top. (One wrapping folder is tolerated, but
+    do not rely on it.)
+  * File and folder names use ONLY: letters, numbers, dot, dash, underscore,
+    and "/" between folders. No spaces. No accents. No brackets. No "..".
+  * Only the folders "items" and "images", one level deep.
+  * No symbolic links or special files. No executables. No scripts. No
+    nested zips. No other file types.
+  * Two files may not have names that differ only by upper/lower case.
+
+If you cannot create files (for example you can only write chat text) and the
+work is text only: output ONE JSON document, exactly the manifest described in
+section 3, with every body written inline in "body" (no "body_file", no
+"image" items). Output only the JSON, in one code block, with no commentary
+inside it. The owner saves it as manifest.json and uploads it as it is.
+
+
+2. LIMITS
+---------
+  Zip file                 50 MB
+  Items per bundle         500   (make several bundles for more)
+  Files inside the zip     1,500
+  Unpacked size, total     150 MB
+  Any one file unpacked    12 MB
+  manifest.json            5 MB
+  A body_file              1 MB
+  A picture                8 MB  (JPG, PNG, WebP or GIF; it must really be one)
+
+A bare manifest.json (no zip) may be at most 5 MB.
+
+
+3. manifest.json
+----------------
+Top level fields:
+
+  vibepress_bundle   REQUIRED. The number 1 (not the text "1").
+  bundle_id          REQUIRED. 3 to 60 characters: lowercase letters, numbers
+                     and dashes, starting with a letter or number.
+                     Example: "bakery-launch-2026-11".
+                     Uploading again with the SAME bundle_id adds only the
+                     items whose "id" is new. Nothing is duplicated or
+                     overwritten. Use a new bundle_id for a new batch.
+  items              REQUIRED. A list of 1 to 500 items (section 4).
+  title              optional. Up to 120 characters. Shown in the inbox.
+  created            optional. ISO 8601 date-time, for example
+                     "2026-11-23T10:00:00Z".
+  generator          optional. Up to 120 characters. Your name and version.
+  notes              optional. Up to 2,000 characters. Anything the owner
+                     should know BEFORE ticking boxes (assumptions, things to
+                     check, facts you could not verify).
+
+Unknown fields are ignored. The file must be valid JSON: double quotes, no
+comments, no trailing commas, special characters escaped (see section 14).
+
+
+4. ITEMS: FIELDS COMMON TO ALL TYPES
+------------------------------------
+  id           REQUIRED. Unique inside the bundle. Lowercase letters, numbers,
+               dashes and underscores; up to 60 characters; starts with a
+               letter or number. Example: "about-us".
+  type         REQUIRED. One of: post, page, app, link, image.
+  title        REQUIRED for every type except image. Over-long titles are cut
+               and flagged (limits are per type, below).
+  slug         optional. The address name: lowercase letters, numbers, dashes.
+               If left out it is made from the title. See section 9.
+  description  optional. Short text. Limits are per type, below.
+  status       optional. "published" (default) or "draft". This is only YOUR
+               SUGGESTION. The owner decides at approval. Use "draft" for
+               anything unverified or that needs review.
+  notes        optional. Up to 1,000 characters. A message to the owner about
+               this item ("price needs checking").
+  source       optional. Where facts, text or pictures came from. Either text,
+               or  {"note": "up to 500 characters", "urls": ["https://..."]}
+               (up to 10 web addresses starting http:// or https://).
+               Always fill this in for facts, quotes and pictures you did not
+               write or make yourself.
+
+
+5. THE FIVE ITEM TYPES
+----------------------
+
+5.1  type "post"  (a blog post; always goes to the Blog)
+     title          REQUIRED, up to 140 characters.
+     body OR body_file   REQUIRED. The text (section 6). Up to 200,000
+                    characters; anything longer is cut and flagged.
+     format         "markdown" (default) or "html".
+     tags           optional list, up to 10 tags, each up to 40 characters.
+     categories     optional (posts only): up to 5 category keys, taken from
+                    "post_categories" in the context pack. A key that does not
+                    exist on the site is left out with a warning; a bundle
+                    never creates a category.
+     published      optional. A date in the past, ISO 8601, to date the post
+                    ("2026-01-02T00:00:00Z"). If missing or in the future,
+                    the time of approval is used.
+     slug           up to 80 characters.
+     Do not repeat the title as a heading at the top of the body; the post
+     page already shows it.
+
+5.2  type "page"  (a web page)
+     title          REQUIRED, up to 100 characters.
+     body OR body_file   REQUIRED. Up to 1,000,000 characters.
+     format         "markdown" (default) or "html".
+     destination    one of:  root   (the top level, like /about/)
+                             or the key of one of the site's sections. A new
+                             site has games (Games), other (3D Things) and
+                             tools (Tools; the default), and the owner can add,
+                             rename and remove sections, so read the keys from
+                             "page_destinations" in the context pack. If a
+                             destination is missing or unknown, the first
+                             section of the site is suggested.
+                    This is a suggestion; the owner can change it.
+     description    optional, up to 200 characters. Used on listing cards and
+                    in search results and page previews. Always write one.
+     icon           optional. ONE emoji, used on listing cards.
+     slug           up to 60 characters.
+     The site header, footer and theme are added automatically. Write only
+     the content of the page: no <html>, <head>, <body>, <title> or <script>.
+     Do not repeat the title as a heading unless you want it twice; for
+     "html" pages start with your own <h1>.
+
+5.3  type "app"  (an app LISTING: text and an icon only)
+     title          REQUIRED, the app name, up to 60 characters.
+     tagline        recommended, up to 120 characters.
+     body           the description, up to 3,000 characters, plain text
+                    (line breaks are kept; no Markdown or HTML formatting).
+     icon           an emoji, OR {{item:ID}} pointing at an image item in the
+                    same bundle. Use nothing else; other values may be
+                    ignored and the default icon used instead.
+     web_url        optional. A web address starting http:// or https://
+                    that opens the app in a browser.
+     slug           up to 50 characters.
+     You CANNOT attach download files (no .apk, .exe, .zip). The listing
+     shows "Coming soon" until the owner adds a release by hand.
+
+5.4  type "link"  (an entry in the Links list)
+     title          REQUIRED, up to 80 characters.
+     url            REQUIRED. Starts with http:// or https://. Anything else
+                    makes the item invalid.
+     description    optional, up to 200 characters.
+     category       optional, up to 40 characters ("Friends", "Tools").
+     slug           up to 60 characters; used for the /go/<slug> address.
+
+5.5  type "image"  (a picture for the image library)
+     file           REQUIRED. "images/<name>.<ext>" where ext is jpg, jpeg,
+                    png, webp or gif. The file must be in the zip and must be
+                    a real picture of that kind (VibePress checks the file
+                    contents, not the name). Up to 8 MB.
+     alt            strongly recommended, up to 150 characters. A plain
+                    description of what the picture shows, for people who
+                    cannot see it and for search.
+     title          optional.
+     Image items need a zip (not a bare manifest.json). Use them for every
+     picture you want to use. Do NOT link pictures hosted on other websites:
+     they can disappear, and VibePress warns about them.
+
+
+6. TEXT AND FORMATTING
+----------------------
+Where to put the text:
+  * "body": the text inline in the JSON. Fine for short items.
+  * "body_file": "items/<name>.md" (or .html, .txt) in the zip. USE THIS for
+    anything longer than a few paragraphs. It avoids JSON escaping mistakes.
+    If both are given, body_file wins.
+
+6.1  MARKDOWN (format "markdown", the default)
+     Standard Markdown with GitHub-style tables:
+        # Heading 1   ## Heading 2   ### Heading 3   (to ###### if needed)
+        **bold**  *italic*  `code`  ~~strike~~
+        - bullet list      1. numbered list
+        > quote            --- (rule)
+        [link text](https://example.com)  or  [text](/about/)
+        ![alt text](/uploads/x.jpg)  (use {{item:ID}}, see section 7)
+        | a | b |  tables
+        ```  fenced code blocks  ```
+     What is kept when the text is shown: headings, paragraphs, line breaks,
+     bold/italic, lists, links, images, tables, quotes, code, rules and basic
+     structure tags. What is NOT kept: "class" and "style" attributes, scripts,
+     frames, forms, and the <details>/<summary> tags. So do not rely on raw
+     HTML inside Markdown for layout or colour. If you need layout or colour,
+     use format "html" (pages only; section 6.2).
+     Posts: formatting beyond the list above is lost, even if you use
+     format "html". For posts, write Markdown.
+
+6.2  HTML (format "html"; pages get the full allow-list below)
+     VibePress keeps ONLY the following and silently removes everything else:
+
+     Tags:  h1 h2 h3 h4 h5 h6 p br hr ul ol li a strong b em i u s code pre
+            blockquote img figure figcaption table thead tbody tfoot tr th td
+            caption div span section article aside details summary sub sup
+            small mark dl dt dd abbr cite q time
+
+     Attributes:
+       a      href, title, rel, name
+       img    src, alt, title, width, height, loading
+       td     colspan, rowspan
+       th     colspan, rowspan, scope
+       ol     start
+       every tag   class, id, style, lang
+       (an id of tds-header or tds-footer is renamed; do not use those)
+
+     Web addresses (href, src): http, https, mailto, tel, or relative
+     ("/about/"). NOT allowed: javascript:, data:, "//host" (protocol-
+     relative).
+
+     Style values (inside style="..."), these properties only:
+       color, background-color              colour names, #hex, rgb(), rgba()
+       text-align                           left right center justify
+       font-size                            px, em, rem, %
+       font-weight                          normal, bold, 100..900
+       font-style                           normal, italic
+       line-height                          number or px/em/rem/%
+       margin, margin-top/-bottom/-left/-right, padding, padding-top/-bottom/
+       -left/-right, width, max-width, min-width, height, max-height, gap,
+       border-radius                        lengths (px, em, rem, %, auto)
+       border, border-top/-bottom/-left/-right     like "1px solid #ccc"
+       display                              block inline inline-block flex grid
+       justify-content, align-items         keyword
+       flex-wrap (wrap|nowrap), flex-direction (row|column)
+       text-decoration                      none underline line-through
+     Anything else (position, float, z-index, url(...), animations, custom
+     properties, !important) is removed.
+
+     ALWAYS REMOVED: script, iframe, frame, object, embed, form, input,
+     button, style, link, meta, base, svg, math, title, html, head, body;
+     every on... event attribute (onclick, onerror...); javascript: and data:
+     addresses.
+
+     Theme classes you may use on pages (they exist in the site theme):
+       card    a rounded, bordered box
+       grid    put on a <ul> or <div> to lay "card" children out in a
+               responsive grid
+       btn     a pill-shaped button for a link:  <a class="btn" href="...">
+       note    a soft grey notice box
+       bubble  rainbow heading text
+     Pages are placed inside a content column about 60rem wide. Do not set
+     page-wide widths or backgrounds; keep layouts simple and readable on a
+     phone.
+
+6.3  General writing rules
+     * Plain, accurate language. One idea per item. Short titles.
+     * Write complete content, not placeholders ("Lorem ipsum", "TODO").
+     * Never invent facts, quotes, prices, dates, reviews, awards or
+       statistics. If unsure, leave it out, or put the item in "draft" with a
+       note to the owner.
+     * Respect copyright. Use only text and pictures you are allowed to use,
+       and record the origin in "source".
+     * Never include passwords, keys, private personal data, or anything
+       secret.
+     * Do not put the site name in every title; the site adds it.
+
+
+7. LINKING INSIDE A BUNDLE:  {{item:ID}}
+----------------------------------------
+Write  {{item:ID}}  wherever a web address belongs, to mean "the final address
+of the item with that id". VibePress fills in the real address when that item
+is added to the site. It works in: body, body_file text, description, icon
+and web_url. Examples:
+
+    ![The shop front]({{item:shop-photo}})        a picture inside text
+    [Read our first post]({{item:hello}})         a link to another item
+    <img src="{{item:shop-photo}}" alt="The shop">      in HTML pages
+    "icon": "{{item:app-icon}}"                   an app icon
+
+What it becomes: an image item -> /uploads/<file>, a page -> its page
+address, a post -> /blog/<slug>, an app -> /apps/<slug>, a link item -> its
+/go/<slug> address.
+
+Rules:
+  * The id must be an item in the SAME bundle. An unknown id is replaced by
+    "#" and flagged to the owner.
+  * An item cannot refer to itself.
+  * VibePress adds items in the right order (pictures first). If the owner
+    ticks a page but not the picture it uses, the page waits and says why.
+
+Linking to things that already exist on the site: use normal addresses
+("/about/", "/blog/my-post") but ONLY those listed in the context pack.
+Never invent an address. Links to other websites must start with https://
+(or http://).
+
+
+8. STATUS, DATES AND THE OWNER'S CONTROL
+----------------------------------------
+  * "status" is a suggestion. The owner chooses Publish or Save as draft for
+    each item at approval.
+  * Everything you send waits for approval. Nothing is live until the owner
+    imports it.
+  * Dates: only "published" on posts is used, and only if it is a past date.
+
+
+9. ADDRESSES (SLUGS)
+--------------------
+  * The slug is the last part of the web address:  /tools/my-page/  or
+    /blog/my-post.
+  * Allowed: lowercase a-z, 0-9 and single dashes. Anything else is converted
+    ("Café au lait!" becomes "cafe-au-lait").
+  * Maximum lengths: post 80, page 60, link 60, app 50.
+  * Two items of the same kind must not want the same slug.
+  * Top-level pages (destination "root") may not use these reserved names:
+    shared, support, games, other, tools, apps, blog, links, go, feedback,
+    get, uploads, downloads, scripts, signpost, admin, backup, search, index.
+  * If an address is already used on the site, VibePress suggests a copy with
+    a number ("about" becomes "about-2"); it never replaces the original.
+
+
+10. WHAT VIBEPRESS CHECKS (so you can avoid problems)
+-----------------------------------------------------
+Whole bundle REFUSED (nothing is added; the reasons are listed):
+  * manifest.json missing, not valid JSON, or not "vibepress_bundle": 1
+  * bundle_id missing or not in the allowed form
+  * "items" missing, empty, or more than 500
+  * the zip has links, "..", spaces or odd characters in names, duplicate
+    names, too many files, or is too large when unpacked
+
+Single item marked INVALID (shown on the checklist, cannot be imported, the
+rest of the bundle still works):
+  * id missing, malformed or duplicated; unknown "type"
+  * required field missing (title, body/body_file, url, file)
+  * "url" or "web_url" not starting with http:// or https://
+  * body_file not found in the zip, or not named items/<name>.md|html|txt
+  * image file missing, or not really a JPG/PNG/WebP/GIF, or over 8 MB
+  * an item that refers to itself
+
+Item FLAGGED with a warning (can still be imported):
+  * text that contained unsafe parts (they are removed)
+  * a title or text that was too long and was cut
+  * a {{item:ID}} that is not in the bundle (replaced by "#")
+  * a picture hosted on another website
+  * a "destination" that is not one of the site's page sections (the first
+    section is used instead), or a destination given for a type that has a
+    fixed place
+
+
+11. COMPLETE EXAMPLE
+--------------------
+File list of the zip:
+
+    manifest.json
+    items/hello.md
+    items/about.md
+    images/shop.png
+
+manifest.json:
+
+{
+  "vibepress_bundle": 1,
+  "bundle_id": "bakery-launch-2026-11",
+  "title": "Bakery launch content",
+  "created": "2026-11-23T10:00:00Z",
+  "generator": "Example AI 1.0",
+  "notes": "Opening hours and prices are placeholders from the brief. Please check before publishing.",
+  "items": [
+    {
+      "id": "shop",
+      "type": "image",
+      "file": "images/shop.png",
+      "alt": "The bakery shop front at sunrise",
+      "source": { "note": "Photo supplied by the owner" }
+    },
+    {
+      "id": "about",
+      "type": "page",
+      "title": "About us",
+      "destination": "root",
+      "description": "Who we are and how we bake.",
+      "icon": "🥖",
+      "format": "markdown",
+      "body_file": "items/about.md"
+    },
+    {
+      "id": "hello",
+      "type": "post",
+      "title": "Hello, world",
+      "tags": ["news", "bakery"],
+      "status": "published",
+      "published": "2026-11-20T09:00:00Z",
+      "body_file": "items/hello.md"
+    },
+    {
+      "id": "prices",
+      "type": "page",
+      "title": "Price list",
+      "destination": "tools",
+      "description": "Our bread and pastry prices.",
+      "format": "html",
+      "status": "draft",
+      "notes": "Prices are examples. Confirm with the owner.",
+      "body": "<h1>Price list</h1><div class=\"grid\"><div class=\"card\"><h2>Sourdough loaf</h2><p>$6.50</p></div><div class=\"card\"><h2>Croissant</h2><p>$3.00</p></div></div>"
+    },
+    {
+      "id": "mill",
+      "type": "link",
+      "title": "The flour mill",
+      "url": "https://example.com/",
+      "description": "Where our flour comes from.",
+      "category": "Friends"
+    },
+    {
+      "id": "timer",
+      "type": "app",
+      "title": "Bread Timer",
+      "tagline": "Never burn a loaf again.",
+      "body": "A simple kitchen timer for bakers.\nWorks in your browser.",
+      "icon": "⏲️",
+      "web_url": "https://example.com/timer"
+    }
+  ]
+}
+
+items/about.md:
+
+    We bake bread the slow way, in a small shop on Main Street.
+
+    ![The shop front]({{item:shop}})
+
+    ## Our story
+
+    Read about our [first week open]({{item:hello}}).
+
+    - Open Tuesday to Saturday
+    - Everything is baked the same morning
+
+items/hello.md:
+
+    We opened the doors today. Come and see the [about page]({{item:about}}).
+
+
+12. TEXT-ONLY EXAMPLE (a bare manifest.json, nothing else)
+----------------------------------------------------------
+
+{
+  "vibepress_bundle": 1,
+  "bundle_id": "three-tips",
+  "title": "Three short tips",
+  "items": [
+    { "id": "tip1", "type": "post", "title": "Keep dough cool",
+      "tags": ["tips"], "body": "Use cold water in summer.\n\nIt slows the rise and improves flavour." },
+    { "id": "tip2", "type": "link", "title": "Baking basics",
+      "url": "https://example.org/basics", "category": "Learning" }
+  ]
+}
+
+
+13. CHECKLIST BEFORE YOU HAND IT OVER
+-------------------------------------
+  [ ] manifest.json is valid JSON and starts with "vibepress_bundle": 1
+  [ ] bundle_id is lowercase letters, numbers and dashes (3 to 60)
+  [ ] every item has a unique id, a valid type and (except images) a title
+  [ ] every body_file path and every image "file" exists in the zip with
+      exactly that name; names use only letters, numbers, . - _ and /
+  [ ] pictures are real JPG/PNG/WebP/GIF files, each under 8 MB, each with
+      "alt" text and a "source" if not yours
+  [ ] all urls begin with https:// (or http://)
+  [ ] no scripts, frames, forms, event handlers or javascript: links anywhere
+  [ ] pages use format "html" only when layout or colour is needed
+  [ ] posts are written in Markdown
+  [ ] every {{item:ID}} names an item in this bundle
+  [ ] nothing invented: facts, prices, quotes and dates are real or flagged in
+      "notes" and the item is "draft"
+  [ ] "notes" at the top and on items tells the owner what to check
+  [ ] no more than 500 items, and the zip is under 50 MB
+
+
+14. COMMON MISTAKES
+-------------------
+  * Writing "vibepress_bundle": "1" (text) instead of 1 (number).
+  * Raw line breaks or unescaped double quotes inside JSON strings. In JSON,
+    write a line break as \n and a double quote as \" or use body_file.
+  * Putting a whole HTML document (<html>...) in a page body. Write only the
+    content.
+  * Using file names with spaces or accents (images/Café Photo.jpg).
+  * Linking to a picture on another website instead of adding it as an image
+    item.
+  * Expecting style or class to survive in Markdown or in posts. It does not.
+  * Inventing a link target for something that is not in the bundle or the
+    context pack.
+  * Reusing a bundle_id for an unrelated batch. Use a new one.
+  * Trying to add settings, menus, themes, users, plugins or downloadable
+    files. These are not possible and are ignored or refused.
+
+==============================================================================
+END OF SPECIFICATION
+==============================================================================

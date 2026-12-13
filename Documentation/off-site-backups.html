@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Off-site backups | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Off-site backups</h1>
+<p class="lead">New in 0.19.0. Where: <strong>Admin &gt; Off-site backups</strong> (under System). A backup that sits on the same server does not survive the server. After the daily backup, VibePress can send a copy to <strong>an SFTP server or an S3-compatible bucket</strong>, optionally <strong>encrypted with a key only you hold</strong>, keep as many copies as you choose, and <strong>prove every week that the newest copy can really be restored</strong>.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Two kinds of target</h3>
+<p><strong>SFTP</strong>: any server you can sign in to over SSH (a second VPS, a NAS, a storage box from a hosting company). Sign in with a password or a private key. <strong>S3-compatible</strong>: Amazon S3, Backblaze B2, Cloudflare R2, Wasabi, DigitalOcean Spaces, MinIO and others that speak the S3 protocol. You enter the endpoint, region, bucket and an access key pair.</p></div>
+<div class="card alt"><h3>Optional encryption with a key you control</h3>
+<p>Switch encryption on and every copy is encrypted on this server <em>before</em> it leaves (AES-256-GCM, the key made from your passphrase with scrypt). The storage only ever sees scrambled bytes. Make a key with one button (32 letters and digits in groups of four, shown <strong>once</strong>) or type your own (12 or more characters). Copies end in <code>.vpenc</code>.</p></div>
+<div class="card"><h3>Credentials stored outside backups, never shown again</h3>
+<p>The password, private key, S3 keys and backup key are kept in <code>data/offsite-secrets.json</code>, sealed with a key made from <code>SESSION_SECRET</code> in your <code>.env</code>, in a file only the VibePress user can read. That file is <strong>never put in any backup</strong>, and neither is the off-site log (<code>offsite-state.json</code>). No page shows a saved value again: you see only that one is saved, and when. Leave a field empty to keep it, type a new one to replace it.</p></div>
+<div class="card alt"><h3>A test restore that reports success or failure</h3>
+<p>Every week (or every 2 weeks, or monthly; you choose) VibePress downloads the <strong>newest copy</strong>, checks it is the copy that was sent (checksum), decrypts it with your key, unpacks it in a scratch folder and runs <em>the same safety checks a real restore runs</em>: the layout, no links, the saved look validated, every data <code>.json</code> file readable. Nothing on your site is changed. The first copy is tested right away. The result is on the page, in the audit log and on the Dashboard tile; a failure also emails the owner if email is set up (<code>SMTP_URL</code> and <code>NOTIFY_EMAIL</code> in <code>.env</code>).</p></div>
+<div class="card"><h3>Retention you can configure</h3>
+<p><strong>Always keep the newest N copies</strong> (1 to 365, default 14). Optionally <strong>also keep any copy younger than D days</strong>. A copy is deleted only when it is beyond the newest N <em>and</em> older than D days (D = 0 means age is ignored). Only copies <strong>made by this site</strong> are ever deleted: their names start with <code>vp-</code> and this site's own 8-character id, so other files in the folder, and copies from other VibePress sites sharing the folder or bucket, are never touched.</p></div>
+
+<div class="use"><strong>Use case: the server dies.</strong> Your VPS provider loses the disk at 2 a.m. Nobody can read the daily backups: they were on that disk. Because off-site backups were on, last night's encrypted copy is on a storage box in another country. You make a new VPS, install VibePress, download the copy, open it with your key, upload it under Backup &gt; Restore, and the site is back with last night's posts.</div>
+<div class="use"><strong>Use case: "does it actually work?"</strong> Six months after setting it up, the storage account's password was changed and the sends started failing. The failure showed on the Dashboard tile and an email arrived after three failed tries, so you fixed it in a day instead of finding out during a disaster.</div>
+<div class="use"><strong>Use case: someone else's cloud.</strong> You use a cheap bucket you do not fully trust. With encryption on, a leaked bucket exposes nothing readable. You keep the key in your password manager.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Off-site backups</strong>. Choose the <strong>kind of target</strong>.</li>
+<li><strong>SFTP:</strong> enter the server name, port, user name and a folder (it is made if missing). Choose password or private key and enter it. Choose <strong>Save settings</strong>. Then press <strong>Look up the SFTP host key</strong>: VibePress connects, shows the server's fingerprint, and you compare it with what your provider shows (or run <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> on the server). If they match, press <strong>They match: trust this key</strong>. Nothing connects for backups without a trusted key.</li>
+<li><strong>S3-compatible:</strong> enter the endpoint (for example <code>https://s3.us-west-004.backblazeb2.com</code>), the region, the bucket, an optional folder, the access key ID and the secret. Give those keys only the rights to list, read, write and delete in that one bucket. Leave <em>path-style</em> ticked unless your service asks for <code>bucket.endpoint</code> addresses.</li>
+<li>Choose <strong>Save and test the connection</strong>. It signs in, writes a small probe file and deletes it. If the keys can add files but not delete them, you get a warning: retention would not be able to clean up.</li>
+<li>For encryption: press <strong>Make me a key</strong> (or enter your own under <em>Backup key</em>). <strong>Write the key down now</strong> in a password manager or on paper; it is shown only once. Tick <em>Encrypt copies</em> and save.</li>
+<li>Choose <strong>what to send</strong> (Data only is the daily backup, small; Entire site + data and Everything make a bigger copy of that kind at send time and delete the local temporary file after), <strong>how often</strong>, how many copies to <strong>keep</strong>, and how often to <strong>test a restore</strong>.</li>
+<li>Tick <strong>Send a copy of my backups off this server</strong> and save. The first copy goes out after the next daily backup, or press <strong>Send a copy now</strong>. Watch <strong>Status</strong>: the last copy, the last test restore, retention.</li>
+</ol>
+
+<h2>3. What is sent, and when</h2>
+<ul>
+<li><strong>Data only</strong> (default): the newest daily backup (<code>auto-data-</code>) is sent right after it is made. If there is none that is new enough, a fresh data backup is made for the purpose.</li>
+<li><strong>Entire site + data</strong> and <strong>Everything</strong>: a backup of that kind is made when a send is due and removed from this server when the send is over (it is not added to the local list of kept backups). The login file and plugin private files are <strong>never</strong> included in off-site copies.</li>
+<li><strong>Schedule.</strong> A timer looks every 10 minutes and also right after the daily backup. A copy is due when the chosen time (a day, 2 days, a week) minus one hour of slack has passed since the last good copy.</li>
+<li><strong>Names.</strong> <code>vp-</code> + this site's id + the local backup name, for example <code>vp-1a2b3c4d-auto-data-20261204-0300.tar.gz</code> (and <code>.vpenc</code> when encrypted). SFTP uploads are written as <code>name.part</code> and renamed when complete, so an interrupted upload never looks like a finished copy; leftovers older than a day are cleaned up.</li>
+<li><strong>When a send fails</strong>, the local backups are untouched. It is tried again after 1, 2 and 4 hours, then waits for the next scheduled time. After the third failure in a row the owner is emailed once (if email is set up). The page and the Dashboard tile say it failed, and why.</li>
+</ul>
+
+<h2>4. The test restore, exactly</h2>
+<ul>
+<li>It picks the newest copy of this site on the target, downloads it, and compares its size and checksum with what was recorded when it was sent. A copy that changed or was cut short on the server fails here.</li>
+<li>An encrypted copy is decrypted with the saved key. The encryption itself detects damage: a flipped byte, a cut-short file, swapped or missing blocks all fail.</li>
+<li>The archive is unpacked in a scratch folder and checked like a real restore (no unsafe paths or links, only the parts a backup has, <code>brand.json</code> valid) and every data <code>.json</code> file is read. The scratch folder is deleted.</li>
+<li><strong>It does not prove</strong> that your site would look right after restoring, only that the file is whole, opens with your key, and passes every check the restore makes before it changes anything.</li>
+<li><strong>Old copies are not deleted while the last test restore failed</strong>, so a bad run cannot quietly eat the good copies.</li>
+<li>If you change the key, the newest copy is from the earlier key: the test says so and asks for a new copy instead of failing confusingly. The next send uses the new key and is tested at once.</li>
+<li>A test downloads one whole copy each time. Some providers charge for downloads.</li>
+</ul>
+
+<h2>5. Restoring from an off-site copy</h2>
+<ol class="steps">
+<li>Install VibePress on the new (or repaired) server and sign in.</li>
+<li>Download the copy you want from your SFTP server or bucket (any SFTP program, or your provider's web page).</li>
+<li>If it ends in <code>.vpenc</code>, open it on any computer that has Node.js (the version VibePress itself runs on is sure to work; see the README): <code>VP_BACKUP_KEY="your key" node app/offsite-decrypt.js vp-1a2b3c4d-auto-data-20261204-0300.tar.gz.vpenc</code>. It asks for the key if the variable is not set (typing is hidden). It writes the normal <code>.tar.gz</code> and never overwrites an existing file. A wrong key or a damaged file gives a plain message and writes nothing.</li>
+<li>Go to <strong>Admin &gt; Backup &gt; Restore from a file</strong> and upload the <code>.tar.gz</code> (the upload limit is 1 GB). See <a href="backup-and-restore.html">Backup and restore</a>.</li>
+<li>Off-site credentials are <strong>not</strong> in the backup. Enter them again on this page (and the key, if you want new copies to use the same one).</li>
+</ol>
+
+<h2>6. The encrypted file format</h2>
+<p>So that you are never dependent on VibePress to open your own backups, this is the whole format ("VPBKENC1"). A reader is about 25 lines in any language with AES-GCM and scrypt.</p>
+<div class="scroll"><table>
+<thead><tr><th>Part</th><th>Bytes</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Magic</td><td>8</td><td><code>VPBKENC1</code></td></tr>
+<tr><td>Chunk size</td><td>1</td><td>power of two; 20 means 1 MiB</td></tr>
+<tr><td>scrypt cost</td><td>3</td><td>log2(N) (15), r (8), p (1)</td></tr>
+<tr><td>Salt</td><td>16</td><td>random, for scrypt</td></tr>
+<tr><td>Nonce prefix</td><td>4</td><td>random</td></tr>
+<tr><td>Chunks</td><td>rest</td><td>each is AES-256-GCM ciphertext of up to one chunk followed by its 16-byte tag; every chunk is full-size except the last</td></tr>
+</tbody></table></div>
+<p><strong>Key:</strong> <code>scrypt(passphrase as NFKC-normalised UTF-8, salt, N, r, p)</code> to 32 bytes. <strong>Nonce</strong> of chunk <em>i</em>: the 4-byte prefix + <em>i</em> as 8 bytes, big endian, from 0. <strong>Additional authenticated data</strong>: the 32 header bytes plus one byte, <code>1</code> for the last chunk and <code>0</code> for all others. The last-chunk byte is what makes a copy that was cut at a block boundary fail instead of quietly giving a smaller backup. An empty file is one empty last chunk (just its tag). The test suite includes an independent reader written from this description alone.</p>
+
+<h2>7. Limits and honest notes</h2>
+<ul>
+<li><strong>The key lives on this server too</strong> (sealed, but a person who controls the server can use it). Encryption protects the copies against whoever can read the <em>storage</em>, not against someone who has taken over this server. Keep your own copy of the key somewhere else: if this server is lost, the key on it is lost with it.</li>
+<li><strong>Changing the key</strong> does not re-encrypt copies already sent; they need the key they were made with. Replacing a key needs a tick in a box that says so.</li>
+<li><strong>If <code>SESSION_SECRET</code> in <code>.env</code> is changed</strong>, the sealed credentials cannot be opened any more; the page says so and you enter them again.</li>
+<li><strong>S3 copies go up in one request</strong>, which S3 allows up to 5 GB; a bigger copy is refused with a message (use Data only, or SFTP). There is no multipart upload.</li>
+<li><strong>Addresses are checked.</strong> By default the target must be on the public internet; private, loopback and cloud-metadata addresses are refused. Tick <em>This target is on my own network</em> for a NAS or MinIO box at home (that also allows <code>http://</code> for S3); link-local and reserved addresses stay refused.</li>
+<li><strong>SFTP host key:</strong> pinned. If the server is reinstalled or its key changes, connections stop with a message that names the new fingerprint; look the key up again only if you know why it changed. Changing the server name or port clears the trusted key.</li>
+<li>Copies from <em>another</em> installation (another site id) are never pruned by this one. If you restore a backup onto a new server, the restored settings bring the same site id with them, so the new server continues the same series of copies.</li>
+<li>Plugin private files and the login file are not sent off-site.</li>
+<li><strong>Not tested:</strong> against the real services (Amazon, Backblaze, Cloudflare, Wasabi) or a real OpenSSH server: the tests use an S3 stand-in that checks every signature and a real SSH server built from the same library. The S3 signing is checked against the examples in the AWS documentation and was cross-checked against an independent signing library on 700 requests. Try <em>Save and test the connection</em> with your provider; it is the real test.</li>
+</ul>
+
+<h2>8. Backups and the audit log</h2>
+<p>The settings (<code>data/offsite.json</code>: target address, folder, schedule, retention, this site's id) are part of data backups; no credentials are in it. Every send, test restore, trusted host key, key change and removal of credentials is a line in the audit log, with no secret in it. Only administrators can open the page.</p>
+
+<h2>9. Messages you may see</h2>
+<ul>
+<li><em>"The host key is not the one you trusted"</em>: the server presented a different key. See the note above.</li>
+<li><em>"The server refused the user name, password or key."</em> / <em>"SignatureDoesNotMatch"</em>: wrong credentials, or for S3 a wrong secret, region or endpoint.</li>
+<li><em>"Not enough free disk space to make the encrypted copy"</em>: the encrypted copy is written next to the backups first; free some space.</li>
+<li><em>"The copy on the server is not the copy that was sent"</em>: it was changed or damaged on the storage after the upload. Old copies are kept; send a new one.</li>
+<li><em>"The newest copy was encrypted with an earlier key"</em>: you changed the key; send a new copy.</li>
+<li><em>"These keys can add files but not delete them"</em>: retention cannot clean up with these rights.</li>
+</ul>
+</main>
+</body>
+</html>

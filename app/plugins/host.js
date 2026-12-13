@@ -1,6 +1,6 @@
 /* The host side: starts each server plugin in its own restricted Node process, passes requests in, checks every call the plugin makes back. */
 const { fork, spawnSync } = require("child_process"), path = require("path"), https = require("https"), dns = require("dns"), net = require("net");
-const registry = require("./registry"), pdata = require("./pdata");
+const registry = require("./registry"), pdata = require("./pdata"), humanCheck = require("../human"), mailer = require("../mailer");
 const RUNNER = path.join(__dirname, "runner.js");
 const MAXFETCH = 524288, tmo = e => ((e && e.timeout) || 3) * 1000;
 
@@ -56,7 +56,7 @@ const sendRequest = (u, ms) => new Promise((ok, no) => {
 
 const running = new Map();                                               // id -> live process state
 const hist = new Map(), H = id => { if (!hist.has(id)) hist.set(id, { crashes: [], log: [] }); return hist.get(id); };   // survives restarts
-let deps = { listPages: () => [], siteInfo: () => ({}), fetch: null };   // fetch can be replaced in tests, but the address checks (checkUrl) always run first
+let deps = { listPages: () => [], siteInfo: () => ({}), getPost: () => null, fetch: null };   // fetch can be replaced in tests, but the address checks (checkUrl) always run first
 exports.configure = d => { deps = Object.assign(deps, d); };
 
 function apiCall(entry, fn, args) {                                      // every call a plugin makes comes through here and is checked
@@ -69,16 +69,24 @@ function apiCall(entry, fn, args) {                                      // ever
     case "pages.list": if (!has("pages:read")) throw new Error("Needs the pages:read permission."); return deps.listPages();
     case "site.get": if (!has("site:read")) throw new Error("Needs the site:read permission."); return deps.siteInfo();
     case "fetch": { const hosts = entry.permissions.filter(p => p.startsWith("net:")).map(p => p.slice(4)); if (!hosts.length) throw new Error("Needs a net:<host> permission."); const cap = Math.max(1500, tmo(entry) - 800), want = Math.floor(Number(args[1])) || 0; const u = checkUrl(String(args[0]), hosts); return (deps.fetch || ((url, h, ms) => sendRequest(u, ms)))(u.href, hosts, want >= 500 ? Math.min(want, cap) : cap); }
+    case "posts.get": { if (!has("posts:read")) throw new Error("Needs the posts:read permission."); const slug = String(args[0] || ""); return /^[a-z0-9-]{1,80}$/.test(slug) ? deps.getPost(slug) || null : null; }
+    case "human.config": return { required: humanCheck.required(), sitekey: humanCheck.required() ? humanCheck.sitekey() : "" };
+    case "human.verify": return humanCheck.verify(String(args[0] || ""));
     case "settings.get": return pdata.settings.withDefaults(entry.settings || { fields: {} }, pdata.settings.get(id));
     case "files.list": if (!has("files:private")) throw new Error("Needs the files:private permission."); return pdata.files.list(id).map(f => ({ id: f.id, name: f.name, size: f.size, sha256: f.sha256 }));
     case "files.grant": { if (!has("files:private")) throw new Error("Needs the files:private permission."); const o = args[1] && typeof args[1] === "object" ? args[1] : {};
       const fid = String(args[0]); if (!pdata.files.get(id, fid)) throw new Error("There is no such file.");
       const g = pdata.grants.create(id, fid, Math.min(Math.max(parseInt(o.ttl, 10) || 600, 30), 3600), Math.min(Math.max(parseInt(o.uses, 10) || 1, 1), 10));
       return { url: `/x-api/${id}/dl/${g.token}`, expires: g.expires }; }
-    case "data.add": { const sp = (entry.collections || {})[String(args[0])]; return pdata.srv.add(id, String(args[0]), sp, args[1], args[2] && args[2].approved); }
+    case "data.add": { const sp = (entry.collections || {})[String(args[0])]; return pdata.srv.add(id, String(args[0]), sp, args[1], args[2]); }
     case "data.find": { const sp = (entry.collections || {})[String(args[0])]; return pdata.srv.find(id, String(args[0]), sp, String(args[1]), args[2]); }
     case "data.update": { const sp = (entry.collections || {})[String(args[0])]; return pdata.srv.update(id, String(args[0]), sp, String(args[1]), args[2]); }
     case "data.approve": { const sp = (entry.collections || {})[String(args[0])]; return pdata.srv.setApproved(id, String(args[0]), sp, String(args[1]), args[2]); }
+    case "data.state": { const sp = (entry.collections || {})[String(args[0])]; return pdata.srv.state(id, String(args[0]), sp, String(args[1]), String(args[2])); }
+    case "data.remove": { const sp = (entry.collections || {})[String(args[0])]; return pdata.srv.remove(id, String(args[0]), sp, String(args[1])); }
+    case "mail.configured": { if (!has("mail:owner")) throw new Error("Needs the mail:owner permission."); return mailer.configured(); }
+    case "mail.owner": { if (!has("mail:owner")) throw new Error("Needs the mail:owner permission."); const ok = mailer.configured(); if (ok) mailer.toOwner(id, String(args[0] || ""), String(args[1] || "")).catch(() => {}); return ok; }   // sent in the background so a slow mail server never holds up the visitor; true = it was handed over
+    case "data.count": { const sp = (entry.collections || {})[String(args[0])]; return pdata.srv.count(id, String(args[0]), sp, args[1]); }
     case "data.list": { const sp = (entry.collections || {})[String(args[0])]; return pdata.srv.list(id, String(args[0]), sp, args[1]); }
     default: throw new Error("Unknown call.");
   }

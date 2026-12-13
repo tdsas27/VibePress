@@ -87,3 +87,10 @@ dialog .chk{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--
 .pe-view{color:var(--accent)}
 .pe-note{margin:4px 0;padding:8px;border-radius:6px;background:var(--accent-soft);font-size:12px;line-height:1.4}
 @media(max-width:720px){.pe-side{display:block;max-height:34vh;overflow:auto}.pe-set{grid-template-columns:1fr 1fr}.pe-set h2,.pe-back,.pe-addr,.pe-note,.pe-view{grid-column:1/-1}}
+.pe-set>select,.pe-blk{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--ink);font-size:13px}
+.pe-blk{cursor:pointer}
+
+.vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.tds-skip{position:absolute;left:.75rem;top:-8rem;z-index:1000;padding:.7rem 1.1rem;border-radius:.8rem;background:#fff;color:#000;border:3px solid #000;font-weight:700}
+.tds-skip:focus{top:.75rem}
+[tabindex="-1"]:focus{outline:none}

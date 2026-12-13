@@ -1,15 +1,19 @@
 /* Starter privacy and cookie policy text, written to match what this software actually does. Review and adjust for your situation. */
+/* Only added when the Comments plugin is installed and turned on, so a site without comments is not told about them. */
+const commentsPrivacy = `**Comments.** If you leave a comment on a blog post, we receive what you type: your comment and, if you choose to give one, a name (a nickname or nothing at all is fine). We do not ask for your email address. **We do not store your IP address with your comment**, and we do not save any code made from it. To slow down spam, the server briefly counts how many comments one connection has sent in the last hour; that count is kept in memory only, under a one-way code that is never written to disk and is gone when the program restarts. Like any visit, your request still appears in the server logs described above. New comments can wait for our approval before they show. Approved comments are shown to everyone under the post with your name and the date. Comments that look like spam are kept in a separate folder until we delete them. Comments are plain text and links in them are not clickable. Replies are shown under the comment they answer. After you send a comment, your browser keeps a random edit key (in local storage, not a cookie, and not linked to you) for a short time so you can change or delete your comment; we store only a one-way hash of that key, and an edited comment is checked again. If the site is set up for it, we may send an email to the site owner (never to you) saying that a comment is waiting, with a short excerpt of it. You can ask us to delete your comment at any time, and if a blog post is deleted its comments are deleted with it.
+
+`;
 exports.privacy = v => `*Last updated: ${v.date}*
 
 ${v.name} ("we", "us") runs ${v.domain}. This policy explains what information we handle when you use the site. Questions? Contact us at ${v.contact}.
 
 ## What we collect
 
-**Server logs.** Like most websites, our server automatically records your IP address, the time of your visit, the pages you request, your browser type, and the page that sent you here. We use this to keep the site running, stop spam and abuse, and block attacks. Addresses that cause many errors may be blocked for a few hours. We also look at summary reports built from these logs, such as which pages are popular, which websites send visitors, and which countries and devices visitors use. These reports do not identify individual visitors. Logs are kept for a short time (usually about two weeks) and then deleted.
+**Server logs.** Like most websites, our server automatically records your IP address, the time of your visit, the pages you request, your browser type, and the page that sent you here. We use this to keep the site running, stop spam and abuse, and block attacks. Addresses that cause many errors may be blocked for a few hours. We also look at summary reports built from these logs, such as which pages are popular, which websites send visitors, and which countries and devices visitors use. These reports do not identify individual visitors. Logs are kept for a short time (usually about two weeks) and then deleted. If someone tries to sign in to the admin area of this site, a shortened form of their IP address (the last number is dropped), the time and whether the attempt worked are also kept in a separate security log for up to a year.
 
 **Feedback and tester forms.** If you send feedback, we receive what you type: the message type, your message, and optionally your name and contact details. If you apply to be a tester, we also collect the app you want to test, your device and system, your age range, your country or region, and any social links you choose to add. We use this to reply, fix problems, improve our apps, and choose testers. We do not store your IP address with your message. We keep messages until they are no longer needed, and you can ask us to delete yours at any time.
 
-**Downloads.** We count how many times each file is downloaded. The count is not linked to you.
+${v.comments ? commentsPrivacy : ""}**Downloads.** We count how many times each file is downloaded. The count is not linked to you.
 
 **Site owner login.** Only the site owner signs in to the admin area. Visitors do not need an account.
 
@@ -22,7 +26,7 @@ We do not sell your information, show advertising, or use third-party analytics 
 Some features involve other companies, which have their own privacy policies:
 
 - **Google Fonts.** Your browser downloads our font from Google, so Google receives your IP address and browser details.
-- **Cloudflare Turnstile.** Our feedback form may use Cloudflare Turnstile to tell people from bots.
+- **Cloudflare Turnstile.** Our feedback form${v.comments ? " and comment form" : ""} may use Cloudflare Turnstile to tell people from bots.
 - **Games and apps hosted elsewhere.** Some games appear inside a frame from another website, which handles your information under its own rules.
 - **Tips and support.** If you tip us through Buy Me A Coffee, Venmo, or a cryptocurrency network, that service processes your payment. We never see or store your payment details.
 - **Links.** Links to social networks and other sites take you outside our control.
@@ -64,7 +68,7 @@ Cookies are small text files that a website stores in your browser. Websites als
 
 Some features load content from other companies, which may set their own cookies or similar storage:
 
-- **Cloudflare Turnstile** (on the feedback form, when enabled) checks that a visitor is human and may use cookies or local storage to do that.
+- **Cloudflare Turnstile** (on the feedback form${v.comments ? " and the comment form" : ""}, when enabled) checks that a visitor is human and may use cookies or local storage to do that.
 - **Games and tools shown from other websites** run on that website, which may store your progress or settings in your browser.
 - **Google Fonts** delivers our font. It receives your IP address but does not need cookies to do so.
 - **Links to social networks, payment services and other sites** follow those sites' own cookie rules.

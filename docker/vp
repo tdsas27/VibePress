@@ -1,0 +1,155 @@
+#!/bin/bash
+# VibePress container program: starts the site and does the container's housekeeping.
+#   vp run                 start Nginx, the app and the rule watcher (the default)
+#   vp setup-admin         create or add an administrator (use:  docker compose exec -it vibepress vp setup-admin)
+#   vp backup <folder>     write a complete copy of all your data (site, data, settings, brand) into <folder>
+#   vp restore <file>      put such a copy (or a before-upgrade-*.tar.gz) back; stop the site first
+#   vp healthcheck | version | info
+# Set VP_ROOT_FOR_TESTS to run against a scratch folder (used by the test suite; never set it in real use).
+set -euo pipefail
+say()  { printf '\n==> %s\n' "$*"; }
+warn() { printf 'Warning: %s\n' "$*" >&2; }
+die()  { printf '\nError: %s\n' "$*" >&2; exit 1; }
+
+DIR="${VIBEPRESS_DIR:-/var/www/vibepress}"
+APPU="${VP_APP_USER:-vibepress}"
+STATE="$DIR/state"; DATA="$DIR/app/data"; SITE="$DIR/site"; BK="$DIR/backups"; NGXDIR="${VP_NGINX_CONF_DIR:-/etc/nginx/conf.d}"
+LOGDIR="${VP_LOG_DIR:-/var/log/nginx}"
+cmd="${1:-run}"; shift || true
+
+as_app() { if [ "$(id -u)" -eq 0 ]; then setpriv --reuid="$APPU" --regid="$APPU" --init-groups "$@"; else "$@"; fi; }
+kv() { grep -E "^$1=" "$STATE/runtime.env" 2>/dev/null | head -1 | cut -d= -f2- || true; }
+
+# Everything the app needs, from runtime.env (made once) and the container's own settings. Exported for the app and the helper programs.
+load_env() {
+  [ -f "$STATE/runtime.env" ] || die "Not set up yet: start the container once (docker compose up -d) before using this command."
+  export SESSION_SECRET="$(kv SESSION_SECRET)" ADMIN_PATH="$(kv ADMIN_PATH)"
+  export PORT=3100 SITE_DIR="$SITE" UPLOAD_DIR="$SITE/uploads" DOWNLOAD_DIR="$SITE/downloads" BACKUP_DIR="$BK" BRAND_FILE="$STATE/brand.json"
+  export NGINX_ACCESS_LOG="$LOGDIR/access.log" MAX_APP_MB="${MAX_APP_MB:-600}" NGINX_VHOST="$NGXDIR/vibepress.conf" REDIRECTS_HELPER=/usr/local/sbin/vibepress-apply-redirects
+  export SITE_URL="${VP_SITE_URL:-http://localhost}" SITE_NAME="${VP_SITE_NAME:-My VibePress Site}" VIBEPRESS_DIR="$DIR" VP_CONTAINER=1
+  case "$SITE_URL" in https://*) export NODE_ENV=production ;; *) export NODE_ENV=development ;; esac
+}
+
+valid_nets() { local x; for x in $1; do [[ "$x" =~ ^[0-9a-fA-F:.]+(/[0-9]{1,3})?$ ]] || die "VP_TRUSTED_PROXIES: '$x' is not an address or network (example: 172.16.0.0/12)."; done; }
+
+# Nginx: the site is the SAME template a server install uses, with three container changes: any host name, the real visitor address and
+# "https" taken from a proxy in front (only from the trusted networks), and no HTTPS of its own (a proxy in front does that).
+render_nginx() {
+  local nets="${VP_TRUSTED_PROXIES-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.1/32 fc00::/7}" x
+  valid_nets "$nets"
+  mkdir -p "$NGXDIR"
+  {
+    echo "# Made by vp at every start. Do not edit."
+    for x in $nets; do echo "set_real_ip_from $x;"; done
+    [ -n "$nets" ] && { echo "real_ip_header X-Forwarded-For;"; echo "real_ip_recursive on;"; }
+    echo 'geo $realip_remote_addr $vp_trusted {'; echo '    default 0;'; for x in $nets; do echo "    $x 1;"; done; echo '}'
+    echo 'map "$vp_trusted:$http_x_forwarded_proto" $vp_proto { default $scheme; "1:https" https; }'
+  } > "$NGXDIR/00-vibepress-proxy.conf"
+  local proto='s#(proxy_set_header X-Forwarded-Proto )\$scheme;#\1$vp_proto;#'
+  sed -E -e "s#__DOMAIN__#_#g" -e "s#__SITE_DIR__#$SITE#g" -e "s#__APP_DIR__#$DIR/app#g" -e "s#__ADMIN_PATH__#$ADMIN_PATH#g" -e "s#__PORT__#3100#g" \
+      -e 's#listen 80;#listen 80 default_server;#' -e "$proto" "$DIR/nginx/vibepress.conf.template" > "$NGXDIR/vibepress.conf"
+  sed -E -e "s#__PORT__#3100#g" -e "$proto" "$DIR/nginx/plugins.conf.template" > "$DATA/nginx-plugins.conf"
+  chmod 644 "$DATA/nginx-plugins.conf"
+}
+
+pack() {   # pack <file>: all of the owner's data, in the layout both backup and the upgrade safety copy use
+  local out="$1" items=(site app/data state) rc=0
+  tar czf "$out" -C "$DIR" --exclude='app/data/plugin-staging' --exclude='*.tmp' "${items[@]}" || rc=$?
+  [ "$rc" -le 1 ] || { rm -f "$out"; return 1; }
+  chmod 600 "$out"
+}
+
+version_in_archive() { tar xzOf "$1" state/installed-version 2>/dev/null | head -n1 || true; }
+
+do_run() {
+  [ "$(id -u)" -eq 0 ] || die "vp run must start as root (Nginx needs it; the app itself runs as '$APPU')."
+  say "VibePress $(cat "$DIR/VERSION") starting"
+  mkdir -p "$STATE" "$DATA" "$SITE" "$BK" "$LOGDIR"
+  local first=0 old new; new="$(cat "$DIR/VERSION")"
+  if [ ! -f "$STATE/runtime.env" ]; then
+    first=1; umask 077
+    printf 'SESSION_SECRET=%s\nADMIN_PATH=%s\n' "$(openssl rand -hex 32)" "${VP_ADMIN_PATH:-/admin-$(openssl rand -hex 6)}" > "$STATE/runtime.env"
+    umask 022
+  fi
+  chmod 600 "$STATE/runtime.env"; chown root:root "$STATE/runtime.env"      # the app user can read neither it nor change it
+  load_env
+  [[ "$ADMIN_PATH" =~ ^/[A-Za-z0-9_-]+$ ]] || die "ADMIN_PATH in state/runtime.env must look like /admin-abc123 (letters, digits, - and _)."
+  for d in "$STATE" "$DATA" "$SITE" "$BK"; do [ "$(stat -c %U "$d")" = "$APPU" ] || chown -R "$APPU:$APPU" "$d"; done
+  chmod 700 "$DATA" "$BK"
+
+  old="$(cat "$STATE/installed-version" 2>/dev/null || true)"
+  if [ -n "$old" ] && [ "$old" != "$new" ] && [ "${VP_SKIP_UPGRADE_BACKUP:-0}" != 1 ]; then
+    say "Version changed ($old -> $new): making a safety copy first"
+    local need free f="$BK/before-upgrade-$old-to-$new-$(date +%Y%m%d-%H%M%S).tar.gz"
+    need="$(du -sk "$SITE" "$DATA" "$STATE" 2>/dev/null | awk '{s+=$1} END{print s+0}')"; free="$(df -Pk "$BK" | awk 'NR==2{print $4}')"
+    [ "${free:-0}" -ge $((need + 204800)) ] || die "Not enough free disk space for the safety copy (needs about $((need/1024)) MB plus 200 MB). Nothing was changed. Free some space, or set VP_SKIP_UPGRADE_BACKUP=1 if you have your own backup."
+    pack "$f" || die "The safety copy could not be made. Nothing was changed."
+    chown "$APPU:$APPU" "$f"; echo "Saved $f"
+    ls -1t "$BK"/before-upgrade-*.tar.gz 2>/dev/null | tail -n +6 | xargs -r rm -f      # keep the newest 5
+  fi
+
+  # Same steps as update.sh: refresh the shared page files (never the pictures of an existing site), brand file, rebuild pages and listings.
+  if [ ! -f "$STATE/brand.json" ]; then
+    SITE_NAME="$SITE_NAME" DOMAIN="${VP_DOMAIN:-${SITE_URL#*://}}" node -e '
+      const fs=require("fs"),b=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+      b.name=process.env.SITE_NAME; b.domain=process.env.DOMAIN.replace(/[:/].*$/,"");
+      fs.writeFileSync(process.argv[2],JSON.stringify(b,null,2));' "$DIR/config/brand.example.json" "$STATE/brand.json"
+    chown "$APPU:$APPU" "$STATE/brand.json"
+  fi
+  if [ -f "$SITE/shared/tds.js" ]; then rsync -a --chown="$APPU:$APPU" --exclude 'shared/img' "$DIR/templates/static/" "$SITE/"
+  else rsync -a --chown="$APPU:$APPU" "$DIR/templates/static/" "$SITE/"; fi
+  as_app mkdir -p "$SITE"/{games,other,tools,apps,uploads,downloads}
+  touch "$DATA/nginx-firewall.conf"; [ -f "$DATA/nginx-maintenance.conf" ] || echo "# Maintenance mode is off." > "$DATA/nginx-maintenance.conf"
+  [ -f "$DATA/nginx-redirects.conf" ] || echo "# No redirects yet." > "$DATA/nginx-redirects.conf"
+  chmod 644 "$DATA"/nginx-*.conf
+  render_nginx
+  chown "$APPU:$APPU" "$DATA"/nginx-*.conf
+  as_app node "$DIR/app/render-site.js"
+  as_app env BRAND_FILE="$BRAND_FILE" node "$SITE/scripts/build-index.js" "$SITE"
+  chmod -R a+rX "$SITE"
+  echo "$new" > "$STATE/installed-version"; chown "$APPU:$APPU" "$STATE/installed-version"
+
+  [ -f "$LOGDIR/access.log" ] || install -m 0640 -o www-data -g adm /dev/null "$LOGDIR/access.log"
+  [ -f "$LOGDIR/error.log" ] || install -m 0640 -o www-data -g adm /dev/null "$LOGDIR/error.log"
+  /usr/sbin/nginx -t || die "Nginx did not accept the generated settings (message above)."
+
+  if [ ! -s "$DATA/admin.json" ]; then
+    printf '\n*** No administrator yet. Create one with:\n***   docker compose exec -it vibepress vp setup-admin\n'
+  fi
+  say "Starting Nginx, the app and the watcher"
+  /usr/sbin/nginx -g 'daemon off;' & local p_ngx=$!
+  /usr/local/bin/vp-watch & local p_w=$!
+  ( cd "$DIR/app" && exec setpriv --reuid="$APPU" --regid="$APPU" --init-groups node server.js ) & local p_app=$!
+  trap 'kill -TERM $p_ngx $p_w $p_app 2>/dev/null || true' TERM INT
+  printf 'VibePress is up. Admin address: %s%s/\n' "$SITE_URL" "$ADMIN_PATH"
+  wait -n "$p_ngx" "$p_w" "$p_app" || true
+  warn "One of the programs stopped; stopping the container so it can be restarted cleanly."
+  kill -TERM "$p_ngx" "$p_w" "$p_app" 2>/dev/null || true; wait || true; exit 1
+}
+
+case "$cmd" in
+  run) do_run ;;
+  setup-admin) load_env; cd "$DIR/app"; exec setpriv --reuid="$APPU" --regid="$APPU" --init-groups node setup-admin.js ;;
+  version) cat "$DIR/VERSION" ;;
+  info) load_env; echo "Version: $(cat "$DIR/VERSION")"; echo "Admin:   $SITE_URL$ADMIN_PATH/"; echo "Volumes: $DATA  $SITE  $STATE  $BK  $LOGDIR" ;;
+  healthcheck)
+    a="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1/ || true)"; b="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1/blog/ || true)"
+    [ "$a" = 200 ] && [ "$b" = 200 ] || { echo "site answered $a, app answered $b"; exit 1; } ;;
+  backup)
+    out="${1:-}"; [ -d "$out" ] || die "Usage: vp backup <existing folder>   (with Docker: see docker/backup.sh)"
+    [ -f "$STATE/runtime.env" ] || die "Nothing to back up yet: the container has not been started."
+    f="$out/vibepress-$(cat "$DIR/VERSION")-all-$(date +%Y%m%d-%H%M%S).tar.gz"; pack "$f" || die "The backup could not be made."
+    echo "Wrote $f"; echo "It holds your site, data, settings, brand and the secret key. Keep it private." ;;
+  restore)
+    f="${1:-}"; if [ ! -f "$f" ] && [ -n "$f" ] && [ -f "$BK/$f" ]; then f="$BK/$f"; fi
+    [ -f "$f" ] || die "Usage: vp restore <file.tar.gz>   (a vibepress-*-all-*.tar.gz or a before-upgrade-*.tar.gz)"
+    pgrep -x nginx >/dev/null 2>&1 && die "The site is running in this container. Stop it first: docker compose stop"
+    tar tzf "$f" >/dev/null 2>&1 || die "That file is not a readable .tar.gz archive. Nothing was changed."
+    tar tzf "$f" | awk '/^\// || /(^|\/)\.\.(\/|$)/ {bad=1} !/^(site|app\/data|state)(\/|$)/ {odd=1} END{exit (bad||odd)?1:0}' || die "That archive has an unexpected layout (it must hold only site, app/data and state). Nothing was changed."
+    mkdir -p "$STATE" "$BK"
+    if [ -d "$SITE" ] || [ -d "$DATA" ]; then s="$BK/failed-upgrade-$(date +%Y%m%d-%H%M%S).tar.gz"; pack "$s" && echo "What is there now was kept in $s"; fi
+    tar xzf "$f" -C "$DIR" --exclude='app/data/audit.log' --exclude='app/data/audit-*.log'     # puts files back; never deletes anything
+    chown -R "$APPU:$APPU" "$SITE" "$DATA"; find "$STATE" ! -name runtime.env -exec chown "$APPU:$APPU" {} +; chown root:root "$STATE/runtime.env" 2>/dev/null || true; chmod 700 "$DATA"
+    echo "Restored version $(version_in_archive "$f"). Start it again with the image of that version (or newer): docker compose up -d" ;;
+  *) die "Unknown command '$cmd'. Try: run, setup-admin, backup, restore, healthcheck, version, info" ;;
+esac

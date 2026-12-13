@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The grouped admin menu | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>The grouped admin menu</h1>
+<p class="lead">New in 0.18.0. Every admin screen now sits in a group in an accordion on the left; the screen you open appears on the right. The Dashboard shows the same groups as tiles.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Six groups</h3>
+<p><strong>Content</strong> (Blog, Pages, Reusable blocks, Images, Links, Apps, Sections, Categories, Content bundles, Import / Export), <strong>Visitors and sharing</strong> (Feedback, Social posts, and tiles that plugins add, like Comments), <strong>Look and navigation</strong> (Theme, Layout, Menu, Footer, Site name), <strong>Search, SEO and traffic</strong>, <strong>Security and people</strong> (Users, My account, Firewall, Audit log, Security contact) and <strong>System</strong> (Settings, Plugins, Backup, Updates, Maintenance, Changelog).</p></div>
+<div class="card alt"><h3>One group open at a time</h3>
+<p>The group of the page you are on opens by itself and the page is marked as current. Opening another group closes the first in browsers that support it (all current ones); in an older browser they simply stay open.</p></div>
+<div class="card"><h3>Only what your role may open</h3>
+<p>The list follows the role table (see Users and roles). An author sees Content items they may use and My account; a group with nothing for you is left out.</p></div>
+<div class="card alt"><h3>Works without a mouse and without JavaScript</h3>
+<p>Each group is a native <code>details</code> element: Tab to a group title, Enter or Space opens or closes it, Tab moves into its links. On a phone the menu sits above the screen instead of beside it.</p></div>
+
+<div class="use"><strong>Use case: finding the Footer.</strong> Open <strong>Look and navigation</strong>; Theme, Layout, Menu, Footer and Site name are together.</div>
+<div class="use"><strong>Use case: an editor signs in.</strong> They see Content and My account only, so there is nothing to wander into that they could not use.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Sign in and look at the left side: the group titles.</li>
+<li>Choose a group title to open it, then choose a screen. It opens on the right.</li>
+<li>Choose <strong>Dashboard</strong> at the top of the list to see everything as tiles again.</li>
+</ol>
+
+<h2>3. For plugin and edition authors</h2>
+<p>The list lives in <code>app/adminnav.js</code> (one entry per screen: icon, name, colour, address, help text). Plugin tiles from the plugin dashboard hook appear under <strong>Visitors and sharing</strong>.</p>
+
+<h2>4. Limits</h2>
+<ul>
+<li>The page editor is a full-screen tool and does not show the side menu; it has a link back to Pages.</li>
+<li>The side menu is not remembered between visits other than by opening the group of the current page.</li>
+</ul>
+</main>
+</body>
+</html>

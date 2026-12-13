@@ -1,5 +1,5 @@
 /* Content bundles: the pure checking code (no web server, no disk). Turns a manifest.json written by an AI (or a person) into normalized,
-   cleaned items, or into plain-language errors. The spec for AI authors is content-spec.md. Nothing here writes anything. */
+   cleaned items, or into plain-language errors. The spec for AI authors is content-spec.txt. Nothing here writes anything. */
 const sanitizeHtml = require("sanitize-html");
 
 const LIMITS = { zip: 50 * 1048576, files: 1500, total: 150 * 1048576, one: 12 * 1048576, manifest: 5 * 1048576, items: 500, image: 8 * 1048576, bodyFile: 1048576 };
@@ -47,7 +47,7 @@ const itemRefs = it => [...new Set([].concat(refsIn(it.body), refsIn(it.icon), r
 
 /* validate(manifest, files) -> { errors: [whole-bundle problems], bundle: {id, title, created, generator, notes}, items: [...] }
    files: { has(name), text(name) -> string, image(name) -> Buffer }  (for a .json-only upload, has() is always false) */
-function validate(m, files, sections) {
+function validate(m, files, sections, categories) {
   const errors = [];
   if (!m || typeof m !== "object" || Array.isArray(m)) return { errors: ["manifest.json must be a JSON object."], items: [] };
   if (m.vibepress_bundle !== 1) errors.push('manifest.json must contain "vibepress_bundle": 1.');
@@ -68,11 +68,20 @@ function validate(m, files, sections) {
     it.title = clip(raw.title, 500); if (!it.title && it.type !== "image") bad('"title" is required.');
     if (it.title.length > L.title) { warn(`The title is longer than ${L.title} characters and was shortened.`); it.title = it.title.slice(0, L.title); }
     it.description = clip(raw.description, 3000); it.icon = clip(raw.icon, 200); it.tags = Array.isArray(raw.tags) ? raw.tags.map(t => clip(t, 40)).filter(Boolean).slice(0, 10) : [];
+    if (it.type === "post" && Array.isArray(raw.categories)) {        // categories of a post: only ones that exist here; a bundle never creates a category
+      const want = [...new Set(raw.categories.map(c => slugify(c, 40)).filter(Boolean))].slice(0, 5);
+      it.categories = categories ? want.filter(c => categories.includes(c)) : want;
+      if (categories && it.categories.length < want.length) warn(`Some "categories" do not exist on this site and were left out (${want.filter(c => !categories.includes(c)).join(", ")}). Add them in Admin > Categories first.`);
+    }
     it.status = "pending"; it.want = raw.status === "draft" ? "draft" : "published";
     it.format = raw.format === "html" ? "html" : "markdown";
     it.source = raw.source && typeof raw.source === "object" ? { note: clip(raw.source.note, 500), urls: (Array.isArray(raw.source.urls) ? raw.source.urls : []).map(u => clip(u, 300)).filter(okUrl).slice(0, 10) } : { note: clip(raw.source, 500), urls: [] };
     it.notes = clip(raw.notes, 1000);
-    if (it.type === "page") { const d = String(raw.destination || "tools"); if (PAGE_DESTS.includes(d) && (!sections || sections[d])) it.destination = d; else { it.destination = "tools"; warn(`"destination" ${raw.destination ? `"${clip(raw.destination, 20)}" is not a page section` : "was missing"}; Tools was suggested. You can change it below.`); } }
+    if (it.type === "page") {
+      const first = sections ? (Object.prototype.hasOwnProperty.call(sections, "tools") ? "tools" : Object.keys(sections).find(k => k !== "root") || "root") : "tools", d = String(raw.destination || first);   // Tools is still the suggestion when the site has it, else its first section
+      if (sections ? Object.prototype.hasOwnProperty.call(sections, d) : PAGE_DESTS.includes(d)) it.destination = d;
+      else { it.destination = first; warn(`"destination" ${raw.destination ? `"${clip(raw.destination, 20)}" is not a page section` : "was missing"}; ${sections && sections[first] ? sections[first] : "Tools"} was suggested. You can change it below.`); }
+    }
     else { it.destination = FIXED_DEST[it.type]; if (raw.destination && raw.destination !== it.destination) warn(`A ${it.type} always goes to ${it.destination}; "destination" was ignored.`); }
     if (it.type !== "image") it.slug = slugify(raw.slug || it.title, L.slug) || "";
     // body

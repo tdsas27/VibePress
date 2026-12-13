@@ -12,5 +12,7 @@ const clean = s => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, 
 Object.defineProperty(exports, "name", { enumerable: true, get: () => clean(read().name) || clean(process.env.SITE_NAME) || "VibePress" });
 Object.defineProperty(exports, "tagline", { enumerable: true, get: () => clean(read().tagline) });
 exports.homeTitle = () => clean((read().home || {}).title);
-exports.section = (k, d) => ((read().sections || {})[k] || {}).title || d;
+const sl = require("./sectionlist");
+exports.sections = () => sl.list(read().sections);                        // the section list (Games, 3D Things, Tools and any the owner added), in order
+exports.section = (k, d) => { const s = exports.sections().find(x => x.slug === k); return s ? s.title : d; };
 exports.clean = clean;

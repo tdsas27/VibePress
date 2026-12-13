@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accessibility | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Accessibility</h1>
+<p class="lead">New in 0.18.0. A full pass over the default public pages and the whole admin for keyboard use, landmarks, focus, labels and contrast, with automated checks in the test suite so it stays that way.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Skip to main content, on every page</h3>
+<p>The first Tab stop on every public page and every admin page is a "Skip to main content" link. It moves focus to the main area, past the header and menu. Pages that do not have a main area (hand-made pages) get one added by the header script.</p></div>
+<div class="card alt"><h3>Landmarks and headings</h3>
+<p>Header, menu (named), main and footer on every page; one h1; headings go down one level at a time (admin section titles are h2, footer group titles are h2). Pictures that only decorate are hidden from screen readers; links that open a new tab say so.</p></div>
+<div class="card"><h3>Keyboard</h3>
+<p>The header menu and its drop-downs, the admin menu, forms and buttons all work with Tab, Shift+Tab, Enter, Space and Escape. Every focused item shows a clear ring; the colour of the ring is part of the contrast checks. Rainbow lettering stands still when the visitor asks for less motion, and stays readable in high-contrast mode.</p></div>
+<div class="card alt"><h3>Labels</h3>
+<p>Every admin form field has a label a screen reader announces (not only grey placeholder text). Password fields say what they are for, so password managers can help.</p></div>
+<div class="card"><h3>Contrast checks on the Theme page</h3>
+<p>The page warns while you pick colours. It now checks every pair the stylesheet draws: main and soft text on the page and on cards, links, header and footer text, text on each coloured button, card headings, error messages, the form-field outline and the focus ring. Normal text needs 4.5 to 1 (it was 3.5 for soft text before); large text and interface parts need 3 to 1. The built-in themes and the colour generator are tuned to pass.</p></div>
+<div class="card alt"><h3>Custom CSS, checked too</h3>
+<p>Theme has an optional <strong>Custom CSS</strong> box for your public pages (never the admin). As you type, each rule that sets a text colour and a background is checked, and so is colour against your theme (the page background, the cards, or the main text colour), including rules inside <code>@media</code> and colours written with <code>var(--name)</code>. It also warns when a rule removes the focus outline with nothing in its place. Warnings never stop you saving.</p></div>
+
+<div class="use"><strong>Use case: a pale pastel theme.</strong> You pick soft pink on white. The Theme page lists "Soft text on the page background is hard to read (contrast 3.1, aim for 4.5 or more)". Darken the soft text colour until the line disappears.</div>
+<div class="use"><strong>Use case: a custom button.</strong> You add <code>.mybtn{color:#ccc;background:#fff}</code>. The page says <code>.mybtn</code> has contrast 1.6 and to aim for 4.5.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Theme</strong> and choose or build your colours. Read the red list under the preview; it updates as you change colours.</li>
+<li>Optional: type rules into <strong>Custom CSS</strong>. The same list shows custom CSS problems, starting with "Custom CSS:".</li>
+<li>Choose <strong>Save theme</strong>. The advice stays on the page after saving.</li>
+</ol>
+
+<h2>3. What custom CSS may contain</h2>
+<ul>
+<li>Up to 20,000 characters, saved in <code>brand.json</code>, served as its own file <code>/shared/custom.css</code> to public pages only.</li>
+<li>Not allowed (the box says which): <code>@import</code>, <code>@charset</code>, backslashes, the &lt; sign, script-like values (<code>expression()</code>, <code>javascript:</code>, <code>-moz-binding</code>), unbalanced braces, and <code>url()</code> other than a path on this site or a small embedded png, jpeg, gif or webp picture.</li>
+<li>A bad value that reaches <code>brand.json</code> some other way (a restore) is refused by the same rules and is not served.</li>
+</ul>
+
+<h2>4. The automated checks</h2>
+<p><code>plugin-kit/tests/a11y.unit.js</code> checks the contrast engine, the built-in and generated themes, the custom-CSS rules and the page shells. <code>plugin-kit/tests/a11y.e2e.js</code> starts the real server and a real browser, opens the default public pages and every admin screen and reports: missing language or title, landmarks, the skip link as first Tab stop, unlabelled fields, unnamed buttons and links, missing alt text, repeated ids, heading jumps, data tables without headers, new-tab links, and text below the contrast needed. It then uses the keyboard (skip link, focus rings, the admin menu), narrows to 320 pixels, and tries reduced-motion and high-contrast modes.</p>
+
+<h2>5. Limits</h2>
+<ul>
+<li>Checks run on the built-in pages and screens. Pages you write yourself are only as accessible as what you write; the header script adds the skip link, language and a main target but cannot fix missing alt text or poor colours in your own HTML.</li>
+<li>Text over pictures and gradients, and the rainbow lettering in the header, cannot be measured by a script; look at them yourself.</li>
+<li>Custom CSS is read, not run: values from <code>calc()</code>, <code>color-mix()</code> and <code>currentcolor</code> are not judged. Automated checks find many problems but not all; testing with a screen reader is still worth doing.</li>
+</ul>
+</main>
+</body>
+</html>

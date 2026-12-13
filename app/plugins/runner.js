@@ -46,9 +46,12 @@ const vp = Object.freeze({
   kv: Object.freeze({ get: k => api("kv.get", [k]), set: (k, v) => api("kv.set", [k, v]), delete: k => api("kv.delete", [k]), list: p => api("kv.list", [p || ""]) }),
   pages: Object.freeze({ list: () => api("pages.list") }),
   site: Object.freeze({ get: () => api("site.get") }),
+  mail: Object.freeze({ configured: () => api("mail.configured"), owner: (subject, text) => api("mail.owner", [String(subject), String(text)]) }),
+  posts: Object.freeze({ get: slug => api("posts.get", [String(slug)]) }),
+  human: Object.freeze({ config: () => api("human.config"), verify: token => api("human.verify", [String(token || "")]) }),
   settings: Object.freeze({ get: () => api("settings.get") }),
   files: Object.freeze({ list: () => api("files.list"), grant: (id, o) => api("files.grant", [String(id), o || {}]) }),
-  data: Object.freeze({ add: (c, v, o) => api("data.add", [String(c), v, o || {}]), find: (c, f, v) => api("data.find", [String(c), String(f), v]), update: (c, id, v) => api("data.update", [String(c), String(id), v]), approve: (c, id, on) => api("data.approve", [String(c), String(id), !!on]), list: (c, o) => api("data.list", [String(c), o || {}]) }),
+  data: Object.freeze({ add: (c, v, o) => api("data.add", [String(c), v, o || {}]), find: (c, f, v) => api("data.find", [String(c), String(f), v]), update: (c, id, v) => api("data.update", [String(c), String(id), v]), approve: (c, id, on) => api("data.approve", [String(c), String(id), !!on]), state: (c, id, st) => api("data.state", [String(c), String(id), String(st)]), remove: (c, id) => api("data.remove", [String(c), String(id)]), list: (c, o) => api("data.list", [String(c), o || {}]), count: (c, o) => api("data.count", [String(c), o || {}]) }),
   fetch: async (u, o) => { const r = await api("fetch", [String(u), o && o.timeout ? Math.floor(Number(o.timeout)) || 0 : 0]); return { status: r.status, text: r.text, json: () => JSON.parse(r.text) }; },
   log: (...a) => console.log(a.map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" ").slice(0, 300))
 });

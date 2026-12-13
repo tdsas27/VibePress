@@ -27,6 +27,21 @@ ok("a picture must really be a picture", (() => { const f = { has: () => true, i
 ok("long titles are shortened with a warning, not rejected", (() => { const i = v([{ id: "l", type: "link", title: "x".repeat(300), url: "https://e.com" }]).items[0]; return i.title.length === 80 && i.warnings.length === 1 && !i.errors.length; })());
 console.log("\n-- references --");
 ok("references are found and filled in; unknown ones are reported as pending", (() => { const x = cc.resolveRefs("a {{item:b}} {{ item : c }}", { b: "/x/" }); return x.text.startsWith("a /x/") && x.pending.join() === "c"; })());
+console.log("\n-- the shipped specification and the code agree --");
+const SPEC = fs.readFileSync(path.join(APP, "content-spec.txt"), "utf8"), between = (a, b) => { const i = SPEC.indexOf(a); if (i < 0) return null; const j = SPEC.indexOf(b, i + a.length); return j < 0 ? null : SPEC.slice(i + a.length, j); };
+const m1 = between("manifest.json:\n\n", "\n\nitems/about.md:"), aboutMd = between("items/about.md:\n\n", "\n\nitems/hello.md:"), helloMd = between("items/hello.md:\n\n", "\n\n\n12."), m2 = between("(a bare manifest.json, nothing else)\n----------------------------------------------------------\n\n", "\n\n\n13.");
+const dedent = t => t.replace(/^    /gm, "").trim() + "\n";
+ok("the specification contains both examples", !!(m1 && aboutMd && helloMd && m2));
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), Buffer.alloc(32)]);
+const memFiles = { "items/about.md": dedent(aboutMd), "items/hello.md": dedent(helloMd), "images/shop.png": PNG };
+const files = { has: n => n in memFiles, text: n => memFiles[n], image: n => memFiles[n] };
+const ex1 = cc.validate(JSON.parse(m1), files, { root: 1, games: 1, other: 1, tools: 1 }), ex2 = cc.validate(JSON.parse(m2), none, { root: 1, tools: 1 });
+ok("the complete example is accepted with no errors and no warnings", !ex1.errors.length && ex1.items.length === 6 && ex1.items.every(i => !i.errors.length && !i.warnings.length), JSON.stringify([ex1.errors, ex1.items.map(i => [i.id, i.errors, i.warnings])]));
+ok("the text-only example is accepted with no errors and no warnings", !ex2.errors.length && ex2.items.length === 2 && ex2.items.every(i => !i.errors.length && !i.warnings.length), JSON.stringify(ex2));
+const lim = cc.LIMITS, specLim = [["50 MB", lim.zip / 1048576], ["500", lim.items], ["1,500", lim.files], ["150 MB", lim.total / 1048576], ["12 MB", lim.one / 1048576], ["8 MB", lim.image / 1048576], ["5 MB", lim.manifest / 1048576]];
+ok("the limits written in the specification match the code", new RegExp("Zip file\\s+50 MB").test(SPEC) && /Items per bundle\s+500/.test(SPEC) && /Files inside the zip\s+1,500/.test(SPEC) && /Unpacked size, total\s+150 MB/.test(SPEC) && /Any one file unpacked\s+12 MB/.test(SPEC) && /manifest\.json\s+5 MB/.test(SPEC) && /A picture\s+8 MB/.test(SPEC) && lim.zip === 50 * 1048576 && lim.items === 500 && lim.files === 1500 && lim.total === 150 * 1048576 && lim.one === 12 * 1048576 && lim.manifest === 5 * 1048576 && lim.image === 8 * 1048576);
+ok("every HTML tag the code allows is named in the specification", cc.cleanHtml("<h1>x</h1>") && (src => { const tags = /allowedTags: \[([^\]]*)\]/.exec(src)[1].match(/"([a-z0-9]+)"/g).map(x => x.replace(/"/g, "")); return tags.every(t => new RegExp("\\b" + t + "\\b").test(SPEC.slice(SPEC.indexOf("     Tags:"), SPEC.indexOf("     Attributes:")))); })(fs.readFileSync(path.join(APP, "contentcheck.js"), "utf8")));
+ok("the reserved top-level names in the specification match pages.js", (src => { const names = /FIXED = \[([^\]]*)\]/.exec(src)[1].match(/"([a-z]+)"/g).map(x => x.replace(/"/g, "")); const spec = SPEC.slice(SPEC.indexOf("may not use these reserved names:"), SPEC.indexOf("If an address is already used")); return names.every(n => new RegExp("\\b" + n + "\\b").test(spec)); })(fs.readFileSync(path.join(APP, "pages.js"), "utf8")));
 console.log("\n-- the zip reader (needs the unzip tool) --");
 let haveUnzip = true; try { execFileSync("unzip", ["-v"], { stdio: "ignore" }); } catch { haveUnzip = false; }
 if (!haveUnzip) console.log("SKIP zip tests: unzip is not installed here");

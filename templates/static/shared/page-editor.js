@@ -456,6 +456,11 @@ const PageEditor = (() => {
 
     open(pages[0]);
     return { save, getHTML: current, open: id => open(pages.find(p => p.id === id)), el,
+      insertText: t => {                                                    // puts text at the cursor, in the visual view or in the HTML source view
+        if (mode === 'visual') { run('insertText', t); return true; }
+        if (!src) return false; const s = typeof src.selectionStart === 'number' ? src.selectionStart : src.value.length, e2 = typeof src.selectionEnd === 'number' ? src.selectionEnd : s;
+        src.value = src.value.slice(0, s) + t + src.value.slice(e2); src.focus(); src.setSelectionRange(s + t.length, s + t.length); src.dispatchEvent(new Event('input', { bubbles: true })); setDirty(true); return true;
+      },
       markDirty: () => { if (cur) setDirty(true); },
       isDirty: () => pages.some(p => p.dirty),
       setMeta: m => { if (!cur) return; if (m.title != null) cur.title = m.title; if (m.path != null) cur.path = m.path; renderList(); } };

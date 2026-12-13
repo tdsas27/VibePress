@@ -89,7 +89,7 @@ const save = (b) => call("POST", "/security", { body: b });
 
   console.log("\n-- wiring --");
   const srv = rd(path.join(APP, "server.js")), seoPage = await call("GET", "/seo");
-  ok("the dashboard has a Security contact tile", /"Security contact", "var\(--red\)", "\/admin\/site\/security"/.test(srv));
+  ok("the dashboard has a Security contact tile", /"Security contact", "var\(--red\)", "\/admin\/site\/security"/.test(require("fs").readFileSync(require("path").join(__dirname, "..", "..", "app", "adminnav.js"), "utf8")));
   ok("the SEO page links to it", /\/admin\/site\/security/.test(seoPage.body));
   ok("nothing is sent over the network: site.js security code uses no http client", !/fetch\(|https?\.request|require\("https?"\)/.test(rd(path.join(APP, "site.js"))));
   ok("every route is behind sign-in and checked for forged requests", /r\.use\("\/site", requireAuth, site\.admin\)/.test(srv) && (rd(path.join(APP, "site.js")).match(/admin\.post\("\/security(-page)?", verifyCsrf/g) || []).length === 2);

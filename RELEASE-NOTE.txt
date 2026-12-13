@@ -1,0 +1,5 @@
+VibePress 0.25.0: your own home page can now be a zip.
+
+What is new: on Admin > Home page you can upload a zip that holds your home page and the files it needs (styles, scripts, pictures, fonts), either next to index.html or in folders, or all inside one folder. The page's own links such as style.css, images/a.png and /assets/app.js keep working. The preview now loads those files too. You can still upload a single .html file.
+
+Upgrading: nothing to do. Your site keeps whatever home page it has now.

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog speed and pages | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Blog speed and pages</h1>
+<p class="lead">New in 0.8.2. The blog list and every tag page show 10 posts at a time with <strong>Newer posts</strong> and <strong>Older posts</strong> links, and VibePress keeps one cached list of your posts so a large blog stays quick. There is nothing to switch on.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Pages of posts</h3>
+<p><code>/blog/</code> shows the newest 10 posts. <code>/blog/?page=2</code> shows the next 10, and so on. Tag pages work the same way (<code>/blog/tag/news?page=2</code>). Each page says "Page 2 of 5" and links to the neighbouring pages. Page 1 stays at <code>/blog/</code>, so your existing links keep working. Drafts never appear.</p></div>
+<div class="card alt"><h3>One cached list of posts</h3>
+<p>VibePress remembers every post in memory. It looks at the post files at most once a second and re-reads only a file whose size or modified time changed. The blog pages, the RSS feed, the "recent posts" on the home and section pages, the sitemap and site search all use that same list, so none of them reads every post again for each visit.</p></div>
+<div class="card"><h3>What is left as it was</h3>
+<p>The RSS feed still carries the newest 20 posts. The sitemap still lists every published post. Single post pages, the admin post list and the editor work as before.</p></div>
+
+<div class="use"><strong>Use case: a blog with a thousand posts.</strong> Before 0.8.2 each visit to <code>/blog/</code> read and sorted every post file (about half a second in the test below). Now the list is built once, and a visit takes a couple of milliseconds. Visitors see the newest 10 and click <em>Older posts</em> to go back in time.</div>
+<div class="use"><strong>Use case: you fix a typo.</strong> You save the post in the admin. The list, its tag pages, the feed and the sitemap show the change straight away, and only that one post is read again.</div>
+<div class="use"><strong>Use case: you edit a post file by hand on the server.</strong> The blog notices within about a second. Site search notices on its next check, because search always asks for a fresh look.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Nothing to do after updating: pages and the cache are on by default.</li>
+<li>To change the page size, set <code>VP_BLOG_PAGE_SIZE</code> (1 to 100, default 10) in the app's environment and restart.</li>
+<li>To change how often the post files are checked, set <code>VP_POSTS_CHECK_MS</code> (milliseconds, default 1000; 0 checks on every visit) and restart.</li>
+<li>To measure your own server, run <code>node plugin-kit/bench/blog-bench.js 1000</code> from the VibePress folder. It uses a temporary folder and generated posts and touches nothing of yours.</li>
+</ol>
+
+<h2>3. How it behaves</h2>
+<ul>
+<li>A page number that is not a whole number (<code>?page=abc</code>, <code>?page=0</code>) shows page 1. A number past the last page shows "That page of posts was not found" (a 404) with a link back.</li>
+<li>Pages after the first have their own address for search engines (<code>rel="canonical"</code>) and "(page N)" in the title. The sitemap lists posts, not list pages.</li>
+<li>A post file that cannot be read as JSON is skipped, and not tried again until the file changes.</li>
+<li>Saving, renaming or deleting a post in the admin, and importing or undoing a content bundle, update the list at once.</li>
+</ul>
+
+<h2>4. Measured on 1,000 generated posts</h2>
+<div class="scroll"><table>
+<thead><tr><th>Request</th><th>0.8.1 (ms)</th><th>0.8.2 (ms)</th></tr></thead>
+<tbody>
+<tr><td>Blog list</td><td>491</td><td>2.2</td></tr>
+<tr><td>Tag page</td><td>47</td><td>1.8</td></tr>
+<tr><td>recent.json</td><td>11.8</td><td>1.2</td></tr>
+<tr><td>RSS feed</td><td>19.5</td><td>1.0</td></tr>
+<tr><td>Search index rebuild after editing one post</td><td>328</td><td>103</td></tr>
+</tbody></table></div>
+<p class="meta">Medians of 30 requests on one test machine (Node 22). The first visit after a restart builds the list once (about 130 ms for 1,000 posts). Your server will differ; the full table is in the changelog.</p>
+
+<h2>5. Limits</h2>
+<ul>
+<li>The list is kept in memory: about 8 MB more for 1,000 typical posts in the test.</li>
+<li>Changes made outside VibePress can take up to a second to show on the blog.</li>
+<li>The admin post list, the Search results page and plain pages are not split into pages.</li>
+<li>Tested with 1,000 posts, not with many more.</li>
+</ul>
+
+<h2>6. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>That page of posts was not found.</td><td>The page number is higher than the number of pages. Use the link back to the first page.</td></tr>
+<tr><td>No posts yet. Check back soon.</td><td>No published post has this tag (or there are no published posts).</td></tr>
+</tbody></table></div>
+</main>
+<footer><div class="in">VibePress documentation &middot; Blog speed and pages &middot; version 0.8.2 &middot; <a href="index.html">All documentation</a></div></footer>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Themes | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Themes</h1>
+<p class="lead">New in 0.21.0. Where: <strong>Admin &gt; Themes</strong> (under Look and navigation, administrators only). A theme is a <strong>look</strong> in one file: colours, font, layout choices, extra styling and, if it wants, a home page template and some sample content. You see what it changes before anything happens, you can switch and switch back, and your content is never touched.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>A review screen, like plugins</h3>
+<p>Choosing a theme (from a file or the catalogue) opens a review first. It shows the name, author, version and <strong>licence</strong>, the file's SHA-256 fingerprint, and a table of every look setting with <em>now</em> next to <em>with this theme</em>: 16 colours, light or dark, font, page width, card style, picture shape, header, menu, sticky header, footer and banner. It lists the extra files the theme brings (and lets you read the styling), says whether it replaces the home page, checks colour contrast, and states what stays exactly as it is. Nothing is changed until you press Install.</p></div>
+<div class="card alt"><h3>Install, switch and uninstall without losing content</h3>
+<p><em>Install</em> only adds the theme to your library (you can tick <em>switch now</em>). <em>Switch</em> changes the look and first saves a copy of the look it replaces. <em>Use my previous look</em> puts back the look you had before your first theme, and <em>Saved looks</em> lists the last 20 looks you can put back. <em>Remove</em> deletes the theme package; if it was in use, the site goes back to the look it had before. Posts, pages, pictures, links, apps, users, your menu, footer words, logo, site name and Custom CSS are never changed by any of this.</p></div>
+<div class="card"><h3>A licence on every theme</h3>
+<p>A theme must carry a <code>license</code> field: an SPDX name such as <code>AGPL-3.0-or-later</code>, <code>MIT</code> or <code>CC-BY-4.0</code>, or <code>LicenseRef-Your-Own-Name</code> for terms of your own (then <code>LICENSE.txt</code> in the package says what they mean). A package without a licence cannot be installed. The licence is shown on the review, on the installed list, in the catalogue and in the file you export. Themes with their own terms or a non-commercial licence need a tick to say you read it. VibePress does not judge licences.</p></div>
+<div class="card alt"><h3>A catalogue</h3>
+<p>Three themes ship with VibePress (Daylight, Midnight Ink, Paper Notes). A host can share one more folder with every site on a server by setting <code>VP_THEME_CATALOG</code> to a folder holding <code>catalog.json</code> and <code>&lt;id&gt;/&lt;version&gt;.vptheme</code> files (with <code>"policy": "approved-only"</code> it also switches file uploads off). Every file is checked against its listed SHA-256 before use and then goes through the same review. Nothing is downloaded from the internet.</p></div>
+<div class="card"><h3>Sample content goes to the Content inbox</h3>
+<p>A theme may carry sample posts and pages in the Admin &gt; Content format. If you tick the box, they wait in the Content inbox: add-only, you approve each item and where it goes, nothing is replaced, and each bundle can be undone there.</p></div>
+<div class="card alt"><h3>Make a theme from your look</h3>
+<p><em>Make a theme package from my current look</em> packs your colours, font, layout choices and Custom CSS into a <code>.vptheme</code> file with the licence you choose, ready to share, put in a catalogue or install elsewhere. It leaves out your banner picture, logo, menu, words and content.</p></div>
+<div class="card"><h3>Safe by design</h3>
+<p>A theme may change the look only: any other key in its <code>brand.json</code> (name, logo, menu, footer, sections) is refused. Its CSS goes through the same gate as Custom CSS (no <code>@import</code>, no outside addresses). A home page template may not contain scripts, event handlers, forms, frames, remote pictures or remote stylesheets, and must keep the header, footer and skip link. Pictures must be real PNG, JPG, WebP or GIF files, and fonts real WOFF2 files; SVG is not allowed. Only the theme in use has its pictures published. These checks are a scan, not a sandbox: only install themes from people you trust.</p></div>
+
+<h2>2. Use cases</h2>
+<div class="use"><strong>A new look in five minutes.</strong> Open Admin &gt; Themes, press <em>Review and install</em> on Daylight, read what changes, tick <em>switch now</em>. Do not like it? <em>Use my previous look</em>.</div>
+<div class="use"><strong>Several sites, one look.</strong> A host puts an approved theme in the shared catalogue; every site on the server can review and install it.</div>
+<div class="use"><strong>Hand your look to a friend.</strong> Make a theme from your look, choose CC-BY-4.0, send the file and its fingerprint.</div>
+<div class="use"><strong>Try a writing theme with real text.</strong> Install Paper Notes with the sample content box ticked, look at the two sample items in Admin &gt; Content, add only what you want.</div>
+
+<h2>3. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Themes</strong>.</li>
+<li>Press <em>Review and install</em> on a catalogue theme, or choose a <code>.vptheme</code> file and press <em>Review theme</em>.</li>
+<li>Read the licence and the table of changes. Tick the boxes you want (switch now, sample content, licence read).</li>
+<li>Press <strong>Install</strong>. The site is rebuilt; hard-refresh your site.</li>
+<li>To change later: <em>Review and switch to it</em> on any installed theme. To go back: <em>Use my previous look</em> or <em>Saved looks &gt; Put back</em>.</li>
+<li>To uninstall: <em>Remove</em> on the theme, then confirm.</li>
+</ol>
+
+<h2>4. Package format (version 1)</h2>
+<div class="card"><h3>A <code>.vptheme</code> is a zip file</h3>
+<p>At most 8 MB, 120 files, 12 MB unpacked. Names use letters, digits, dot, dash, underscore and slashes only. One wrapping folder is allowed.</p>
+<table>
+<thead><tr><th scope="col">File</th><th scope="col">Needed</th><th scope="col">What it is</th></tr></thead>
+<tbody>
+<tr><td><code>theme.json</code></td><td>yes</td><td><code>id</code> (3-30 lowercase letters, digits, dashes), <code>name</code>, <code>version</code> (1.0.0), <code>author</code>, <code>description</code>, <code>license</code>, optional <code>vibepress</code> (oldest VibePress it works with), <code>homepage</code> and <code>licenseUrl</code> (https), <code>credits</code></td></tr>
+<tr><td><code>brand.json</code></td><td>one of these three</td><td>Only <code>colors</code> (the 16 colours as #rrggbb, plus <code>scheme</code> light or dark), <code>font</code> (<code>family</code> and an <code>import</code> on fonts.googleapis.com), <code>layout</code> (width, cards, shape, header, menu, menuMode, sticky, footer) and <code>banner</code> (enabled, image <code>assets/file.png</code>, height, overlay). What it leaves out goes back to the default; with no brand.json the look is left alone.</td></tr>
+<tr><td><code>theme.css</code></td><td>one of these three</td><td>Extra styling, up to 60,000 characters. Loaded on public pages before your own Custom CSS. Pictures: <code>url(/themes/&lt;id&gt;/file.png)</code>.</td></tr>
+<tr><td><code>templates/index.template.html</code></td><td>one of these three</td><td>Replaces the home page template. Keeps <code>{{CARDS}}</code>, <code>{{NAME}}</code>, the header and footer places, <code>/shared/tds.js</code> and the skip link.</td></tr>
+<tr><td><code>assets/*</code></td><td>no</td><td>Up to 40 PNG, JPG, WebP, GIF or WOFF2 files, 1.5 MB each.</td></tr>
+<tr><td><code>LICENSE.txt</code>, <code>README.md</code>, <code>preview.png</code>/<code>.jpg</code>/<code>.webp</code></td><td>no</td><td>Licence text (needed when the licence is your own), notes, and a preview picture up to 400 KB shown on the review.</td></tr>
+<tr><td><code>content/</code></td><td>no</td><td>Sample content: a content bundle (<code>content/manifest.json</code> and its files), added only to the Content inbox.</td></tr>
+</tbody></table></div>
+<div class="card alt"><h3>Make one</h3>
+<p>Command line: <code>node plugin-kit/vp-theme.js new my-theme</code>, edit, <code>check my-theme</code>, <code>pack my-theme</code>. The same folder always packs to the same bytes, so the fingerprint is stable. <code>publish</code> and <code>catalog</code> build a shared catalogue. The full reference is <code>docs/THEMES.md</code>; <code>docs/THEME-AI-PROMPT.md</code> is a prompt you can give an AI.</p></div>
+
+<h2>5. Good to know</h2>
+<div class="card alt"><h3>Limits</h3>
+<p>Themes do not change the logo, 404 page words or the support page. Support page templates are not part of themes. There is no online theme store; the catalogue is a folder (bundled, and optionally shared by the host). Theme data is in <code>data/themes/</code> and is part of a data backup, so a restore brings the theme back; staged files waiting on the review screen are never backed up. Colours you change in Admin &gt; Theme after switching sit on top of the theme. A font import downloads from Google Fonts when visitors load the site, as the built-in font does.</p></div>
+</main>
+</body>
+</html>

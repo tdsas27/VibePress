@@ -1,0 +1,35 @@
+{
+  "colors": {
+    "bg": "#fbf6ec",
+    "card": "#fffdf8",
+    "ink": "#2b2118",
+    "muted": "#5c4b3a",
+    "red": "#b3261e",
+    "orange": "#a64b00",
+    "yellow": "#7a5c00",
+    "green": "#2e6b3a",
+    "blue": "#1f5f8b",
+    "purple": "#6a3d8f",
+    "line": "#d8ccb6",
+    "bar": "#f3ead6",
+    "foot": "#f3ead6",
+    "onaccent": "#fffdf8",
+    "glow1": "#f6ecd5",
+    "glow2": "#f1e4cc",
+    "scheme": "light"
+  },
+  "font": {
+    "family": "Merriweather",
+    "import": "https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap"
+  },
+  "layout": {
+    "width": "narrow",
+    "cards": "list",
+    "shape": "square",
+    "header": "centered",
+    "menu": "plain",
+    "menuMode": "auto",
+    "sticky": false,
+    "footer": "centered"
+  }
+}

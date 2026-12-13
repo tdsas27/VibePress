@@ -7,6 +7,7 @@ server {
 
     include __APP_DIR__/data/nginx-firewall.conf;     # block rules written by the admin Firewall page
     include __APP_DIR__/data/nginx-maintenance.conf;  # closed-site rules written by the admin Maintenance page (empty while the site is open)
+    include __APP_DIR__/data/nginx-redirects.conf;    # 301/302 redirects: written by the admin Redirects page, checked and put here by the root helper
 
     error_page 404 /404.html;
     gzip on;

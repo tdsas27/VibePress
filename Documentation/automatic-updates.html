@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automatic updates and rollback | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Automatic updates and rollback</h1>
+<p class="lead">New in 0.9.0. <strong>Admin &gt; Updates</strong> can install small fixes (patch releases) by itself, check that the site still works afterwards, and put the previous version back if it does not. It is <strong>off until you turn it on</strong>. Every update started from Admin &gt; Updates, by button or automatically, gets the same safety check and undo.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Patch releases only</h3>
+<p>Going from 0.9.0 to 0.9.1 or 0.9.7 qualifies: same first two numbers, higher third number. A new minor (0.10.0) or major (1.0.0) version is never installed automatically. The page tells you it is available so you can read the changelog and apply it yourself.</p></div>
+<div class="card alt"><h3>A published SHA-256, checked first</h3>
+<p>A release must publish a checksum file next to the zip (<code>vibepress-X.Y.Z.zip.sha256</code>, made with <code>plugin-kit/release-checksum.js</code>). The download is hashed while it arrives and compared <em>before anything is unpacked</em>. No checksum, a different one, or a zip whose real version differs from the release tag: nothing is installed.</p></div>
+<div class="card"><h3>A safety backup that can really undo</h3>
+<p>Before changing anything, <code>update.sh</code> saves <code>backups/before-update-&lt;date&gt;-&lt;time&gt;.tar.gz</code> with the <strong>program files and templates</strong> as well as the site, the data folder, <code>.env</code> and <code>brand.json</code> (until 0.8.9 the program files were not in it, so it could not undo a bad update). If the backup cannot be made, or the disk is too full, an update that must be undoable does not start.</p></div>
+<div class="card alt"><h3>A health check after the restart</h3>
+<p>The check uses the same visitor check as <strong>Admin &gt; Maintenance &gt; Check what visitors get</strong>, and also asks the app directly whether it is answering. It has to pass twice in a row within 90 seconds, so a version that starts and then crashes does not pass. If Maintenance mode is on, the right answer is the maintenance page.</p></div>
+<div class="card"><h3>Automatic rollback</h3>
+<p>If the check fails, the old files are put back from the backup, the packages are reinstalled if they differed, the pages are rebuilt, the app is started again and checked again. Before that, whatever was on disk is kept in <code>backups/failed-update-...tar.gz</code>. Nothing is deleted: files uploaded in the meantime stay.</p></div>
+<div class="card alt"><h3>A note of what changed</h3>
+<p>Each release can carry a short <code>RELEASE-NOTE.txt</code> in plain words ("Fixes the footer link. Nothing for you to do."). It is shown before you apply a staged update, and after any update on the Updates page and as a line on the dashboard for a week. Without one, the technical changelog entry is shown and marked as technical.</p></div>
+<div class="card"><h3>Maintenance mode</h3>
+<p>While Maintenance mode is on, the automatic check does not even look for a release, unless you tick <em>Also run while Maintenance mode is on</em>. It looks again once the site is open.</p></div>
+
+<div class="use"><strong>Use case: a small site that nobody watches.</strong> You run a hobby site on one server and do not log in for weeks. You turn automatic updates on once. A patch release with a security fix arrives on Tuesday night, is verified and installed; on Wednesday the dashboard says "update to 0.9.3 finished" and the note says what it fixed.</div>
+<div class="use"><strong>Use case: the fix that breaks the site.</strong> A patch release has a mistake and the home page answers an error. The check fails, 0.9.2 is put back within a couple of minutes, and the dashboard says the update was undone. The same version is not tried again; the next patch release is.</div>
+<div class="use"><strong>Use case: a shop during a sale.</strong> You close the site for a stock count with Maintenance mode. Automatic updates wait until it is open again, so nothing restarts under you.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Updates</strong>, enter your GitHub repository (<code>owner/repository</code>) and press Save.</li>
+<li>Allow one-click updates once: on the server run <code>sudo visudo</code> and add the one line the page shows (it names <code>/usr/bin/bash</code> and one fixed script path). The page says when it works.</li>
+<li>Under <strong>Automatic updates</strong> tick <em>Install patch releases automatically</em> and Save. Tick the second box only if updates may run while the site is closed.</li>
+<li>Press <strong>Check now</strong> to try it. Otherwise it looks every 6 hours.</li>
+<li>For the releases you publish: run <code>node plugin-kit/release-checksum.js vibepress-X.Y.Z.zip</code> and attach the <code>.sha256</code> file to the GitHub release next to the zip. Put a <code>RELEASE-NOTE.txt</code> in the zip.</li>
+</ol>
+
+<h2>3. How it behaves</h2>
+<ul>
+<li><strong>Off by default.</strong> Nothing in a fresh or updated install turns it on. Turning it on is refused until a repository and the one-click setup are in place.</li>
+<li><strong>Not a signature.</strong> The checksum comes from the same release page as the zip. It catches a damaged or swapped download; it does not prove who published the release.</li>
+<li><strong>No loops.</strong> A version that was tried and undone, or refused, is not tried again automatically. A newer patch release is.</li>
+<li><strong>The update runs apart from the app.</strong> Restarting the app would stop a script running inside it, so <code>update.sh</code> hands itself to a separate systemd unit when the app starts it. The app is unavailable for a short while and the Updates page shows the result when it is back.</li>
+<li><strong>Over SSH.</strong> <code>sudo bash update.sh</code> now also checks the site afterwards and tells you; it undoes nothing unless you add <code>--rollback-on-failure</code>. <code>sudo bash update.sh --rollback</code> puts the newest before-update backup back at any time.</li>
+<li><strong>Result file.</strong> The result, log and note are kept in <code>backups/last-update.json</code>, <code>.log</code> and <code>last-update-note.txt</code>, outside the folders a rollback restores.</li>
+<li><strong>Kept backups.</strong> The newest 5 before-update backups and 3 failed-update copies are kept. They hold a whole site, so they are not kept for ever.</li>
+</ul>
+
+<h2>4. Backups</h2>
+<p>The before-update and failed-update files are <code>.tar.gz</code> files in the backups folder. The Backup page lists them but cannot restore them (different layout); use <code>update.sh --rollback</code> or unpack by hand: <code>sudo tar xzf backups/before-update-....tar.gz -C /var/www/vibepress</code>, then <code>sudo systemctl restart vibepress</code>.</p>
+
+<h2>5. Limits</h2>
+<ul>
+<li>Not built: a quiet-hours window, a signature check, notification by email, automatic minor versions, and rollback of changes the update made to the Nginx site file (they are additive and are left in place; the page says if Nginx then complains).</li>
+<li>The rollback restores the data folder as it was before the update, so anything written between the update and the rollback (a comment, say) is only in the failed-update copy.</li>
+<li>If the old packages cannot be reinstalled during a rollback (no internet), the old program runs with the newer packages; the log says so.</li>
+<li>The health check can only judge what it can reach. If the server cannot test itself as a visitor (for example Nginx does not listen on port 80), that part counts as inconclusive; the app check still has to pass.</li>
+<li>The GitHub, sudo and systemd steps are tested with stand-ins, not on a real server (see <code>CHANGELOG.md</code>). Try one real patch release on a test server first.</li>
+</ul>
+
+<h2>6. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>Automatic updates stay off: this server still needs ...</td><td>A repository or the one-click (sudo) line is missing. Add it, then tick the box again.</td></tr>
+<tr><td>Skipped: Maintenance mode is on.</td><td>As chosen. It looks again once the site is open.</td></tr>
+<tr><td>Version X is available, but it is not a patch release ...</td><td>A new minor or major version. Read the changelog and apply it yourself.</td></tr>
+<tr><td>Version X publishes no SHA-256 checksum ...</td><td>The release has no <code>.sha256</code> file. Not installed automatically; you can stage it by hand (not verified).</td></tr>
+<tr><td>... does not match the published one. Nothing was staged.</td><td>The download is damaged or was changed. Nothing was unpacked.</td></tr>
+<tr><td>... is tagged X but the file inside is version Y.</td><td>The release tag and the zip disagree. Refused.</td></tr>
+<tr><td>Version X was tried ... and undone. It will not be tried again automatically.</td><td>It failed its site check earlier. A newer patch release will be tried.</td></tr>
+<tr><td>The update to X failed its site check and was undone.</td><td>Your site runs the old version again. The log on the Updates page says what the check saw.</td></tr>
+<tr><td>The automatic undo did not give a working site either.</td><td>Both versions fail. Run <code>sudo bash update.sh --rollback &lt;backup&gt;</code> with the backup named on the page, or read <code>journalctl -u vibepress</code>.</td></tr>
+<tr><td>Not enough free disk space for the safety backup ...</td><td>Nothing was changed. Free some space or remove old files from the backups folder.</td></tr>
+</tbody></table></div>
+</main>
+<footer><div class="in">VibePress is free software under the AGPL-3.0-or-later (see <code>LICENSE.txt</code>).</div></footer>
+</body>
+</html>

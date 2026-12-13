@@ -25,7 +25,7 @@ const ROOT = path.join(__dirname, "..", ".."), T = makeCounter(), ok = T.ok, rd 
   const rows = Object.entries(lock.packages).filter(([k]) => k).map(([k, v]) => [k.split("node_modules/").pop(), v.version, v.license || ""]);
   const notListed = rows.filter(([n, v]) => !tp.includes("| " + n + " | " + v + " |"));
   ok("every package in app/package-lock.json is listed with its version", !notListed.length, notListed.slice(0, 5).map(r => r[0] + "@" + r[1]).join(", "));
-  const OKLIC = /^(MIT|ISC|0BSD|BSD-2-Clause|BSD-3-Clause|Apache-2\.0|LGPL-3\.0-or-later)( AND (MIT|Apache-2\.0|LGPL-3\.0-or-later))*$/;
+  const OKLIC = /^(MIT|MIT-0|ISC|0BSD|BSD-2-Clause|BSD-3-Clause|Unlicense|Apache-2\.0|LGPL-3\.0-or-later)( AND (MIT|Apache-2\.0|LGPL-3\.0-or-later))*$/;
   const odd = rows.filter(([n, v, l]) => l && !OKLIC.test(l));
   ok("no package has a licence that is not known to work with the AGPL-3.0-or-later (a new one needs a look)", !odd.length, odd.map(r => r[0] + ": " + r[2]).join("; "));
   ok("the sharp/libvips LGPL note and the font note are present", /libvips/.test(tp) && /LGPL-3\.0-or-later/.test(tp) && /Open Font License/.test(tp));

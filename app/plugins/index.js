@@ -3,8 +3,8 @@ const express = require("express"), multer = require("multer"), fs = require("fs
 const UI = require("../ui"), registry = require("./registry"), host = require("./host"), pdata = require("./pdata"), pkg = require("./package"), catalog = require("./catalog"), P = require("./paths"), pfiles = require("./files"), brandfile = require("../brandfile");
 const { describePerm, current } = require("./manifest");
 
-module.exports = ({ page, h1, esc, hidden, verifyCsrf, listPages, siteInfo }) => {
-  host.configure({ listPages: listPages || (() => []), siteInfo: siteInfo || (() => ({})) });
+module.exports = ({ page, h1, esc, hidden, verifyCsrf, listPages, siteInfo, getPost }) => {
+  host.configure({ listPages: listPages || (() => []), siteInfo: siteInfo || (() => ({})), getPost: getPost || (() => null) });
   const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(16).toString("hex");
   const MAXOUT = 262144, TOKEN = /^[a-f0-9]{16}$/, ID = /^[a-z][a-z0-9-]{2,29}$/;
 
@@ -87,11 +87,11 @@ ${msg ? `<p class="err">${esc(msg)}</p>` : ""}${ok ? `<p class="note" style="mar
 <p class="meta">Server sandbox on this server: <strong>${sb ? "ready" : "not available"}</strong> (Node ${esc(sbi.node)})${sb ? "" : `: ${esc(sbi.error || "unknown reason")}. Plugins without server code still work`}. Run <code>node app/plugins/selftest.js</code> to test it.</p>
 ${nextSteps(req, newId)}
 ${approvedSection(req)}
-<h3 class="cat">Install a plugin from a file</h3>
+<h2 class="cat">Install a plugin from a file</h2>
 ${catalog.blocksUploads() ? '<p class="meta">Your host allows only the approved plugins listed above, so installing from a file is switched off.</p>' : `<form method="post" action="/admin/plugins/upload" enctype="multipart/form-data" class="wide">
 <label>Plugin file (.vpplugin or .zip, up to 5 MB)<input type="file" name="file" accept=".vpplugin,.zip" required></label>${hidden(req)}
 <button>Review plugin</button></form>`}
-<h3 class="cat">Installed (${items.length})</h3>
+<h2 class="cat">Installed (${items.length})</h2>
 <form class="inline" method="post" action="/admin/plugins/check">${hidden(req)}<button>Check that my website serves plugins</button></form>
 ${items.length ? items.map(p => card(req, p)).join("") : "<p class=\"meta\">Nothing installed yet. The <code>plugin-kit/examples</code> folder has three small ones to try.</p>"}`, { head: UI + CSS });
   };
@@ -108,7 +108,7 @@ ${items.length ? items.map(p => card(req, p)).join("") : "<p class=\"meta\">Noth
   const diagHtml = d => d.items ? d.items.map(x => `<div class="pl" style="border-color:var(--${x.ok ? "green" : "orange"});padding:.5rem 1rem;margin:.4rem 0"><strong>${x.ok ? "&#10003;" : "&#9888;"} ${esc(x.text)}</strong>${!x.ok && x.fix ? `<br><span class="meta">${esc(x.fix)}</span>` : ""}</div>`).join("") : d.error ? `<p class="err">The setup check could not run: ${esc(d.error)}. The plugin's server part is not working: open its <a href="/admin/plugins/log?id=${esc(d.id || "")}">Status</a> page for the reason.</p>` : `<p class="meta">This plugin has no setup check of its own${d.alive ? ", but its server part is running" : ""}.</p>`;
   /* ---- making a plugin's page visible: one click to put it in the top menu or on the home page ---- */
   const COLORS = ["red", "orange", "yellow", "green", "blue", "purple"], DEFAULT_NAV = [{ label: "Games", href: "/games/" }, { label: "Blog", href: "/blog/" }];
-  const placed = url => { const b = brandfile.read(); return { menu: Array.isArray(b.nav) && b.nav.some(l => l && l.href === url), home: ((b.home || {}).cards || []).some(c => c && c.href === url) }; };
+  const placed = url => { const b = brandfile.read(); return { menu: require("../brandcheck").navHas(b.nav, url), home: ((b.home || {}).cards || []).some(c => c && c.href === url) }; };
   const pageRow = (req, p, g) => {
     const at = placed(g.url), btn = (where, add, on) => `<form class="inline" method="post" action="/admin/plugins/place">${hidden(req)}<input type="hidden" name="id" value="${esc(p.id)}"><input type="hidden" name="url" value="${esc(g.url)}"><input type="hidden" name="where" value="${where}"><input type="hidden" name="on" value="${at[where] ? "0" : "1"}"><button>${at[where] ? "&#10003; " + on + " &middot; remove" : add}</button></form>`;
     return `<div style="margin:.5rem 0"><strong>${esc(g.title)}</strong> &middot; <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.url)} &#8599;</a>${p.enabled ? `<div class="acts">${btn("menu", "Add to the menu", "In the menu")}${btn("home", "Add to the home page", "On the home page")}</div>` : ""}</div>`;
@@ -123,7 +123,7 @@ ${items.length ? items.map(p => card(req, p)).join("") : "<p class=\"meta\">Noth
 <p class="meta" style="margin:.2rem 0">${p.hasServer ? "Has sandboxed server code. " : "No server code. "}${p.permissions.length ? "Asks to: " + esc(p.permissions.map(describePerm).join("; ")) + "." : "Asks for no extra permissions."}</p>${p.note ? `<p class="meta" style="margin:.2rem 0">Note from your host: ${esc(p.note)}</p>` : ""}
 ${same ? "" : `<div class="acts"><form class="inline" method="post" action="/admin/plugins/approved/review">${hidden(req)}<input type="hidden" name="id" value="${esc(p.id)}"><button>${newer ? "Review the update (now v" + esc(now.version) + ")" : "Review and install"}</button></form></div>`}</div>`;
     }).join("");
-    return `<h3 class="cat">Approved by your host (${c.plugins.length})</h3><p class="meta">${c.policy === "approved-only" ? "Your host lets you install only these plugins." : "Your host has checked these plugins. You can also install a plugin from a file below."} You still see what a plugin asks for, and tick each permission, before it is installed.</p>${rows || '<p class="meta">Your host has not approved any plugins yet.</p>'}`;
+    return `<h2 class="cat">Approved by your host (${c.plugins.length})</h2><p class="meta">${c.policy === "approved-only" ? "Your host lets you install only these plugins." : "Your host has checked these plugins. You can also install a plugin from a file below."} You still see what a plugin asks for, and tick each permission, before it is installed.</p>${rows || '<p class="meta">Your host has not approved any plugins yet.</p>'}`;
   };
   const nextSteps = (req, id) => {
     const p = ID.test(String(id || "")) && registry.get(id); if (!p) return "";
@@ -133,16 +133,19 @@ ${p.pages.map(g => pageRow(req, p, g)).join("")}
 ${p.settings ? `<p style="margin:.3rem 0"><strong>Next:</strong> <a href="/admin/plugins/settings?id=${esc(p.id)}">open its Settings</a> and fill them in.</p>` : ""}</div>`;
   };
   const CSS = `<style>.pl{border:2px solid var(--line);border-radius:1rem;padding:1rem 1.2rem;margin:.8rem 0;max-width:46rem}.pl h4{margin:0 0 .2rem}.pl .acts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}.badge{display:inline-block;padding:.05rem .6rem;border-radius:2rem;font-size:.85rem;font-weight:700;background:var(--green);color:var(--onaccent)}.badge.off{background:var(--muted)}.tbl{border-collapse:collapse;width:100%}.tbl td,.tbl th{border-bottom:1px solid var(--line);padding:.4rem .5rem;text-align:left;vertical-align:top}</style>`;
+  /* Nothing saved yet AND something that has no default to fall back on (a plugin whose every setting has a default works as it is). */
+  const needsSetup = p => { if (!p.settings) return false; const cur = pdata.settings.get(p.id); if (Object.keys(cur.values).length || Object.values(cur.lists).some(l => l.length)) return false;
+    return Object.keys(p.settings.lists).length > 0 || Object.values(p.settings.fields).some(f => f.default === undefined); };
   const card = (req, p) => {
     const st = p.hasServer ? host.status(p.id) : null;
-    const cols = Object.keys(p.collections || {}).map(c => { const n = pdata.counts(p.id, c); return `<a href="/admin/plugins/entries?id=${esc(p.id)}&amp;c=${esc(c)}">${esc(c)}</a> (${n.total}${n.pending ? `, <strong>${n.pending} waiting</strong>` : ""})`; });
+    const cols = Object.keys(p.collections || {}).map(c => { const n = pdata.counts(p.id, c); return `<a href="/admin/plugins/entries?id=${esc(p.id)}&amp;c=${esc(c)}">${esc(c)}</a> (${n.total}${n.pending ? `, <strong>${n.pending} waiting</strong>` : ""}${n.spam ? `, ${n.spam} spam` : ""})`; });
     return `<div class="pl"><h4>${esc(p.name)} <small class="meta">v${esc(p.version)} by ${esc(p.author)}</small> <span class="badge${p.enabled ? "" : " off"}">${p.enabled ? "On" : "Off"}</span>${p.source === "host" ? " <span class=\"badge off\">Approved by your host</span>" : ""}</h4>
 <p style="margin:.2rem 0">${esc(p.description)}</p>
 ${p.disabledReason ? `<p class="err" style="margin:.2rem 0">${esc(p.disabledReason)}</p>` : ""}
 ${p.pages.map(g => pageRow(req, p, g)).join("")}
 ${cols.length ? `<p class="meta" style="margin:.2rem 0">Collected: ${cols.join(", ")}</p>` : ""}
 <p class="meta" style="margin:.2rem 0">${p.hasServer ? "Has sandboxed server code. " : "No server code. "}${p.permissions.length ? "Allowed to: " + esc(p.permissions.map(describePerm).join("; ")) + "." : "Asked for no extra permissions."}</p>
-${p.settings && !Object.keys(pdata.settings.get(p.id).values).length && !Object.values(pdata.settings.get(p.id).lists).some(l => l.length) ? '<p class="err" style="margin:.2rem 0">Needs setup: open Settings before visitors use it.</p>' : ""}
+${needsSetup(p) ? '<p class="err" style="margin:.2rem 0">Needs setup: open Settings before visitors use it.</p>' : ""}
 <div class="acts"><form class="inline" method="post" action="/admin/plugins/toggle">${hidden(req)}<input type="hidden" name="id" value="${esc(p.id)}"><button>${p.enabled ? "Turn off" : "Turn on"}</button></form>
 ${p.settings ? `<a class="btn" href="/admin/plugins/settings?id=${esc(p.id)}" style="padding:.45rem .9rem">Settings</a>` : ""}${p.permissions.includes("files:private") ? `<a class="btn" href="/admin/plugins/files?id=${esc(p.id)}" style="padding:.45rem .9rem">Files (${pdata.files.list(p.id).length})</a>` : ""}
 <a class="btn" href="/admin/plugins/export?id=${esc(p.id)}" style="padding:.45rem .9rem">Export to share</a>
@@ -192,15 +195,15 @@ ${p.hasServer && p.settings ? `<a class="btn" href="/admin/plugins/diagnose?id=$
 ${s.meta.approved ? `<p class="note" style="margin-top:0">&#10003; Approved by your host. The file was checked against the fingerprint your host listed.</p>` : ""}${old ? `<p class="note" style="margin-top:0">This replaces version ${esc(old.version)} that is installed now. The plugin's saved data is kept.</p>` : ""}
 <div class="pl"><h4>${esc(m.name)} <small class="meta">v${esc(m.version)} by ${esc(m.author)}</small></h4><p>${esc(m.description)}</p>
 <p class="meta" style="margin:.2rem 0">Fingerprint (SHA-256), compare with what the author published:<br><code style="word-break:break-all">${esc(s.meta.hash)}</code></p></div>
-<h3 class="cat">What it adds</h3><ul>
+<h2 class="cat">What it adds</h2><ul>
 ${m.pages.map(p => `<li>A page: <strong>${esc(p.title)}</strong> at <code>/x/${esc(m.id)}/${p.path === "index.html" ? "" : esc(p.path)}</code> (runs in a locked browser sandbox)</li>`).join("")}${cols}
 ${m.settings ? `<li>A <strong>settings page</strong> in your admin (${[...Object.values(m.settings.fields).map(f => f.label), ...Object.values(m.settings.lists).map(l => l.label)].slice(0, 8).map(esc).join(", ")})</li>` : ""}
 ${m.timeout > 3 ? `<li>Its server code may take up to ${m.timeout} seconds per visitor request (it talks to other websites)</li>` : ""}
 ${m.server ? "<li><strong>Server code</strong> that runs in a locked server sandbox (no files, no internet except what is listed below, no other programs)</li>" : ""}</ul>
-${s.meta.findings.length ? `<h3 class="cat">Things to look at</h3><ul>${s.meta.findings.map(finding).join("")}</ul>` : ""}
+${s.meta.findings.length ? `<h2 class="cat">Things to look at</h2><ul>${s.meta.findings.map(finding).join("")}</ul>` : ""}
 <details><summary>All ${s.meta.files.length} files</summary><table class="tbl">${s.meta.files.map(f => `<tr><td><code>${esc(f.rel)}</code></td><td>${kb(f.size)}</td></tr>`).join("")}</table></details>
 <form method="post" action="/admin/plugins/install" class="wide">${hidden(req)}<input type="hidden" name="t" value="${esc(req.query.t)}">
-<h3 class="cat">${m.permissions.length ? "It asks permission to" : "Permissions"}</h3>${perms || "<p>It asks for no extra permissions.</p>"}
+<h2 class="cat">${m.permissions.length ? "It asks permission to" : "Permissions"}</h2>${perms || "<p>It asks for no extra permissions.</p>"}
 ${m.server ? `<label style="display:block;margin:.8rem 0"><input type="checkbox" name="trust" value="1" required style="width:auto"> I know this plugin's server code will run on my server, and I trust the person who wrote it.</label>` : ""}
 <button>Install and turn on</button></form>`, { head: UI + CSS }));
   });
@@ -224,8 +227,8 @@ ${m.server ? `<label style="display:block;margin:.8rem 0"><input type="checkbox"
     const on = req.body.on === "1", b = brandfile.read();
     if (req.body.where === "menu") {
       let nav = Array.isArray(b.nav) ? b.nav.slice() : DEFAULT_NAV.slice();
-      if (on && !nav.some(l => l && l.href === g.url)) { if (nav.length >= 12) return res.status(400).send(list(req, "The menu already has 12 links. Remove one in Admin > Menu first.")); nav.push({ label: g.title.slice(0, 40), href: g.url }); }
-      if (!on) nav = nav.filter(l => !(l && l.href === g.url));
+      if (on && !require("../brandcheck").navHas(nav, g.url)) { if (nav.length >= 12) return res.status(400).send(list(req, "The menu already has 12 links. Remove one in Admin > Menu first.")); nav.push({ label: g.title.slice(0, 40), href: g.url }); }
+      if (!on) nav = require("../brandcheck").navMap(nav, ls => ls.reduce((a, l) => a.concat(l && l.href === g.url ? (Array.isArray(l.children) ? l.children : []) : [l]), []));
       b.nav = nav;
     } else {
       b.home = b.home && typeof b.home === "object" ? b.home : {};
@@ -256,7 +259,7 @@ ${m.server ? `<label style="display:block;margin:.8rem 0"><input type="checkbox"
     const a = await get(base + page_);
     if (a.error) { line(false, `Could not reach ${base}${page_} from the server itself (${a.error})`, `This test runs on the server and some servers cannot reach their own public address. Test from your own computer instead:  curl -sI ${base}${page_}`); }
     else {
-      line(a.status === 200, a.status === 200 ? `${base}${page_} loads (200)` : `${base}${page_} answered ${a.status}, not 200`, "Nginx is not serving plugin pages yet. On the server run:  cd ~/vibepress-0.8.0 && sudo bash update.sh   (it adds the plugin settings to Nginx), then check this again.");
+      line(a.status === 200, a.status === 200 ? `${base}${page_} loads (200)` : `${base}${page_} answered ${a.status}, not 200`, "Nginx is not serving plugin pages yet. On the server run:  cd ~/vibepress-0.25.0 && sudo bash update.sh   (it adds the plugin settings to Nginx), then check this again.");
       if (a.status === 200) { const csp = String(a.headers["content-security-policy"] || ""), ok = /(^|[\s;])sandbox/.test(csp); line(ok, ok ? "Plugin pages are served with the browser sandbox" : "Plugin pages are served WITHOUT the browser sandbox header", "Nginx is missing the plugin settings. Run  sudo bash update.sh  from the VibePress folder, then check again. Until then, do not install plugins you do not fully trust."); }
     }
     const c = await get(base + "/x-api/" + p.id + "/selfcheck");
@@ -307,23 +310,69 @@ ${r.map(x => `<div class="pl" style="border-color:var(--${x.ok ? "green" : "red"
     const st = host.status(p.id);
     res.send(page("Plugin status", `${h1(esc(p.name) + " status")}<p><a href="/admin/plugins/">&larr; Plugins</a></p>${live}
 <p>Server part: <strong>${st.running ? "running" : "not running right now"}</strong> &middot; storage used: ${kb(pdata.usage(p.id))} of 2 MB</p>
-<h3 class="cat">Recent messages from the plugin</h3><pre style="white-space:pre-wrap;word-break:break-word">${st.log.length ? esc(st.log.join("\n")) : "(nothing yet)"}</pre>`, { head: UI + CSS }));
+<h2 class="cat">Recent messages from the plugin</h2><pre style="white-space:pre-wrap;word-break:break-word">${st.log.length ? esc(st.log.join("\n")) : "(nothing yet)"}</pre>`, { head: UI + CSS }));
   });
 
-  const spec = req => { const p = ID.test(String(req.query.id || req.body.id)) && registry.get(req.query.id || req.body.id), c = String(req.query.c || req.body.c || ""); return p && p.collections && p.collections[c] ? { p, c, s: p.collections[c] } : null; };
-  admin.get("/entries", (req, res) => {
+  const spec = req => { const q = Object.assign({}, req.query, req.body), p = ID.test(String(q.id || "")) && registry.get(q.id), c = String(q.c || ""); return p && p.collections && p.collections[c] ? { p, c, s: p.collections[c] } : null; };
+  const prune = x => { if (x.s.parentField) pdata.pruneOrphans(x.p.id, x.c, x.s.parentField); };   // replies go with the comment they answer
+  const TABS = [["pending", "Waiting"], ["approved", "Approved"], ["spam", "Spam"], ["all", "All"]], PER = 50;
+  const base = (x, o) => `/admin/plugins/entries?id=${encodeURIComponent(x.p.id)}&c=${encodeURIComponent(x.c)}&s=${o.s}${o.page > 1 ? "&page=" + o.page : ""}${o.f ? "&f=" + encodeURIComponent(o.f) + "&v=" + encodeURIComponent(o.v) : ""}`;
+  const view = (req, x) => {                                              // the state tab, the filter and the page, from the address (or the form that was just sent)
+    const q = Object.assign({}, req.query, req.body), s = TABS.some(t => t[0] === q.s) ? q.s : "all",   // All by default, as the screen always was (a shop shows its paid orders too); the dashboard tile opens Waiting
+    page = Math.max(parseInt(q.page, 10) || 1, 1);
+    const f = x.s.fields[String(q.f || "")] ? String(q.f) : "", v = f ? String(q.v || "").slice(0, 200) : "";
+    return { s, page, f, v };
+  };
+  const postLink = (x, k, val) => x.s.postField === k ? `<a href="/blog/${esc(encodeURIComponent(val))}" target="_blank" rel="noopener">${esc(val)}</a>` : esc(val);
+  const entriesView = (req, x, msg) => {
+    const o = view(req, x), lab = x.s.labels || {}, n = pdata.counts(x.p.id, x.c), f = Object.keys(x.s.fields).filter(k => !(x.s.hidden || []).includes(k));
+    const r = pdata.query(x.p.id, x.c, { state: o.s, where: o.f ? { field: o.f, value: o.v } : null, offset: (o.page - 1) * PER, limit: PER }), pages = Math.max(Math.ceil(r.total / PER), 1);
+    const count = { pending: n.pending, approved: n.approved, spam: n.spam, all: n.total };
+    const hid = `<input type="hidden" name="id" value="${esc(x.p.id)}"><input type="hidden" name="c" value="${esc(x.c)}"><input type="hidden" name="s" value="${o.s}"><input type="hidden" name="page" value="${o.page}">${o.f ? `<input type="hidden" name="f" value="${esc(o.f)}"><input type="hidden" name="v" value="${esc(o.v)}">` : ""}`;
+    const one = (e, label, act, cls) => `<button class="${cls || ""}" name="do" value="${act}" formaction="/admin/plugins/entry" formmethod="post" type="submit" form="one-${e.id}">${label}</button>`;
+    const rows = r.items.map(e => { const st = pdata.stateOf(e);
+      return `<div class="pl"><label class="pick"><input type="checkbox" name="e" value="${e.id}" form="bulk" style="width:auto"> <span class="meta">select</span></label>
+<p style="margin:.1rem 0;white-space:pre-wrap;word-break:break-word">${f.map(k => e.v[k] === undefined ? "" : `<strong>${esc(k)}:</strong> ${postLink(x, k, String(e.v[k]))}${x.s.postField === k ? ` <a class="meta" href="${esc(base(x, { s: o.s, page: 1, f: k, v: String(e.v[k]) }))}">(only this)</a>` : ""}`).filter(Boolean).join("\n")}</p>
+<p class="meta" style="margin:.2rem 0">${esc(e.at.slice(0, 16).replace("T", " "))} UTC &middot; ${st === "approved" ? esc(lab.on || "shown") : st === "spam" ? "<strong>spam</strong>" : `<strong>${esc(lab.off || "waiting")}</strong>`}</p>
+<form id="one-${e.id}" class="inline" method="post" action="/admin/plugins/entry">${hidden(req)}${hid}<input type="hidden" name="e" value="${e.id}"></form>
+<div class="acts">${st === "approved" ? one(e, esc(lab.hide || "Hide"), "hide") : one(e, esc(lab.approve || "Approve"), "approve")}${st === "spam" ? one(e, "Not spam", "unspam") : st === "pending" ? one(e, "Spam", "spam") : ""}${one(e, "Delete", "delete", "danger")}</div></div>`; }).join("");
+    const tabs = TABS.map(([k, l]) => k === o.s ? `<strong>${l} (${count[k]})</strong>` : `<a href="${esc(base(x, { s: k, page: 1 }))}">${l} (${count[k]})</a>`).join(" &nbsp; ");
+    const nav = pages > 1 ? `<p class="meta">${o.page > 1 ? `<a href="${esc(base(x, Object.assign({}, o, { page: o.page - 1 })))}">&larr; Newer</a>` : ""} Page ${o.page} of ${pages} ${o.page < pages ? `<a href="${esc(base(x, Object.assign({}, o, { page: o.page + 1 })))}">Older &rarr;</a>` : ""}</p>` : "";
+    return page("Entries", `${h1(esc(x.p.name) + ": " + esc(x.c))}<p><a href="/admin/plugins/">&larr; Plugins</a> &nbsp; <a href="/admin/">Dashboard</a></p>
+${msg ? `<p class="note" style="margin-top:0">${esc(msg)}</p>` : ""}
+<p>${tabs}</p>${o.f ? `<p class="meta">Showing only ${esc(o.f)} = <strong>${esc(o.v)}</strong>. <a href="${esc(base(x, { s: o.s, page: 1 }))}">Show everything</a></p>` : ""}
+<p class="meta">${lab.on ? `Newest first. "${esc(lab.on)}" entries show on your site; "${esc(lab.off || "waiting")}" ones wait for you.` : (x.s.approval === "manual" ? "New entries wait here until you approve them." : "Entries show straight away; hide or delete any you do not want.")} Spam is never shown. Spam is kept for review until you delete it (the oldest spam is dropped first if the list fills up).${n.total >= x.s.maxItems * 0.9 ? ` <strong>This list is nearly full (${n.total} of ${x.s.maxItems}): delete what you do not need.</strong>` : ""}</p>
+<form id="bulk" method="post" action="/admin/plugins/entries/bulk" class="bulk">${hidden(req)}${hid}
+<p class="acts" style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center"><label style="display:inline-flex;gap:.4rem;align-items:center"><input type="checkbox" data-select-all style="width:auto"> Select all on this page</label>
+<button name="do" value="approve">Approve selected</button><button name="do" value="spam">Mark selected as spam</button><button name="do" value="unspam">Not spam</button><button name="do" value="hide">Move selected back to waiting</button><button class="danger" name="do" value="delete">Delete selected</button>${o.s === "spam" && n.spam ? `<button class="danger" name="do" value="delete-spam">Delete all spam (${n.spam})</button>` : ""}</p></form>
+${rows || `<p class="meta">Nothing here.</p>`}${nav}<script src="/shared/admin-bulk.js"></script>`, { head: UI + CSS });
+  };
+  admin.get("/entries", (req, res) => { const x = spec(req); if (!x) return res.redirect("/admin/plugins/"); res.send(entriesView(req, x, req.query.done ? ({ 1: "Done." }[req.query.done] || String(req.query.done).replace(/\D/g, "") + " entries changed.") : "")); });
+  const goBack = (x, o, n) => `${base(x, o)}&done=${n || 1}`;
+  admin.post("/entry", verifyCsrf, (req, res) => {                        // one entry
     const x = spec(req); if (!x) return res.redirect("/admin/plugins/");
-    const rows = pdata.all(x.p.id, x.c).slice(0, 200), f = Object.keys(x.s.fields), lab = x.s.labels || {};
-    res.send(page("Entries", `${h1(esc(x.p.name) + ": " + esc(x.c))}<p><a href="/admin/plugins/">&larr; Plugins</a></p>
-<p class="meta">${lab.on ? `Newest first. Use the buttons to switch an entry between "${esc(lab.on)}" and "${esc(lab.off || "waiting")}".` : (x.s.approval === "manual" ? "New entries wait here until you approve them." : "Entries show straight away; hide or delete any you do not want.") + " Newest first."}</p>
-${rows.length ? rows.map(e => `<div class="pl"><p style="margin:.1rem 0">${f.map(k => e.v[k] === undefined ? "" : `<strong>${esc(k)}:</strong> ${esc(String(e.v[k]))}`).filter(Boolean).join("<br>")}</p><p class="meta" style="margin:.2rem 0">${esc(e.at.slice(0, 16).replace("T", " "))} &middot; ${e.approved ? esc(lab.on || "shown") : `<strong>${esc(lab.off || "waiting")}</strong>`}</p>
-<div class="acts"><form class="inline" method="post" action="/admin/plugins/entry">${hidden(req)}<input type="hidden" name="id" value="${esc(x.p.id)}"><input type="hidden" name="c" value="${esc(x.c)}"><input type="hidden" name="e" value="${esc(e.id)}"><button name="do" value="${e.approved ? "hide" : "approve"}">${e.approved ? esc(lab.hide || "Hide") : esc(lab.approve || "Approve")}</button> <button class="danger" name="do" value="delete">Delete</button></form></div></div>`).join("") : "<p>No entries yet.</p>"}`, { head: UI + CSS }));
+    const e = String(req.body.e || ""), o = view(req, x), act = String(req.body.do || "");
+    if (/^[a-f0-9]{10}$/.test(e)) {
+      if (act === "delete") { pdata.del(x.p.id, x.c, e); prune(x); }
+      else { const st = { approve: "approved", hide: "pending", spam: "spam", unspam: "pending" }[act]; if (st) pdata.setState(x.p.id, x.c, [e], st); }
+    }
+    res.redirect(goBack(x, o, 1));
   });
-  admin.post("/entry", verifyCsrf, (req, res) => {
+  admin.post("/entries/bulk", verifyCsrf, (req, res) => {                  // several entries (or the whole spam folder) at once; deleting asks first
     const x = spec(req); if (!x) return res.redirect("/admin/plugins/");
-    const e = String(req.body.e || "");
-    if (/^[a-f0-9]{10}$/.test(e)) { if (req.body.do === "delete") pdata.del(x.p.id, x.c, e); else pdata.setApproved(x.p.id, x.c, e, req.body.do === "approve"); }
-    res.redirect(`/admin/plugins/entries?id=${encodeURIComponent(x.p.id)}&c=${encodeURIComponent(x.c)}`);
+    const o = view(req, x), act = String(req.body.do || ""), raw = req.body.e, ids = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(String).filter(v => /^[a-f0-9]{10}$/.test(v)).slice(0, 500);
+    const st = { approve: "approved", hide: "pending", spam: "spam", unspam: "pending" }[act];
+    if (st) { if (!ids.length) return res.status(400).send(entriesView(req, x, "Tick at least one entry first.")); return res.redirect(goBack(x, o, pdata.setState(x.p.id, x.c, ids, st))); }
+    const hid = `${hidden(req)}<input type="hidden" name="id" value="${esc(x.p.id)}"><input type="hidden" name="c" value="${esc(x.c)}"><input type="hidden" name="s" value="${o.s}"><input type="hidden" name="page" value="${o.page}">${o.f ? `<input type="hidden" name="f" value="${esc(o.f)}"><input type="hidden" name="v" value="${esc(o.v)}">` : ""}`;
+    if (act === "delete-spam" || act === "delete") {
+      if (act === "delete" && !ids.length) return res.status(400).send(entriesView(req, x, "Tick at least one entry first."));
+      const all = act === "delete-spam", n = all ? pdata.counts(x.p.id, x.c).spam : ids.length;
+      if (req.body.confirm !== "1") return res.send(page("Delete entries", `${h1("Delete " + n + (all ? " spam" : "") + (n === 1 ? " entry?" : " entries?"))}<p>This cannot be undone.</p>
+<form method="post" action="/admin/plugins/entries/bulk" class="wide">${hid}<input type="hidden" name="do" value="${act}"><input type="hidden" name="confirm" value="1">${ids.map(i => `<input type="hidden" name="e" value="${i}">`).join("")}<button class="danger">Yes, delete ${n === 1 ? "it" : "them"}</button></form><p><a href="${esc(base(x, o))}">Cancel</a></p>`, { head: UI + CSS }));
+      const gone = all ? pdata.delSpam(x.p.id, x.c) : pdata.delMany(x.p.id, x.c, ids); prune(x);
+      return res.redirect(goBack(x, o, gone));
+    }
+    res.redirect(base(x, o));
   });
 
   /* ---- settings page (built from the plugin's declared settings) ---- */
@@ -361,10 +410,10 @@ ${rows.length ? rows.map(e => `<div class="pl"><p style="margin:.1rem 0">${f.map
   const settingsView = (req, p, cur, errors, saved, diag) => {
     const fl = pdata.files.list(p.id);
     return page("Settings", `${h1(esc(p.name) + " settings")}<p><a href="/admin/plugins/">&larr; Plugins</a></p>
-${errors && errors.length ? `<p class="err">Nothing was saved. Please fix:</p><ul class="err">${errors.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : ""}${saved ? '<p class="note" style="margin-top:0">Saved.</p>' : ""}${diag ? '<h3 class="cat">Setup check</h3>' + diag : ""}
+${errors && errors.length ? `<p class="err">Nothing was saved. Please fix:</p><ul class="err">${errors.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : ""}${saved ? '<p class="note" style="margin-top:0">Saved.</p>' : ""}${diag ? '<h2 class="cat">Setup check</h2>' + diag : ""}
 <form method="post" action="/admin/plugins/settings" class="wide">${hidden(req)}<input type="hidden" name="id" value="${esc(p.id)}">
 ${Object.entries(p.settings.fields).map(([k, f]) => field("f_" + k, f, cur.values[k], fl)).join("")}
-${Object.entries(p.settings.lists).map(([ln, l]) => { const rows = (cur.lists[ln] || []).slice(0, l.max); return `<h3 class="cat">${esc(l.label)}</h3><p class="meta">Up to ${l.max}. Fill in the empty box at the end to add one; tick Remove to delete one.</p><input type="hidden" name="l_${ln}_n" value="${rows.length + 1}">
+${Object.entries(p.settings.lists).map(([ln, l]) => { const rows = (cur.lists[ln] || []).slice(0, l.max); return `<h2 class="cat">${esc(l.label)}</h2><p class="meta">Up to ${l.max}. Fill in the empty box at the end to add one; tick Remove to delete one.</p><input type="hidden" name="l_${ln}_n" value="${rows.length + 1}">
 ${rows.concat([{}]).map((r, i) => `<div class="pl"><input type="hidden" name="l_${ln}_${i}__id" value="${esc(r.id || "")}">${Object.entries(l.fields).map(([k, f]) => field(`l_${ln}_${i}_${k}`, f, r[k], fl)).join("")}${r.id ? `<label style="display:block;margin:.4rem 0"><input type="checkbox" name="l_${ln}_${i}__del" value="1" style="width:auto"> Remove this one</label>` : '<p class="meta">(new)</p>'}</div>`).join("")}`; }).join("")}
 <p style="margin-top:1rem"><button>Save settings</button></p></form>`, { head: UI + CSS });
   };
@@ -395,5 +444,17 @@ ${pdata.files.list(p.id).map(r => `<div class="pl"><strong>${esc(r.name)}</stron
     catch (e) { fs.rmSync(tmp, { force: true }); res.status(400).send(filesView(req, p, e.message)); }
   });
   admin.post("/files/delete", verifyCsrf, (req, res) => { const p = withFiles(req); if (p) pfiles.remove(p.id, String(req.body.f || "")); res.redirect(p ? "/admin/plugins/files?id=" + encodeURIComponent(p.id) + "&done=1" : "/admin/plugins/"); });
-  return { admin, pub, _siteCheck: siteCheck };
+
+  /* ---- what the rest of the app asks of the plugin layer ---- */
+  const waiting = p => Object.entries(p.collections || {}).reduce((n, [c, sp]) => n + (sp.approval === "manual" ? pdata.counts(p.id, c).pending : 0), 0);
+  const dashboard = () => ({                                              // the Plugins tile count and the tiles plugins asked for
+    waiting: registry.list().filter(p => p.enabled).reduce((n, p) => n + waiting(p), 0),
+    tiles: registry.list().filter(p => p.enabled && p.dashboard && (p.collections || {})[p.dashboard.collection]).map(p => ({ icon: p.dashboard.icon, label: p.dashboard.label, id: p.id, collection: p.dashboard.collection, waiting: pdata.counts(p.id, p.dashboard.collection).pending }))
+  });
+  const bound = () => registry.list().flatMap(p => Object.entries(p.collections || {}).filter(([, sp]) => sp.postField).map(([c, sp]) => ({ id: p.id, c, field: sp.postField })));   // collections whose entries belong to a blog post (installed, on or off)
+  const postChanged = ev => {                                             // a post was renamed or deleted: keep the entries that belong to it in step
+    for (const b of bound()) { try { if (ev.type === "renamed") pdata.renameField(b.id, b.c, b.field, ev.from, ev.to); else if (ev.type === "deleted") pdata.delWhere(b.id, b.c, b.field, ev.from); } catch {} }
+  };
+  const postEntries = slug => bound().reduce((n, b) => n + pdata.countWhere(b.id, b.c, b.field, slug), 0);   // how many entries would go with this post
+  return { admin, pub, _siteCheck: siteCheck, dashboard, postChanged, postEntries };
 };

@@ -1,0 +1,10 @@
+{
+  "id": "paper-notes",
+  "name": "Paper Notes",
+  "version": "1.0.0",
+  "author": "VibePress",
+  "description": "A warm paper-coloured theme for writing: narrow pages, a sturdy serif font, a list of cards, and a short welcome post and About page as sample content.",
+  "license": "AGPL-3.0-or-later",
+  "vibepress": "0.21.0",
+  "homepage": "https://vibepress.tiedyesasquatch.online"
+}

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WordPress import and export | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>WordPress import and export</h1>
+<p class="lead">New in 0.8.9. <strong>Admin &gt; Import / Export.</strong> Bring a WordPress site over from its standard export file (posts, pages, categories and tags, pictures, and redirects from the old addresses), and take your whole site out again as plain Markdown and JSON files. Nothing is written to your site until you have seen a dry-run report and pressed <em>Import now</em>.</p>
+
+<h2>1. Importing from WordPress</h2>
+<div class="card"><h3>Get the file</h3>
+<p>In WordPress: <strong>Tools &rarr; Export &rarr; All content &rarr; Download Export File</strong>. You get one <code>.xml</code> file. Upload it under <strong>Admin &gt; Import / Export</strong> (up to 300 MB; set <code>VP_WP_MAX_MB</code> in <code>.env</code> to change that). <a href="backup-and-restore.html">Make a backup</a> first if you like.</p></div>
+<div class="card alt"><h3>The file is read, then you choose options</h3>
+<p>The page lists what is in the file (posts, pages, pictures, comments) and the web sites the pictures live on. Options: redirects on or off; drafts, pending and private posts brought in as drafts or left out; which section the pages go into; whether to copy the pictures, and from which hosts. Only hosts you tick are contacted.</p></div>
+<div class="card"><h3>The dry run</h3>
+<p>It does everything the import would do, with the same code, except write to the site and download pictures. The report lists how many posts and pages would be added, what is left out and why, which items would get a new address because theirs is taken, which are already here, what the cleaning removed (scripts, frames, forms, shortcodes), how many pictures would be copied, and what would happen to every redirect (added, not needed, an old address that is a live page here, refused and why). The full list, item by item, can be downloaded as CSV.</p></div>
+<div class="card alt"><h3>The import</h3>
+<p>Press <strong>Import now</strong> (tick the box first). The work runs in the background in small steps, so the page never times out: you see a progress bar and can leave and come back. <strong>Stop</strong> pauses it; <strong>Continue</strong> picks up where it left off (so does a server restart). Pictures are copied first, then the posts and pages, then all the redirects in one go.</p></div>
+<div class="card"><h3>Take it back out</h3>
+<p>Every item the import added is recorded. <em>Take this import back out</em> removes the posts, pages, pictures and redirects that are still exactly as they were imported. Anything you have edited since, and any picture still shown by a post or page, stays and is counted.</p></div>
+
+<div class="use"><strong>Use case: you are moving a 1,500-post blog from WordPress.</strong> Export it, upload the file, tick the old site as the picture host, read the dry-run report (check the redirect and &ldquo;live page&rdquo; lines), take a backup, press Import now, and leave. Come back to a finished report and a CSV of every old and new address.</div>
+
+<h2>Steps</h2>
+<ol class="steps">
+<li>In WordPress: Tools &rarr; Export &rarr; All content, download the .xml.</li>
+<li>Admin &gt; Import / Export: upload it and wait for the summary.</li>
+<li>Choose the options and press <em>Run the dry run</em>. Read the report; change the options and run again if needed.</li>
+<li>Take a backup (optional but wise), tick the box and press <em>Import now</em>.</li>
+<li>When it says <em>Import finished</em>, look at the list of anything that failed, then check the Blog and Redirects screens.</li>
+</ol>
+
+<h2>2. What becomes what</h2>
+<div class="scroll"><table>
+<thead><tr><th>In WordPress</th><th>In VibePress</th></tr></thead>
+<tbody>
+<tr><td>Post</td><td>A blog post at <code>/blog/&lt;address name&gt;</code>. Title, original publish date and text are kept. The address name is WordPress's own (accents and symbols removed); if it is taken, <code>-2</code>, <code>-3</code> is added. A post that is already here with the same address and the same title is left alone, so running the import twice adds nothing.</td></tr>
+<tr><td>Page</td><td>A page in the section you chose. The excerpt (or the SEO description) becomes the page description. WordPress page hierarchy is not kept: a child page becomes a normal page, and its old address redirects to it.</td></tr>
+<tr><td>Categories and tags</td><td>Tags. Categories first, then tags, duplicates once, <em>Uncategorized</em> left out, 10 at most per post (VibePress's limit; the report counts what was left out).</td></tr>
+<tr><td>Published / scheduled</td><td>Published with the old date. A post scheduled for the future stays scheduled for the same moment (UTC).</td></tr>
+<tr><td>Draft, pending, private</td><td>A draft with no date. A password-protected post also becomes a draft (VibePress cannot password-protect a post); the report says so.</td></tr>
+<tr><td>Trash, auto-drafts, menus, revisions, custom post types (shop products and the like)</td><td>Not imported. The report counts them.</td></tr>
+<tr><td>Featured image</td><td>Copied to the image library and placed at the top of the post or page.</td></tr>
+<tr><td>Pictures in the text</td><td>Downloaded once each (all sizes of the same upload become one picture), converted by the image library like any upload, and the text points at the new copy. A picture that cannot be downloaded stays pointing at the old site and is listed.</td></tr>
+<tr><td>Links to other imported posts or pages</td><td>Rewritten to the new address.</td></tr>
+<tr><td>Old addresses</td><td>301 redirects (with and without the trailing slash) to the new address. None for drafts, for <code>?p=123</code> style links (Nginx matches paths, not queries), for an address that does not change, and none for an old address that is a <strong>live page on this site</strong>: an import never covers over a page you have.</td></tr>
+</tbody></table></div>
+
+<h2>3. How the HTML is cleaned</h2>
+<p>All imported HTML goes through an allow-list, whatever it contained. Posts keep only what the blog shows (paragraphs, headings, lists, links, pictures, tables, quotes, code). Scripts, styles, forms, objects, event handlers (<code>onclick</code>), <code>javascript:</code> and <code>data:</code> links, and styling and class names are removed. Video players (YouTube, Vimeo and other frames) are replaced by a plain link to the video. Lazy-loading placeholders are replaced by the real picture address. Shortcodes: <code>[caption]</code> becomes a figure, <code>[gallery ids=...]</code> becomes its pictures, <code>[embed]</code> becomes a link, other shortcodes are removed and their inner text kept (the report lists their names). Text from the classic editor (blank line = new paragraph) becomes paragraphs; the block editor's comments are dropped.</p>
+
+<h2>4. Big sites</h2>
+<ul>
+<li>The export file is read piece by piece and one item at a time; its work copy lives in <code>data/wpimport/</code> (not part of backups) until you delete it. The original upload is deleted as soon as it has been read.</li>
+<li>Every step runs in short slices that give the web server a turn in between; a 2,500-post test import never blocked the server for more than a fraction of a second.</li>
+<li>The redirect list holds up to <strong>10,000</strong> rules (it was 2,000), added with a single check and a single Nginx reload.</li>
+<li>Pictures are downloaded 3 at a time (<code>VP_WP_MEDIA_CONCURRENCY</code>, 1&ndash;8), at most 8 MB each. If less than 200 MB of disk is free the job pauses instead of filling the disk.</li>
+</ul>
+
+<h2>5. Safety of the picture download</h2>
+<p>VibePress fetches pictures for you, so it is careful about where. Only http and https on the normal ports; only the hosts you ticked (a redirect to another host is refused); the address is looked up and refused if it points to this server, a private network, the cloud-metadata address (169.254.169.254), carrier-grade NAT, multicast or an IPv6 equivalent; the connection uses the address that was checked (so DNS tricks cannot swap it); at most 3 redirects, each checked again; no compression; size and time limits. The export file itself is read without ever fetching anything, and a file that declares XML entities is refused.</p>
+
+<h2>6. Export everything</h2>
+<div class="card"><h3>Admin &gt; Import / Export &gt; Export everything</h3>
+<p>One zip with <code>posts/&lt;address&gt;.md</code> (details between <code>---</code> lines, then the Markdown text), <code>pages/&lt;section&gt;/&lt;address&gt;.md</code> or <code>.html</code>, <code>vibepress-export.json</code> (every post, page, link, app listing, redirect and picture, each with the file it is in), <code>README.txt</code> and, if you choose, <code>media/</code> with your pictures. It is streamed one file at a time, so a site with thousands of posts downloads without waiting for a long preparation. Not included: comments (plugin data, in every backup), earlier versions of posts, secret preview links and passwords. For a copy you can restore, use Backup.</p></div>
+
+<h2>7. Limits</h2>
+<ul>
+<li>Comments, authors, menus, widgets, theme settings, custom fields (except featured image and the SEO description), custom post types and non-picture files (PDFs, audio, video) are not imported.</li>
+<li>Pictures can only be copied while the old site is still online. (Copying from an uploads folder is not built.)</li>
+<li>Pages are added one at a time and are slower than posts; hundreds are fine.</li>
+<li>Classic-editor text is converted by a simplified version of WordPress's own paragraph rules; unusual layouts made by page-builder plugins (their shortcodes) come out as plain text and need tidying.</li>
+<li>One import runs at a time. The export is one zip of up to about 3.5 GB; leave the pictures out above that.</li>
+<li>Redirects need the one-time update on a server installed before 0.8.6, and the checker needs the 0.8.9 file (<code>sudo bash update.sh</code>) to accept more than 2 MB of rules.</li>
+</ul>
+
+<h2>8. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>That does not look like a WordPress export.</td><td>Upload the .xml from Tools &rarr; Export, not a backup plugin's file.</td></tr>
+<tr><td>This file declares XML entities...</td><td>Refused on purpose; a real export never does.</td></tr>
+<tr><td>Paused: The server restarted...</td><td>Press Continue. Nothing is repeated: items already added are recognised.</td></tr>
+<tr><td>Not enough free disk space</td><td>Make room, then Continue.</td></tr>
+<tr><td>Old address is a live page here, left alone</td><td>A page of yours is at that address, so no redirect was made.</td></tr>
+<tr><td>The text is longer than VibePress allows</td><td>A post over 200,000 characters (a page over 2,000,000) is listed, not cut.</td></tr>
+</tbody></table></div>
+</main>
+</body>
+</html>

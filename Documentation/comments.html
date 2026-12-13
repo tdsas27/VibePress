@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comments | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Comments</h1>
+<p class="lead">New in 0.8.7, extended in 0.8.8 (replies, editing, closing old posts, older comments, email to you). Visitors can comment under your blog posts. Every comment waits for your approval by default, spam is filtered the same way as on the feedback form, you can switch comments off on any post, and <strong>no visitor IP address is stored</strong>. Comments are a plugin you install once: <strong>Admin &gt; Plugins</strong>.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Comments under every blog post</h3>
+<p>A small script (<code>/shared/comments.js</code>) shows the approved comments and a form below the post. Everything a visitor types is shown as plain text: no HTML, and links are not made clickable. Comments are not part of the page's own HTML (the script adds them), so search engines do not index them.</p></div>
+<div class="card alt"><h3>Held for approval by default</h3>
+<p>A new comment is saved as <em>Waiting</em> and nobody sees it until you approve it. In <strong>Admin &gt; Plugins &gt; Comments &gt; Settings</strong> you can untick <em>Hold every new comment for my approval</em>; comments that pass the spam checks then show at once. You can also untick <em>Accept new comments</em> to stop all new comments on every post (approved ones stay visible).</p></div>
+<div class="card"><h3>The same spam controls as the feedback form</h3>
+<p><strong>Honeypot:</strong> a hidden "Website" box; a bot that fills it is told "thanks" and nothing is saved. <strong>Minimum fill time:</strong> a form sent within 3 seconds of being shown is refused (the time is signed by the server, so a bot cannot fake it; a form open for more than 6 hours asks the visitor to press Send again). <strong>Link and duplicate filter:</strong> more than 2 links (in the comment and name together) or a comment with exactly the same text as an earlier one goes to the Spam folder. <strong>Rate limit:</strong> 5 comments an hour from one visitor. <strong>Cloudflare Turnstile (optional):</strong> if <code>TURNSTILE_SITEKEY</code> and <code>TURNSTILE_SECRET</code> are in <code>.env</code> for the feedback form, the comment form uses the same keys, with nothing to set up twice. The secret stays in <code>.env</code> and is never given to the plugin.</p>
+<p>A comment caught by the link or duplicate filter gets the same "thank you, it will show once approved" answer as any other comment, so bots learn nothing.</p></div>
+<div class="card alt"><h3>A switch on every post</h3>
+<p>In the post editor, a tick box <em>Allow new comments on this post</em> (shown when the plugin is on). Unticked: the form disappears and the server refuses new comments for that post, even if someone sends one by hand. Comments already approved stay visible, with the note "Comments are closed". Posts that never had comments show nothing at all.</p></div>
+<div class="card"><h3>Moderation screen</h3>
+<p><strong>Admin &gt; Comments</strong> (the dashboard tile, or Plugins &gt; Comments &gt; the collected list) has the tabs <em>Waiting</em>, <em>Approved</em>, <em>Spam</em> and <em>All</em> with counts, 50 comments per page, the post each comment belongs to (a link), and a tick box on every comment. Buttons: <strong>Approve selected</strong>, <strong>Mark selected as spam</strong>, <strong>Not spam</strong>, <strong>Move selected back to waiting</strong>, <strong>Delete selected</strong> and, on the Spam tab, <strong>Delete all spam</strong>. Deleting always asks first. <em>(only this post)</em> next to a post shows just that post's comments.</p></div>
+<div class="card alt"><h3>Notifications: the dashboard count</h3>
+<p><strong>Decision: a count on the dashboard, no email.</strong> The <em>Comments</em> tile shows <em>N waiting</em>, and the <em>Plugins</em> tile shows the total waiting across all plugins. VibePress has no way to send email (the only mail it ever sends is the optional, opt-in install note), and adding it would mean storing mail server passwords, dealing with delivery problems and putting visitors' text into your inbox. A count needs nothing outside your server. If you want an email later it is a separate feature; the comment list is the same.</p></div>
+<div class="card"><h3>Replies (0.8.8)</h3>
+<p>Under every approved comment there is a <em>Reply</em> link. Replies are shown nested under the comment they answer, one level deep (a reply to a reply is attached to the same comment). A reply goes through the same spam checks and approval as any comment, and you moderate it on the same screen (it shows <em>parent: ...</em>). You can only reply to a comment that is approved and on the same post. Deleting a comment, as you or as its author, deletes the replies to it.</p></div>
+<div class="card alt"><h3>Commenters can edit or delete their own comment (0.8.8)</h3>
+<p>There are no accounts, so this works with a key: after a comment is sent, the visitor's browser keeps a random edit key (in local storage, not a cookie) and the server keeps only a one-way hash of it. For 30 minutes (Settings: <em>Let commenters edit or delete their own comment for</em>, 0 turns it off, up to 120) that browser shows <strong>Edit</strong> and <strong>Delete</strong> on the comment. A comment that is still waiting is shown to its author only, marked "waiting for approval (only you can see this)". <strong>An edited comment goes back to waiting</strong>, so nobody can swap in different text after you approved it, and it is checked for links again. A comment in the spam folder stays in the spam folder after an edit. Another browser, or a cleared browser, cannot edit it: ask the owner to delete it.</p></div>
+<div class="card"><h3>Close comments on old posts (0.8.8)</h3>
+<p>Settings: <em>Close comments on posts older than (days)</em>, 0 = never. Old posts attract spam. After that many days from the publish date the form disappears and the server refuses new comments; approved comments stay visible. A post with no publish date is never closed by age. The per-post switch still works whatever this says.</p></div>
+<div class="card alt"><h3>Older comments (0.8.8)</h3>
+<p>A post shows its newest 50 top-level comments, oldest first, with a <em>Show older comments</em> button that adds the 50 before them, and so on without limit. Replies come with their comment (up to 200 replies are loaded per page of comments).</p></div>
+<div class="card"><h3>Email to you when a comment is waiting (0.8.8)</h3>
+<p>Off until you set it up, and only ever to you. Set up the mail server in <a href="email.html">Admin &gt; Email</a> (0.20.0; no restart), or, as before, add to <code>.env</code> (the same file as the Turnstile keys; it is not in backups): <code>SMTP_URL=smtps://user:password@mail.example.com:465</code> (or <code>smtp://...:587</code>), <code>NOTIFY_EMAIL=you@example.com</code> and, if you like, <code>MAIL_FROM="My site &lt;noreply@example.com&gt;"</code>. Restart VibePress. Then each new comment that waits for approval sends one short plain-text email (how many are waiting, and the newest one's post, name and the first 300 characters), <strong>at most one every 10 minutes</strong>; the dashboard count is always the full picture. Untick <em>Email me when a comment is waiting</em> in the plugin Settings to stop it. The plugin asks permission <code>mail:owner</code> (shown on the review screen): it cannot choose the address, cannot add headers and cannot email anyone else; the subject never contains visitor text; and a plugin may send at most 6 emails an hour. <strong>Visitors are never emailed</strong>, and no visitor email address is asked for or stored: that is a deliberate choice (it would break the "no email address" promise in the policy and would let anyone have your server send mail to a stranger's address). If sending fails nothing is shown to the visitor.</p></div>
+<div class="card alt"><h3>No visitor IP addresses are stored</h3>
+<p>The plugin never sees an IP address. VibePress gives it only a one-way code made from the address, which is used for the 5-an-hour limit, kept in memory and never written to disk (it is gone when the program restarts). A comment on disk holds only: the post address, the name (optional), the text, the time, whether it is approved or spam, the id of the comment it answers (for a reply) and the hash of its edit key. There is no email field. The generated Privacy Policy says this (see section 4). Your server's own access log still records addresses for every request, as it does for every page; that is covered by the "Server logs" paragraph of the policy and by the log's short retention.</p></div>
+
+<div class="use"><strong>Use case: a how-to post gets questions.</strong> Leave comments on. Each morning the dashboard tile says "3 waiting". Open it, tick the two real questions and choose Approve selected, tick the third and choose Mark selected as spam. Reply to the questions in a new post or by editing the original.</div>
+<div class="use"><strong>Use case: a post turns into an argument.</strong> Open the post in the editor, untick <em>Allow new comments on this post</em> and save. The discussion stays up but no one can add to it. To remove it, tick the comments on the moderation screen and delete them.</div>
+<div class="use"><strong>Use case: a spam wave.</strong> Open the Spam tab, glance at it for a real comment caught by mistake (tick it, choose Not spam), then choose Delete all spam.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Plugins</strong> and install <code>plugin-kit/packed/comments-1.1.0.vpplugin</code> from the release folder (<em>Install a plugin from a file</em>). If your host only allows approved plugins, ask them to approve it.</li>
+<li>On the review page tick the two permissions (it can see the title and address of your published posts and whether comments are allowed on each; and it can email you) and the box that says you trust the server code. Choose <strong>Install and turn on</strong>. The server sandbox must be ready (Node 22.13 or newer; the page tells you).</li>
+<li>Open a published post: the comment box is under it. Open <strong>Settings</strong> on the plugin card if you want comments to show without approval or to stop new ones everywhere.</li>
+<li>Check that the <strong>Privacy Policy</strong> says what it should (section 4).</li>
+<li>Moderate from the <strong>Comments</strong> tile on the dashboard.</li>
+</ol>
+
+<h2>3. How it behaves</h2>
+<ul>
+<li><strong>Only live posts.</strong> A draft, a scheduled post that is not due yet, or a deleted post has no comments page; the plugin answers "not found". The owner's own preview and a private preview link show no comment box.</li>
+<li><strong>Rename and delete.</strong> If you change a post's address, its comments move with it. If you delete a post, its comments are deleted with it, and the delete page tells you how many.</li>
+<li><strong>Replies and keys.</strong> A comment you delete in the admin takes its replies with it. A visitor's browser forgets a waiting comment of its own that no longer exists.</li>
+<li><strong>Plain text.</strong> Line breaks are kept (never more than one blank line); no formatting, no pictures and no clickable links.</li>
+<li><strong>Name is optional</strong> (shown as "Anonymous"), the comment is 5 to 1000 characters. No email address is asked for or stored.</li>
+<li><strong>Room.</strong> The list holds up to 2000 comments. When it is full, the oldest <em>spam</em> goes first, then the oldest waiting comment, and an approved comment only if nothing else is left, so a flood of junk cannot push out comments you approved. The plugin has a 2 MB storage allowance as well; the moderation screen warns when the list is 90 percent full.</li>
+<li><strong>Backups.</strong> Comments are in the plugin's data folder, which is part of every data backup and restored with it. The "no comments on this post" switch is part of the post and goes with it. The Turnstile secret is not in a backup (it stays in <code>.env</code>).</li>
+<li><strong>Remove the plugin.</strong> You choose whether to keep the comments. Kept comments come back if you install it again. Comments of posts deleted while the plugin was removed stay in that file until you delete them.</li>
+</ul>
+
+<h2>4. The privacy policy</h2>
+<p><strong>Admin &gt; Footer &gt; Create the missing policy pages</strong> writes a starter Privacy Policy. When the Comments plugin is installed and on, that text has a <em>Comments</em> paragraph that says no IP address is stored with a comment, that no code made from it is saved, that the spam counter is memory only, that approved comments are public with the name and date, that you can ask for deletion, and that comments are deleted with their post. The cookie page and the "Other services" list mention the comment form wherever they mention the feedback form's Turnstile check.</p>
+<div class="note"><strong>If your policy pages already exist,</strong> that button does not rewrite them (your own text is never overwritten). Add the <em>Comments</em> paragraph yourself: delete the Privacy Policy page in <strong>Admin &gt; Pages</strong> and press the button again to get a fresh starter text, or copy the paragraph from <code>app/policies.js</code> (<code>commentsPrivacy</code>) into your page. Read and adjust the text for your own situation either way: it is a starter, not legal advice.</div>
+
+<h2>5. Limits</h2>
+<ul>
+<li>Replies are one level deep, and there is no reply from the owner marked as "owner" (reply as a normal comment, or write it in the post).</li>
+<li>No email to commenters ("notify me of replies") and no avatars. Email goes only to you, at most one every 10 minutes.</li>
+<li>Editing and deleting by the commenter only works in the same browser, for the time you set. A visitor who clears their browser data loses the key.</li>
+<li>Up to 200 replies are loaded with each page of comments; more than that on one page of comments is not shown until you delete some.</li>
+<li>The comment list is added by a script, so it needs JavaScript in the visitor's browser (a note is shown without it) and is not seen by search engines.</li>
+<li>The duplicate filter compares the whole text of a comment with earlier comments on any post; it does not catch slightly changed spam.</li>
+<li>The rate limit (5 an hour, edits count too) is per connection: several visitors behind one shared address share it. The count is kept only in memory, so a restart of the plugin or the site resets it, and so does the 10-minute email timer.</li>
+<li>Turnstile needs the visitor's browser to reach Cloudflare. If Cloudflare does not answer within 5 seconds the comment is refused (fail closed), exactly as on the feedback form. Edits and deletes are proved by the edit key, not by Turnstile.</li>
+<li>Comments are not part of content bundles.</li>
+<li><strong>Not tested on a real server:</strong> the Nginx proxying of <code>/x-api/</code> to the plugin, real Turnstile keys, and a real mail server (email is tested with a stand-in that records what would be sent; the connection to a real SMTP server is the <code>nodemailer</code> library's job and was not run). Everything else is tested with the real sandbox, real Express and a real browser.</li>
+</ul>
+
+<h2>6. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>Thank you! Your comment will show once it has been approved.</td><td>Saved as Waiting (or caught by a spam check; visitors are not told which).</td></tr>
+<tr><td>Please try again.</td><td>The form was sent within 3 seconds of being shown. Wait a moment and press Send.</td></tr>
+<tr><td>The form timed out. Please press Send again.</td><td>The form was open for hours, or the plugin was restarted. Pressing Send once more works.</td></tr>
+<tr><td>Please complete the human check and try again.</td><td>Turnstile is on and was not passed, or Cloudflare did not answer.</td></tr>
+<tr><td>Too many comments from your network. Please try again later.</td><td>5 comments an hour from one connection.</td></tr>
+<tr><td>Comments are closed on this post. / Comments are closed.</td><td>The per-post switch is off, or <em>Accept new comments</em> is unticked in the plugin settings.</td></tr>
+<tr><td>You can no longer change this comment.</td><td>The edit key is missing or wrong (another browser), the edit time is over, or editing is off.</td></tr>
+<tr><td>That comment can no longer be replied to.</td><td>The comment was removed or is not approved, or it is itself a reply.</td></tr>
+<tr><td>Comments are paused right now.</td><td>The plugin's storage is full of approved comments. Delete some on the moderation screen.</td></tr>
+<tr><td>Please write a little more.</td><td>The comment is shorter than 5 characters.</td></tr>
+</tbody></table></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,101 @@
+{
+  "id": "comments",
+  "name": "Comments",
+  "version": "1.1.0",
+  "author": "VibePress",
+  "license": "AGPL-3.0-or-later",
+  "description": "Visitors comment under your blog posts. Comments wait for your approval, spam is filtered, and you can switch comments off on any post. No visitor IP addresses are stored.",
+  "vibepress": "0.8.8",
+  "permissions": [
+    "posts:read",
+    "mail:owner"
+  ],
+  "timeout": 8,
+  "server": "server.js",
+  "collections": {
+    "comments": {
+      "fields": {
+        "post": {
+          "type": "string",
+          "max": 80,
+          "required": true
+        },
+        "name": {
+          "type": "string",
+          "max": 60
+        },
+        "message": {
+          "type": "string",
+          "max": 1000,
+          "required": true
+        },
+        "parent": {
+          "type": "string",
+          "max": 10
+        },
+        "etok": {
+          "type": "string",
+          "max": 64
+        }
+      },
+      "approval": "manual",
+      "publicRead": false,
+      "publicWrite": false,
+      "maxItems": 2000,
+      "postField": "post",
+      "labels": {
+        "on": "Approved",
+        "off": "Waiting",
+        "approve": "Approve",
+        "hide": "Unapprove"
+      },
+      "parentField": "parent",
+      "hidden": [
+        "etok"
+      ]
+    }
+  },
+  "dashboard": {
+    "label": "Comments",
+    "collection": "comments",
+    "icon": "🗨️"
+  },
+  "settings": {
+    "fields": {
+      "open": {
+        "type": "boolean",
+        "label": "Accept new comments",
+        "default": true,
+        "help": "Untick to stop new comments on every post. Approved comments stay visible."
+      },
+      "hold": {
+        "type": "boolean",
+        "label": "Hold every new comment for my approval",
+        "default": true,
+        "help": "Recommended. If you untick it, comments that pass the spam checks show at once."
+      },
+      "close_days": {
+        "type": "number",
+        "label": "Close comments on posts older than (days, 0 = never)",
+        "default": 0,
+        "min": 0,
+        "max": 3650,
+        "help": "Old posts attract spam. 0 keeps comments open for ever. The per-post switch still works."
+      },
+      "edit_minutes": {
+        "type": "number",
+        "label": "Let commenters edit or delete their own comment for (minutes, 0 = off)",
+        "default": 30,
+        "min": 0,
+        "max": 120,
+        "help": "The commenter's browser keeps a random key; only a one-way hash of it is stored. An edited comment goes back to waiting."
+      },
+      "notify": {
+        "type": "boolean",
+        "label": "Email me when a comment is waiting",
+        "default": true,
+        "help": "Needs SMTP_URL and NOTIFY_EMAIL in .env (see Documentation). At most one email every 10 minutes."
+      }
+    }
+  }
+}

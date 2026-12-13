@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home page: default, your own HTML, or a zip | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Home page: the default, your own HTML, or a zip</h1>
+<p class="lead">New in 0.24.0; zips in 0.25.0. Where: <strong>Admin &gt; Home page</strong> (Look and navigation group, administrators only). Choose what visitors see at <code>/</code>: the <strong>default home page</strong> VibePress builds for you, or <strong>your own page: one HTML file, or a zip holding the page and the files it needs</strong>. Until you choose otherwise, nothing changes: every site keeps the default page.</p>
+
+<h2>1. What it is</h2>
+<div class="card">
+<h3>The default home page</h3>
+<p>Built from your site name, tagline, menu, theme, layout and section cards (Admin &gt; Site name, Theme, Layout and Sections). It also shows the latest blog posts. This is the page every site has had so far.</p>
+</div>
+<div class="card alt">
+<h3>My own HTML page</h3>
+<p>Either a single <code>.html</code> or <code>.htm</code> file, or a <code>.zip</code> (next section). The page is up to 2 MB, written as UTF-8 text and a complete page (<code>&lt;!DOCTYPE html&gt;</code>, <code>&lt;html&gt;</code>, <code>&lt;body&gt;</code>). VibePress keeps it in its data folder and publishes it as your home page. You can use it <strong>exactly as it is</strong>, or tick <em>Add my site's header, menu, footer and theme</em> so a plain page looks like the rest of your site. Nothing is added twice: a page that already has its own header, footer or stylesheet link keeps it.</p>
+</div>
+<div class="card">
+<h3>What happens to the file</h3>
+<ul>
+<li>It is stored as <code>data/home-page.html</code>, <strong>outside</strong> the public site folder, and the choice as <code>data/home.json</code>. The public copy is <code>site/index.html</code>, which VibePress rewrites whenever the site is rebuilt.</li>
+<li>Because the choice is read every time the site is rebuilt, a theme switch, a settings change, a restore, an update and a container restart all <strong>keep</strong> your page.</li>
+<li>Switching back to the default page does <strong>not</strong> delete your upload; switch again whenever you like. <em>Delete the uploaded page</em> removes it.</li>
+<li>Both files are in every <em>data</em> backup (and so in <em>full</em> and <em>everything</em> backups). A restore brings your home page back and rebuilds the site.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>A zip with the page and its files</h3>
+<ul>
+<li><strong>Layout:</strong> put <code>index.html</code> at the top of the zip, or inside <em>one</em> folder that holds everything (a zip made by zipping a folder). The other files can sit <strong>next to it</strong> or in <strong>folders</strong> such as <code>css/</code>, <code>images/</code>, <code>js/</code>, <code>fonts/</code>. If the zip has one page that is not called index.html it is used; with several pages and no index.html, rename the home page to index.html.</li>
+<li><strong>Addresses:</strong> the zip's files are published at the top of your site, in their folders. A page that links <code>style.css</code>, <code>images/a.png</code> or <code>/assets/app.js</code> finds all of them. The zip's other pages (for example <code>about.html</code>) are published too, at <code>/about.html</code>.</li>
+<li><strong>Taken:</strong> pages, styles, scripts, JSON and text, SVG and pictures, fonts, audio, video, PDF, CSV, Markdown, source maps and web manifests. <strong>Left out and listed:</strong> any other type (<code>.php</code>, <code>.sh</code>, no extension), dotfiles and dot-folders, names with spaces or other odd characters (use letters, numbers, dot, dash, underscore), and macOS junk. Left-out files never stop an upload.</li>
+<li><strong>Size:</strong> zip up to 25 MB, 500 files, 50 MB unpacked, 10 MB per file.</li>
+<li><strong>Names the site uses:</strong> the zip may not use a top-level name the site already uses, for example <code>uploads</code>, <code>shared</code>, <code>blog</code>, <code>scripts</code>, <code>search</code>, your section names, existing pages or folders, <code>robots.txt</code>, <code>sitemap.xml</code>. You are told every clash and nothing changes. Rename them inside the zip (and in the page's links).</li>
+<li><strong>Replacing:</strong> uploading another file replaces the whole set: the old zip's files leave the site. Only files VibePress itself copied are ever removed, and only if nobody has changed them.</li>
+</ul>
+</div>
+
+<h2>2. Checks and previews</h2>
+<p>A file is checked before anything changes. A single file or a zip's main page that is empty, over 2 MB, not UTF-8 text, binary, or not a complete web page is refused, and so is a zip that is damaged, has no page at its top, or clashes with the site's names with a plain message, and the site stays as it was. Other things do not stop the upload but are listed under <em>Things to know about the uploaded file</em>:</p>
+<div class="scroll"><table>
+<thead><tr><th>Note</th><th>Why it matters</th></tr></thead>
+<tbody>
+<tr><td>The page has scripts</td><td>They run on your site exactly as written. Use a page you wrote or trust.</td></tr>
+<tr><td>It loads things from other websites</td><td>Visitors' browsers contact those sites, and the page needs them to be online.</td></tr>
+<tr><td>No <code>&lt;title&gt;</code></td><td>Browser tabs and search engines show a blank title.</td></tr>
+<tr><td>No viewport tag</td><td>The page may look tiny on a phone.</td></tr>
+<tr><td>A form</td><td>VibePress receives nothing from it unless its action points at something that does.</td></tr>
+<tr><td>Relative links or pictures (single file)</td><td>Only one file is uploaded, so <code>images/a.png</code> will be missing. Upload a zip with the page and its files, use full addresses, or a picture from Admin &gt; Images.</td></tr>
+<tr><td>Files the zip does not contain (zip)</td><td>The page links <code>css/missing.css</code> but the zip has no such file; it will show as missing.</td></tr>
+<tr><td>Files left out (zip)</td><td>Lists what was not taken and why.</td></tr>
+</tbody></table></div>
+<p><strong>Preview</strong> opens the stored page <em>and its files</em> in a locked box: scripts run, but forms and pop-ups are switched off and the page cannot reach your admin sign-in. It works from a private web address that stops working after 15 minutes (open Preview again for a new one). Links that start with <code>/</code> go to your live site, so a zip's <code>/assets/...</code> files only appear in the preview of the page after you save; relative ones (<code>css/site.css</code>) work in the preview straight away.</p>
+
+<h2>3. Use cases</h2>
+<div class="use"><strong>Use case: a designed landing page.</strong> A designer sends you <code>landing.html</code>, a finished one-page design with its own styles. You upload it, leave the header and footer box <em>unticked</em>, and it becomes your home page exactly as designed. The blog, sections and other pages keep your normal theme.</div>
+<div class="use"><strong>Use case: a page built elsewhere, with its files.</strong> You designed the page in another tool, which gave you a folder with <code>index.html</code>, <code>css/</code>, <code>images/</code> and <code>js/</code>. You zip the folder, upload the zip, and the page looks exactly as it did in that tool, with the same relative links.</div>
+<div class="use"><strong>Use case: a plain page in the site's look.</strong> You wrote a short welcome page with a heading and two paragraphs and no styling. You tick <em>Add my site's header, menu, footer and theme</em>, and it appears with your menu, colours and footer.</div>
+<div class="use"><strong>Use case: a seasonal page.</strong> For the holidays you upload a festive page. In January you pick <em>The default home page</em> again. The festive file stays stored, ready for next year.</div>
+
+<h2>4. Step by step</h2>
+<ol class="steps">
+<li>Open <strong>Admin &gt; Home page</strong>.</li>
+<li>Choose <em>My own HTML page</em>.</li>
+<li>Press <em>Choose file</em> and pick your <code>.html</code> file or your <code>.zip</code>. Decide whether to tick <em>Add my site's header, menu, footer and theme</em>.</li>
+<li>Press <strong>Save</strong>. The site is rebuilt and the page shows which home page is in use, with any notes about the file.</li>
+<li>Press <em>Open your home page</em> to see it, then hard-refresh your browser if you see the old one.</li>
+<li>To go back, choose <em>The default home page</em> and press <strong>Save</strong>.</li>
+</ol>
+
+<h2>5. Limits</h2>
+<ul>
+<li>A single <code>.html</code> is one file: its styles, scripts and pictures must be inline, full web addresses, or files already on your site (for example a picture from Admin &gt; Images). Use a zip when the page needs its own files.</li>
+<li>The page and its files are published as written. VibePress does not rewrite or sanitise them, so scripts in them run for every visitor.</li>
+<li>If you later add a page, section or file whose top-level name matches a file or folder of your zip, VibePress's own content wins and that file of the zip is skipped; the screen tells you.</li>
+<li>While your own page is in use, a theme's home page template and the home cards are not used. The theme's colours, header and footer still apply to every other page, and to this one when you tick the box.</li>
+<li>The page is one language. Language start pages (Admin &gt; Languages) can still point elsewhere.</li>
+<li>Placeholders such as the site name are not filled in; the file is published as written.</li>
+<li>Only administrators can change it: a home page with scripts is as powerful as the rest of the site.</li>
+</ul>
+
+<h2>6. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>Choose an HTML file or zip to upload first.</td><td>You chose <em>My own HTML page</em> but nothing has been uploaded. Pick a file.</td></tr>
+<tr><td>That does not look like a complete web page.</td><td>The file needs <code>&lt;!DOCTYPE html&gt;</code>, or <code>&lt;html&gt;</code> or <code>&lt;body&gt;</code> tags.</td></tr>
+<tr><td>That file is not UTF-8 text.</td><td>Open it in a text editor and save it as UTF-8.</td></tr>
+<tr><td>That file is over 2 MB.</td><td>A single page or a zip's main page is limited to 2 MB. Move big pictures to Admin &gt; Images or into a zip, where they are separate files.</td></tr>
+<tr><td>That zip is ... MB. The most is 25 MB.</td><td>Remove what the page does not need, or shrink pictures and videos.</td></tr>
+<tr><td>There is no web page at the top of that zip.</td><td>Put <code>index.html</code> at the top of the zip or inside its one top folder.</td></tr>
+<tr><td>The zip has several pages at the top and none is named index.html.</td><td>Rename the home page to <code>index.html</code>.</td></tr>
+<tr><td>The zip uses names the site already uses at its top level: ...</td><td>Rename those files or folders inside the zip, and the page's links to them.</td></tr>
+<tr><td>... file(s) from your zip were not published because the site now uses that name.</td><td>Something created after the upload (a page or section) took that name. Rename the file inside the zip and upload it again.</td></tr>
+<tr><td>You chose your own page, but it cannot be used, so the default page is shown instead.</td><td>The stored file is missing or no longer passes the checks (for example after a manual change on the server). Upload it again. The site never goes without a home page.</td></tr>
+<tr><td>The site could not be rebuilt, so nothing was changed.</td><td>Your previous choice and file were put back. Try again, and look at the message after it.</td></tr>
+</tbody></table></div>
+</main>
+</body>
+</html>

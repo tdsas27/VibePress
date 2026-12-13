@@ -1,7 +1,7 @@
 /* Firewall: block by IP / range / subnet / country, allowlist, auto-ban from the Nginx access log, and a traffic report.
    Layers: (1) Node guard for app pages, (2) generated Nginx allow/deny file that covers the static site too. */
 const fs = require("fs"), path = require("path"), express = require("express");
-const store = require("./store"), UI = require("./ui"), ip = require("./ipmath"), { existingFile } = require("./safepath");
+const store = require("./store"), UI = require("./ui"), previewlink = require("./previewlink"), ip = require("./ipmath"), { existingFile } = require("./safepath");
 let maxmind = null; try { maxmind = require("maxmind"); } catch { /* optional: country blocking needs it */ }
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
@@ -39,7 +39,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
   };
   const guard = (req, res, next) => {
     const why = check(req.ip); if (!why) return next();
-    blockedCount++; blocked.unshift({ t: new Date().toISOString(), ip: req.ip, path: req.originalUrl.slice(0, 100), why }); if (blocked.length > 30) blocked.pop();
+    blockedCount++; blocked.unshift({ t: new Date().toISOString(), ip: req.ip, path: previewlink.mask(req.originalUrl).slice(0, 100), why }); if (blocked.length > 30) blocked.pop();
     res.status(403).type("text/plain").send("Access denied");
   };
 
@@ -78,7 +78,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
     const rows = readLog(2000000); if (!rows) return null;
     const ips = {}, p404 = {}, cls = {};
     rows.forEach(r => { const o = ips[r.ip] = ips[r.ip] || { n: 0, e: 0 }; o.n++; if (r.status >= 400 && r.status < 500) o.e++;
-      if (r.status === 404) { const p = r.path.split("?")[0].slice(0, 80); p404[p] = (p404[p] || 0) + 1; }
+      if (r.status === 404) { const p = previewlink.mask(r.path.split("?")[0]).slice(0, 80); p404[p] = (p404[p] || 0) + 1; }
       const c = Math.floor(r.status / 100) + "xx"; cls[c] = (cls[c] || 0) + 1; });
     const top = o => Object.entries(o).sort((a, b) => (b[1].n !== undefined ? b[1].n - a[1].n : b[1] - a[1]));
     return { total: rows.length, since: rows.length ? rows[0].t : 0, cls, uniq: Object.keys(ips).length, top: top(ips).slice(0, 15), p404: top(p404).slice(0, 10) };
@@ -96,18 +96,18 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
 <label>IP, range, subnet or country code (203.0.113.5 | 203.0.113.5-203.0.113.90 | 203.0.113.0/24 | CN)<input name="text" required maxlength="100"></label>
 <label>Note (optional)<input name="note" maxlength="100"></label>
 <label>Action<select name="list"><option value="block">Block</option><option value="allow">Always allow</option></select></label><button>Add rule</button></form>
-<h3 class="cat">Blocked</h3>${bar(cfg.block, "block")}
-<h3 class="cat">Blocked countries</h3>${bar(cfg.countries, "countries")}${!geo && cfg.countries.length ? '<p class="note">Country rules are saved but inactive until a GeoIP database is set up. They only cover the app pages (blog, forms, admin), not static pages.</p>' : ""}
-<h3 class="cat">Always allowed</h3>${bar(cfg.allow, "allow")}
-<h3 class="cat">Automatic bans</h3>${cfg.bans.map((b, i) => `<div class="row"><strong>${esc(b.ip)}</strong><span class="meta">${esc(b.reason)}, until ${date(b.until)}</span>${form(req, "perm", { i }, "Make permanent")}${form(req, "remove", { list: "bans", i }, "Unban", "danger")}</div>`).join("") || '<p class="meta">None right now.</p>'}
+<h2 class="cat">Blocked</h2>${bar(cfg.block, "block")}
+<h2 class="cat">Blocked countries</h2>${bar(cfg.countries, "countries")}${!geo && cfg.countries.length ? '<p class="note">Country rules are saved but inactive until a GeoIP database is set up. They only cover the app pages (blog, forms, admin), not static pages.</p>' : ""}
+<h2 class="cat">Always allowed</h2>${bar(cfg.allow, "allow")}
+<h2 class="cat">Automatic bans</h2>${cfg.bans.map((b, i) => `<div class="row"><strong>${esc(b.ip)}</strong><span class="meta">${esc(b.reason)}, until ${date(b.until)}</span>${form(req, "perm", { i }, "Make permanent")}${form(req, "remove", { list: "bans", i }, "Unban", "danger")}</div>`).join("") || '<p class="meta">None right now.</p>'}
 <form class="wide" method="post" action="/admin/firewall/settings">${hidden(req)}<p class="meta">Auto-ban: an address is banned when it causes at least</p>
 <label>Errors (4xx) <input name="limit" type="number" min="5" max="1000" value="${cfg.auto.limit}"></label><label>within minutes <input name="windowMin" type="number" min="1" max="120" value="${cfg.auto.windowMin}"></label><label>Ban hours <input name="banHours" type="number" min="1" max="720" value="${cfg.auto.banHours}"></label>
-<label><select name="on"><option value="1"${cfg.auto.on ? " selected" : ""}>Auto-ban on</option><option value="0"${cfg.auto.on ? "" : " selected"}>Auto-ban off</option></select></label><button>Save settings</button></form>
-<h3 class="cat">Traffic report</h3>${rep ? `<p class="meta">${rep.total} requests since ${date(rep.since)} from ${rep.uniq} addresses. Status groups: ${Object.entries(rep.cls).map(([k, v]) => k + " " + v).join(", ")}.</p>
+<label><select name="on" aria-label="Auto-ban"><option value="1"${cfg.auto.on ? " selected" : ""}>Auto-ban on</option><option value="0"${cfg.auto.on ? "" : " selected"}>Auto-ban off</option></select></label><button>Save settings</button></form>
+<h2 class="cat">Traffic report</h2>${rep ? `<p class="meta">${rep.total} requests since ${date(rep.since)} from ${rep.uniq} addresses. Status groups: ${Object.entries(rep.cls).map(([k, v]) => k + " " + v).join(", ")}.</p>
 <p><strong>Top addresses</strong></p>${rep.top.map(([a, o]) => `<div class="row"><strong>${esc(a)}</strong><span class="meta">${o.n} requests, ${o.e} errors${countryOf(a) ? ", " + countryOf(a) : ""}</span>${ip.isPrivate(a) ? "" : form(req, "add", { text: a, list: "block", note: "from report" }, "Block", "danger")}</div>`).join("")}
 <p><strong>Most requested missing pages (often scanners)</strong></p>${rep.p404.map(([p, n]) => `<div class="row"><code>${esc(p)}</code><span class="meta">${n}</span></div>`).join("") || '<p class="meta">None.</p>'}`
       : `<p class="note">The Nginx access log could not be read. Run <code>sudo usermod -aG adm deploy</code>, log out and back in, then restart the app (see the cheat sheet).</p>`}
-<h3 class="cat">Recently blocked at the app (${blockedCount} since restart)</h3>${blocked.map(b => `<div class="row"><strong>${esc(b.ip)}</strong><span class="meta">${esc(b.why)} | ${esc(b.path)} | ${date(b.t)}</span></div>`).join("") || '<p class="meta">None yet.</p>'}`, { head: UI });
+<h2 class="cat">Recently blocked at the app (${blockedCount} since restart)</h2>${blocked.map(b => `<div class="row"><strong>${esc(b.ip)}</strong><span class="meta">${esc(b.why)} | ${esc(b.path)} | ${date(b.t)}</span></div>`).join("") || '<p class="meta">None yet.</p>'}`, { head: UI });
   };
   const fail = (req, res, m) => res.status(400).send(view(req, m));
 
