@@ -455,7 +455,7 @@ const PageEditor = (() => {
     window.addEventListener('beforeunload', e => { if (pages.some(p => p.dirty)) { e.preventDefault(); e.returnValue = ''; } });
 
     open(pages[0]);
-    return { save, getHTML: current, open: id => open(pages.find(p => p.id === id)), el,
+    return { save, getHTML: current, loadHTML: h => { if (!cur) return; loadInto(h); setDirty(true); }, open: id => open(pages.find(p => p.id === id)), el,
       insertText: t => {                                                    // puts text at the cursor, in the visual view or in the HTML source view
         if (mode === 'visual') { run('insertText', t); return true; }
         if (!src) return false; const s = typeof src.selectionStart === 'number' ? src.selectionStart : src.value.length, e2 = typeof src.selectionEnd === 'number' ? src.selectionEnd : s;

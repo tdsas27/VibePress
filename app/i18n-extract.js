@@ -90,7 +90,7 @@ const fromHtml = (chunk, add) => {
 /* which files are read, and how */
 const SERVER_DIRS = ["app", "app/plugins"];
 const CLIENT_FILES = ["templates/static/shared/admin-blocks.js", "templates/static/shared/admin-bulk.js", "templates/static/shared/admin-copy.js", "templates/static/shared/admin-images.js",
-  "templates/static/shared/admin-menu.js", "templates/static/shared/admin-theme.js", "templates/static/shared/blog-schedule.js", "templates/static/shared/page-editor.js", "templates/static/shared/page-editor-boot.js"];
+  "templates/static/shared/admin-menu.js", "templates/static/shared/admin-theme.js", "templates/static/shared/admin-autosave.js", "templates/static/shared/blog-schedule.js", "templates/static/shared/page-editor.js", "templates/static/shared/page-editor-boot.js"];
 const ALL = new Set(["adminnav.js"]);                  // every word-like string in these files is screen text
 const SKIP_FILES = new Set(["i18n.js", "i18n-extract.js", "package-lock.json"]);
 

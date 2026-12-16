@@ -14,6 +14,12 @@ location /x/ {
 location = /shared/tds.css { add_header Cache-Control "no-cache" always; try_files $uri =404; }
 location = /shared/tds.js  { add_header Cache-Control "no-cache" always; try_files $uri =404; }
 location = /shared/theme.css { add_header Cache-Control "no-cache" always; try_files $uri =404; }   # extra styling of the active theme package (Admin > Themes)
+# 0.26.0: the other files in /shared/ (search, blog feed, comments, the admin editor scripts...) may be kept by the browser for 10 minutes, then checked again.
+#         The two lines above stay "always ask" because a theme change must show at once. Pictures in /shared/img/ and /uploads/ are kept 30 days (main file).
+location /shared/ { add_header Cache-Control "public, max-age=600, stale-while-revalidate=3600" always; add_header X-Content-Type-Options nosniff always; try_files $uri =404; }
+# 0.26.0: compress feeds and plain text too, and tell caches the answer depends on the visitor's Accept-Encoding (the main file only lists css, js, json, svg and xml).
+gzip_vary on; gzip_min_length 256; gzip_comp_level 5;
+gzip_types text/plain application/rss+xml application/atom+xml application/manifest+json;
 location /themes/ { add_header X-Content-Type-Options nosniff always; add_header Cache-Control "no-cache" always; try_files $uri =404; }   # the active theme's pictures and fonts
 # The shared header/footer script on a plugin page reads this public file; a sandboxed page needs the CORS header to do so.
 location = /site.json {

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trash, autosave and edit conflicts | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Trash, autosave and edit conflicts</h1>
+<p class="lead">New in 0.26.0. Deleting no longer loses work for good, the editors keep a private recovery copy of text you have not saved yet, and two people can no longer silently overwrite each other.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Trash (Admin &gt; Trash)</h3>
+<p>A deleted <strong>post</strong>, <strong>page</strong> or <strong>picture</strong> goes to the Trash instead of being erased. It is taken off the site at once (the blog, search, sitemap and feeds forget it) and waits there for <strong>30 days</strong> before it is deleted for good. An administrator can change the number of days (1 to 365) on the Trash screen.</p></div>
+<div class="card alt"><h3>Restore</h3>
+<p><strong>Restore</strong> puts the item back as it was: a post with its text, tags, status and history; a page with its text, history and published file; a picture with all its sizes and its description. A post's comments stay with it the whole time and come back with it.</p></div>
+<div class="card"><h3>Autosave</h3>
+<p>While you write, the post editor and the page editor send the text to the server about every 30 seconds, but only if it changed. This is a <strong>private recovery copy</strong>: it is never published, never appears in History, and nobody else can see it. If you close the tab or the browser crashes, the editor offers <strong>Use the unsaved text</strong> the next time you open it. Pressing <strong>Save</strong> removes the copy. Copies are deleted after 14 days.</p></div>
+<div class="card alt"><h3>Edit-conflict warning</h3>
+<p>The editors remember when the post or page was last saved at the moment you opened it. If someone else (or you, in another tab) saved it since, your <strong>Save is refused once</strong>: nothing you typed is lost, the text stays in the editor, and a message says when it was saved. Press <strong>Save</strong> again to replace their version; the other version stays in <a href="revision-history.html">History</a>.</p></div>
+
+<div class="use"><strong>Use case: you deleted the wrong post.</strong> Open <strong>Admin &gt; Trash</strong>, find it, choose <strong>Restore</strong>. Its address, text, tags and comments are back.</div>
+<div class="use"><strong>Use case: the browser closed in the middle of a long post.</strong> Open the post (or <strong>New post</strong>) again. A box says unsaved text was found; choose <strong>Use the unsaved text</strong> and check it before saving.</div>
+<div class="use"><strong>Use case: two editors work on the same page.</strong> The second person to save sees the warning instead of silently overwriting the first person's changes.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>To delete, use <strong>Delete</strong> on the post, page or picture as before. The confirmation now says it goes to the Trash.</li>
+<li>To bring something back, open <strong>Admin &gt; Trash</strong> and choose <strong>Restore</strong>.</li>
+<li>To delete for good at once, choose <strong>Delete for good</strong> (or <strong>Empty the Trash</strong>). A post's comments are deleted then.</li>
+<li>If the editor shows <strong>Unsaved text found</strong>, choose <strong>Use the unsaved text</strong> or <strong>Throw it away</strong>.</li>
+</ol>
+
+<h2>3. Who sees what</h2>
+<ul>
+<li><strong>Authors</strong> see and restore only their own deleted posts. Pages and pictures in the Trash are shown only to people who may manage pages (editors, administrators) and pictures.</li>
+<li><strong>Editors and administrators</strong> see everything they could delete.</li>
+<li>Only an <strong>administrator</strong> changes how many days items are kept.</li>
+</ul>
+
+<h2>4. Limits</h2>
+<ul>
+<li>A new post cannot use the address of a post that is in the Trash. Restore it or delete it for good first, or choose another address.</li>
+<li>Restore is refused, with a message, if something else now uses the address. The item stays in the Trash.</li>
+<li>The Trash and the autosave copies are <strong>not part of backups</strong>: they are temporary, and pictures could make backups large. A restore from a backup does not bring back what was in the Trash.</li>
+<li>Undoing a content import (Admin &gt; Content) and the WordPress importer's own removals still delete directly.</li>
+<li>Autosave does not make a new version in History and does not publish or schedule anything. Titles and text only; tags and settings change only when you press Save.</li>
+<li>The conflict check works on whole saves: it does not merge two people's changes. It says that a change happened and keeps the other version in History.</li>
+</ul>
+
+<h2>5. Messages you may see</h2>
+<div class="scroll"><table>
+<thead><tr><th>Message</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>This post was saved ... after you opened it.</td><td>Another save happened first. Your text is still in the form. Press Save again to replace their version (kept in History).</td></tr>
+<tr><td>A deleted post with that address is in the Trash.</td><td>Restore that post, delete it for good, or choose another slug.</td></tr>
+<tr><td>Another post already uses the address "..."</td><td>Restore was refused. Rename or delete the other post, then restore.</td></tr>
+<tr><td>Something else now uses the address ...</td><td>The same, for a page.</td></tr>
+<tr><td>The automatic copy could not be kept.</td><td>No connection or the text is very large. Press Save to keep your work.</td></tr>
+</tbody></table></div>
+
+<h2>6. Browser caching and compression</h2>
+<p>Also in 0.26.0: the helper scripts in <code>/shared/</code> (search, comments, editors) may be kept by the browser for 10 minutes, then checked again; the theme files <code>tds.css</code>, <code>tds.js</code> and <code>theme.css</code> still always check first, so a theme change shows at once. Feeds and plain text files are compressed too. This is in <code>nginx-plugins.conf</code>, which <code>update.sh</code> rewrites, so existing sites get it with the next update and an Nginx reload.</p>
+<p class="meta">Files: <code>app/trash.js</code>, <code>app/autosave.js</code>, changes in <code>blog.js</code>, <code>pages.js</code>, <code>images.js</code>, <code>templates/static/shared/admin-autosave.js</code>, <code>page-editor-boot.js</code>, <code>nginx/plugins.conf.template</code>.</p>
+</main>
+</body>
+</html>

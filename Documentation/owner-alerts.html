@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner alerts and sign-in protection | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Owner alerts and sign-in protection</h1>
+<p class="lead">New in 0.27.0. Where: <strong>Admin &gt; Email &gt; Alerts</strong> (health alerts) and <strong>Admin &gt; Users</strong> (sign-in alerts), administrators only. VibePress now tells you when something quietly goes wrong, by email and as a red line on the dashboard, and it pauses an account that is being guessed at.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Health alerts</h3>
+<p>Every 30 minutes (the first check is 2 minutes after the program starts) VibePress looks at: <strong>free disk space</strong> where the data and the site live; the <strong>HTTPS certificate</strong> of your site (days left, or a certificate browsers do not accept); the <strong>age of the newest backup</strong> on the server and of the last <strong>off-site copy</strong>; a <strong>newer VibePress waiting</strong> (known only while the automatic update check on Admin &gt; Updates is on); and the number of <strong>broken links</strong> in the last link check. None of it needs root.</p></div>
+<div class="card alt"><h3>One mail per problem per week</h3>
+<p>A problem shows a red line on the dashboard at once and is emailed once. It is not mailed again for a week while it lasts. When it is fixed the line disappears, and if it comes back it is mailed again straight away.</p></div>
+<div class="card"><h3>Who is told</h3>
+<p>The address on <strong>Admin &gt; Email</strong> and every active administrator who has an email address on their account. A setting lets you choose the owner address only. Without email set up nothing is mailed, but the dashboard line and the audit log entry are still made, so you still see it.</p></div>
+<div class="card alt"><h3>Sign-in alerts</h3>
+<p>On <strong>Admin &gt; Users</strong>: an email to the person (if they have an address) and to the administrators when an account is <strong>paused</strong>; when someone signs in from an <strong>address that account has not used before</strong>; and, to the administrators, when <strong>many wrong passwords come from one address</strong>. Addresses are shown the way the audit log shows them: the last number of an IPv4 address and the end of an IPv6 address are hidden.</p></div>
+<div class="card"><h3>A short pause after wrong passwords</h3>
+<p>After 8 wrong passwords for one account within 15 minutes (you can change this, or set 0 for never) that account's password step is paused for the rest of the 15 minutes. Even the <strong>correct</strong> password is refused during the pause, with exactly the same words as a wrong one, so nobody can learn whether an account exists. Wrong authenticator codes already had their own 15-minute pause.</p></div>
+<div class="card alt"><h3>A test button and a "check now" button</h3>
+<p><em>Send a test alert</em> sends one real alert to everyone who would be told, so you know it reaches you. <em>Check everything now</em> runs all checks at once and shows the result of each.</p></div>
+
+<h2>2. Use cases</h2>
+<div class="use"><strong>Use case: the disk fills up on a Sunday.</strong> Backups and uploads would start failing. At 500 MB free (or 5 percent) you get one email naming the free space, and a red line on the dashboard until you clear space.</div>
+<div class="use"><strong>Use case: Certbot quietly stopped renewing.</strong> Twelve days before the certificate runs out you get an email with the command to run, long before visitors see a warning page.</div>
+<div class="use"><strong>Use case: the daily backup stopped.</strong> Three days without a new backup (or an off-site copy longer than planned) is mailed, instead of being found out on the day you need it.</div>
+<div class="use"><strong>Use case: someone is guessing a password.</strong> After 8 wrong tries the account pauses for 15 minutes, the person and the administrators get a mail, and the audit log has the entry. The attacker learns nothing from the screen; the real person only has to wait 15 minutes.</div>
+<div class="use"><strong>Use case: a sign-in from a new place.</strong> You sign in on a hotel network and get a "new sign-in address" mail. If it was you, nothing more is needed. If it was not, you reset the sign-in on Admin &gt; Users.</div>
+
+<h2>3. Steps</h2>
+<ol class="steps">
+<li>Set up <strong>Admin &gt; Email</strong> first (an address of yours and a mail server). Alerts work without it, but only as dashboard lines.</li>
+<li>On <strong>Admin &gt; Email</strong>, open the <strong>Alerts</strong> section. Check the numbers and who gets the mail, and press <strong>Save alert settings</strong>.</li>
+<li>Press <strong>Send a test alert</strong> and check the mailbox (and spam).</li>
+<li>Press <strong>Check everything now</strong> to see every check and its result.</li>
+<li>Give each administrator an email address in <strong>Admin &gt; Users</strong> (or <strong>My account</strong>) if they should get alerts too.</li>
+<li>On <strong>Admin &gt; Users</strong>, open <strong>Sign-in alerts and pause</strong>. Choose the number of wrong passwords that pauses an account (0 for never), the number from one address that raises an alert, and whether new-address alerts are on. Press <strong>Save</strong>.</li>
+</ol>
+
+<h2>4. Messages you may see</h2>
+<div class="card"><h3>What they mean</h3>
+<p><strong>The disk holding the data folder is nearly full</strong>: free some space; backups, uploads and updates fail without room. <strong>The HTTPS certificate ... runs out in N days</strong>: Certbot normally renews it by itself; if it did not, run <code>sudo certbot renew</code>. <strong>No backup has been made on this site yet</strong>: open Admin &gt; Backup. <strong>Sign-in paused for NAME</strong>: too many wrong passwords or codes; it ends after 15 minutes. <strong>No test alert was sent: email is not set up</strong>: finish Admin &gt; Email first.</p></div>
+
+<h2>5. Good to know</h2>
+<div class="card alt"><h3>Limits</h3>
+<p>The certificate check connects to your own site's address over HTTPS, so it is skipped for local installs, plain-http sites, private addresses and names that are not on the public internet. A newer VibePress is known only when the automatic update check is on. The pause can be used by someone else to keep a real person out for 15 minutes at a time, never longer. The pause count and the many-failures count are kept in memory, so a restart clears them. Alerts are plain text, go through the normal mail limits, and never contain a password, a code or a full address. The record of what was sent when (<code>data/alerts.json</code>) and the addresses an account has used (<code>data/signin-seen.json</code>) are temporary and are <strong>not in backups</strong>; your choices (<code>alerts-settings.json</code>, <code>signinalerts.json</code>) are.</p></div>
+</main>
+</body>
+</html>

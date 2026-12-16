@@ -285,5 +285,5 @@ docker compose up -d</pre>
     let to = ""; try { to = JSON.parse(fs.readFileSync(path.join(INCOMING(), "app", "package.json"), "utf8")).version; } catch { /* the version is only a label */ }
     const r = applyStaged(); (res.locals = res.locals || {}).audit = { target: `${current} -> ${to || "staged release"}`, detail: r.status === 0 ? "update started" : "update did not start" }; res.send(view(req, { applyResult: r }));
   });
-  return { admin, start, banner, _tick: autoTick, _latestRelease: latestRelease, _stageZip: stageZip, _sudoReady: sudoReady, _sudoLine: sudoLine, _target: TARGET, _parseSha: parseSha, _isPatch: isPatch, _fetchAndStage: fetchAndStage, _noteOf: noteOf };
+  return { admin, start, banner, pending: () => autoCfg().available || "", _tick: autoTick, _latestRelease: latestRelease, _stageZip: stageZip, _sudoReady: sudoReady, _sudoLine: sudoLine, _target: TARGET, _parseSha: parseSha, _isPatch: isPatch, _fetchAndStage: fetchAndStage, _noteOf: noteOf };
 };

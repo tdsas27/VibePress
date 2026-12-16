@@ -37,7 +37,7 @@ const isRole = r => ROLES.includes(r);
 /* first part of the admin address -> capability. Anything not here (and any unknown address) needs "admin". */
 const AREA = {
   blog: "own_posts",
-  pages: "content", blocks: "content", links: "content", apps: "content", feedback: "content", social: "content",
+  trash: "own_posts", pages: "content", blocks: "content", links: "content", apps: "content", feedback: "content", social: "content",
   categories: "structure", sections: "structure", menu: "structure",
   content: "bundles",
   theme: "appearance", themes: "appearance", languages: "appearance", layout: "appearance", home: "appearance", settings: "appearance", site: "appearance", search: "appearance", api: "appearance",

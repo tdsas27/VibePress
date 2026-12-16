@@ -92,10 +92,11 @@ r.use((req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 
 users.mountAuth(r);                                  // /login, /verify, /enroll, /logout
 
+const alertLines = () => notify.banners().map(l => `<p class="err" role="status">&#9888; ${esc(l.text)} <a href="/admin/email/#alerts">Alerts</a></p>`).join("");   // 0.27.0: problems found by the health checks and sign-in alerts, shown even when no email is set up
 r.get("/", requireAuth, (req, res) => {
-  const notes = {}; if (maint.isOn()) notes["/admin/maintenance/"] = "ON: site closed"; const wait = plugins.dashboard().waiting; if (wait) notes["/admin/plugins/"] = wait + " waiting for approval"; notes["/admin/offsite/"] = offsite.summary(); notes["/admin/email/"] = mailer.summary(); notes["/admin/themes/"] = themes.summary();
+  const notes = {}; if (maint.isOn()) notes["/admin/maintenance/"] = "ON: site closed"; const wait = plugins.dashboard().waiting; if (wait) notes["/admin/plugins/"] = wait + " waiting for approval"; notes["/admin/offsite/"] = offsite.summary(); notes["/admin/email/"] = mailer.summary() + (notify.banners().length ? "; " + notify.banners().length + " alert" + (notify.banners().length === 1 ? "" : "s") : ""); notes["/admin/themes/"] = themes.summary();
   const tiles = adminnav.tiles({ role: req.user.role, extra: pluginTiles(), notes, esc });   // the same groups as the sidebar, each under its own heading
-  res.send(page("Dashboard", `${h1("Dashboard")}${req.user.role === "admin" ? updater.banner() : ""}${maint.isOn() && req.user.role === "admin" ? '<p class="err">🚧 Maintenance mode is ON: visitors see your closed-site message. <a href="/admin/maintenance/">Manage</a></p>' : ""}<p style="color:var(--muted)">Signed in as ${esc(req.user.name)} (${esc(roles.ROLE_NAMES[req.user.role])}). Pick a section to manage.</p>${tiles}<form method="post" action="/admin/logout" style="margin-top:2rem">${hidden(req)}<button>Sign out</button></form>`));
+  res.send(page("Dashboard", `${h1("Dashboard")}${req.user.role === "admin" ? updater.banner() + alertLines() : ""}${maint.isOn() && req.user.role === "admin" ? '<p class="err">🚧 Maintenance mode is ON: visitors see your closed-site message. <a href="/admin/maintenance/">Manage</a></p>' : ""}<p style="color:var(--muted)">Signed in as ${esc(req.user.name)} (${esc(roles.ROLE_NAMES[req.user.role])}). Pick a section to manage.</p>${tiles}<form method="post" action="/admin/logout" style="margin-top:2rem">${hidden(req)}<button>Sign out</button></form>`));
 });
 
 const homepage = require("./homepage")({ page, h1, esc, hidden, verifyCsrf, changed: async () => { search.rebuild(true).catch(() => {}); jsonapi.soon(); } });   // Admin > Home page: the default home page, or an uploaded HTML page or zip
@@ -108,7 +109,9 @@ r.use("/audit", requireAuth, audit.admin);
 const maint = require("./maintenance")({ page, h1, esc, hidden, verifyCsrf, A });      // maintenance mode: closes the public pages, keeps the admin open
 app.use(maint.guard);
 r.use("/maintenance", requireAuth, maint.admin);
-const blog = require("./blog")({ page, h1, esc, hidden, verifyCsrf, ld, nameOf: ustore.nameOf, onPostChange: ev => plugins.postChanged(ev), postEntries: slug => plugins.postEntries(slug) });   // plugins (below) is only used when a request arrives
+const trash = require("./trash")({ page, h1, esc, hidden, verifyCsrf });   // 0.26.0: deleted posts, pages and pictures wait here (Admin > Trash)
+r.use("/trash", requireAuth, trash.admin);
+const blog = require("./blog")({ page, h1, esc, hidden, verifyCsrf, trash, ld, nameOf: ustore.nameOf, onPostChange: ev => plugins.postChanged(ev), postEntries: slug => plugins.postEntries(slug) });   // plugins (below) is only used when a request arrives
 r.use("/blog", requireAuth, blog.admin);
 const links = require("./links")({ page, h1, esc, hidden, verifyCsrf });
 const feedback = require("./feedback")({ page, h1, esc, hidden, verifyCsrf });
@@ -122,7 +125,7 @@ const apps = require("./apps")({ page, h1, esc, hidden, verifyCsrf, ld, SITE_URL
 r.use("/apps", requireAuth, apps.admin);
 app.use("/apps", apps.pub);
 app.use("/get", apps.get);
-const images = require("./images")({ page, h1, esc, hidden, verifyCsrf });
+const images = require("./images")({ page, h1, esc, hidden, verifyCsrf, trash });
 r.use("/images", requireAuth, images.admin);
 fw = require("./firewall")({ page, h1, esc, hidden, verifyCsrf });
 r.use("/firewall", requireAuth, fw.admin);
@@ -139,9 +142,14 @@ bk.start();
 const offsite = require("./offsite")({ page, h1, esc, hidden, verifyCsrf, backup: bk, audit });      // Admin > Off-site backups: after the daily backup, an optionally encrypted copy goes to SFTP or an S3-compatible bucket
 r.use("/offsite", requireAuth, offsite.admin);
 offsite.start();
-const mailer = require("./mailer"), email = require("./email")({ page, h1, esc, hidden, verifyCsrf, SITE_URL, siteName: () => brand.name });   // Admin > Email: the outgoing mail server (SMTP), a test message and a short log
+const mailer = require("./mailer"), notify = require("./notify");
+notify.setLog((action, detail, extra) => audit.system(action, detail, extra));                           // 0.27.0: owner alerts leave a line in the audit log
+audit.setSigninHook(e => require("./signinalerts").onSignin(e));                                           // sign-in alerts hear every sign-in event from audit.signin()
+const watch = require("./watch")({ SITE_URL, backups: () => bk.list(), offsite: () => offsite.status(), pendingUpdate: () => updater.pending(),   // health alerts (updater is defined further down; it is only asked later)
+  linkBroken: () => { const r = store.read("linkcheck-results.json", null); return r && r.counts ? r.counts.broken : 0; } });
+const email = require("./email")({ page, h1, esc, hidden, verifyCsrf, SITE_URL, siteName: () => brand.name, watch });   // Admin > Email: the outgoing mail server (SMTP), a test message and a short log
 r.use("/email", requireAuth, email.admin);
-const pages = require("./pages")({ page, h1, esc, hidden, verifyCsrf, imagesApi: images, changed: () => jsonapi.soon() });   // jsonapi is defined further down; it is only used when a page is saved
+const pages = require("./pages")({ page, h1, esc, hidden, verifyCsrf, trash, imagesApi: images, changed: () => jsonapi.soon() });   // jsonapi is defined further down; it is only used when a page is saved
 r.use("/pages", requireAuth, pages.admin);
 const blocks = require("./blocks")({ page, h1, esc, hidden, verifyCsrf, changed: async ev => {   // Admin > Blocks: a saved, restored or deleted block reaches every page that uses it
   await pages.rebuildUsing(ev.names); search.rebuild(true).catch(() => {}); jsonapi.soon(); } });   // search and jsonapi are defined further down; they are only used when a block is saved
@@ -190,10 +198,11 @@ const changelog = require("./changelog")({ page, h1, esc, hidden, verifyCsrf });
 r.use("/changelog", requireAuth, changelog.admin);
 r.use("/site", requireAuth, site.admin);
 site.start();
+watch.start();
 linkcheck.start();
 search.start();
 jsonapi.start();
-audit.start(); users.start(); maint.start(); updater.start();
+trash.start(); require("./autosave").start(); audit.start(); users.start(); maint.start(); updater.start();
 redirects.start();
 wpimport.start();
 app.use(A, r);

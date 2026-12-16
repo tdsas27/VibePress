@@ -9,7 +9,7 @@
      and people with an email address on their account can reset a forgotten PASSWORD from a link (valid 1 hour, once). The authenticator is never reset by email:
      a person who lost it uses a recovery code or asks an administrator. Nothing here tells a stranger whether a user name or address exists. */
 const bcrypt = require("bcryptjs"), { authenticator } = require("otplib");
-const S = require("./userstore"), roles = require("./roles"), mailer = require("./mailer");
+const S = require("./userstore"), roles = require("./roles"), mailer = require("./mailer"), SA = require("./signinalerts");
 const i18n = require("./i18n");
 const QRCode = require("qrcode-terminal/vendor/QRCode"), QRLevel = require("qrcode-terminal/vendor/QRCode/QRErrorCorrectLevel");
 
@@ -64,7 +64,11 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, limiter, token, safeEq, A
       const db = S.load(), u = db ? S.byName(db, String(req.body.username || "").slice(0, 80)) : null;
       const good = await bcrypt.compare(String(req.body.password || "").slice(0, 200), u ? u.hash : DUMMY);
       const bad = (detail, who) => { audit.signin(req, "password", false, detail, who); return res.status(401).send(loginPage(req, "Wrong username or password.")); };
-      if (!u || !good) return bad("wrong username or password");                       // the typed username is never written
+      if (u && S.isActive(u) && SA.paused(u.id)) return bad("this account is paused for 15 minutes after too many wrong passwords (a correct password is refused too)", u.username);   // same words on screen as a wrong password
+      if (!u || !good) {                                                                // the typed username is never written
+        if (u && S.isActive(u)) { const n = SA.pwFail(u.id), lim = SA.settings().lockAfter; if (lim > 0 && n === lim) audit.signin(req, "lockout", false, `this account is paused for 15 minutes after ${lim} wrong passwords`, u.username); }
+        return bad("wrong username or password");
+      }
       if (!S.isActive(u)) return bad("this account is switched off", u.username);
       if (u.enrolled === false) {
         if (u.invite && Date.now() > u.invite) return bad("the temporary password has expired; an administrator must reset it", u.username);
@@ -90,7 +94,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, limiter, token, safeEq, A
         if (!ok) return "unchanged"; x.lastLogin = S.nowIso();
       });
       if (ok) {
-        fails.delete(u.id); audit.signin(req, "success", true, how, u.username);
+        fails.delete(u.id); SA.pwClear(u.id); audit.signin(req, "success", true, how, u.username);
         startSession(req, res, u); return res.redirect("/admin/");
       }
       s.tries = (s.tries || 0) + 1; addFail(u.id);
@@ -176,6 +180,14 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, limiter, token, safeEq, A
   const when = iso => iso ? String(iso).slice(0, 16).replace("T", " ") + " UTC" : "never";
   const statusOf = u => !S.isActive(u) ? "Switched off" : u.enrolled === false ? (u.invite && Date.now() > u.invite ? "Temporary password expired" : "Waiting for first sign-in") : "Active";
   const roleSel = (name, cur, dis) => `<select name="${name}" aria-label="Role"${dis ? " disabled" : ""}>${roles.ROLES.map(r => `<option value="${r}"${r === cur ? " selected" : ""}>${esc(roles.ROLE_NAMES[r])}</option>`).join("")}</select>`;
+  const alertsForm = req => { const a = SA.settings(), m = mailer.canSend();
+    return `<h2>Sign-in alerts and pause</h2><form method="post" action="/admin/users/alerts">${hidden(req)}
+<label style="display:flex;gap:.5rem;align-items:center;font-weight:600"><input type="checkbox" name="on" value="1"${a.on ? " checked" : ""} style="width:auto"> Tell administrators (and the person) about sign-in problems</label>
+<label>Pause an account after this many wrong passwords in 15 minutes (3 to 100, or 0 for never)<input type="number" name="lockAfter" min="0" max="100" value="${esc(a.lockAfter)}"></label>
+<label>Alert when this many wrong passwords come from one address in 15 minutes (3 to 1000)<input type="number" name="addrFails" min="3" max="1000" value="${esc(a.addrFails)}"></label>
+<label style="display:flex;gap:.5rem;align-items:center;font-weight:400"><input type="checkbox" name="newAddress" value="1"${a.newAddress ? " checked" : ""} style="width:auto"> Alert when someone signs in from an address that account has not used before</label>
+<button>Save</button></form>
+<p class="meta">${m ? "Alerts are emailed to the person's own address (if they have one) and to the administrators." : 'Email is not set up, so alerts only go to the <a href="/admin/audit/">audit log</a> and the dashboard. <a href="/admin/email/">Set up email</a> to get them by mail.'} A pause lasts 15 minutes and also refuses a correct password, with the same message as a wrong one. It stops a guessing attack; it also means someone can keep a real person out for 15 minutes at a time, never longer. Addresses are the masked ones of the audit log.</p>`; };
   const listView = (req, msg, kind) => {
     const db = S.load() || { users: [] }, canMail = mailer.canSend();
     const rows = db.users.map(u => { const me = u.id === req.user.id, n = postCount(u.id);
@@ -184,7 +196,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, limiter, token, safeEq, A
 <form method="post" action="/admin/users/save">${hidden(req)}<input type="hidden" name="id" value="${esc(u.id)}"><input name="name" value="${esc(u.name || u.username)}" maxlength="60" aria-label="Display name"><input type="email" name="email" value="${esc(u.email || "")}" maxlength="254" placeholder="Email (optional)" aria-label="Email address">${roleSel("role", u.role, me)}<button>Save</button></form>
 ${me ? "" : `<form method="post" action="/admin/users/active">${hidden(req)}<input type="hidden" name="id" value="${esc(u.id)}"><input type="hidden" name="active" value="${S.isActive(u) ? "0" : "1"}"><button>${S.isActive(u) ? "Switch off" : "Switch on"}</button></form><form method="post" action="/admin/users/reset">${hidden(req)}<input type="hidden" name="id" value="${esc(u.id)}"><button>Reset sign-in</button></form>${u.email && canMail ? `${u.enrolled === false ? `<form method="post" action="/admin/users/invite">${hidden(req)}<input type="hidden" name="id" value="${esc(u.id)}"><button>Email the invitation again</button></form>` : ""}<form method="post" action="/admin/users/reset">${hidden(req)}<input type="hidden" name="id" value="${esc(u.id)}"><input type="hidden" name="mail" value="1"><button>Reset sign-in and email a link</button></form>` : ""}<a href="/admin/users/delete/${esc(u.id)}">Delete</a>`}</div>`; }).join("");
     return page("Users", `${h1("Users")}${msg ? `<p class="${kind === "ok" ? "note" : "err"}">${esc(msg)}</p>` : ""}<p><a href="/admin/">&larr; Dashboard</a></p>${rows}
-<h2>Add a user</h2><form method="post" action="/admin/users/add">${hidden(req)}<label>User name<input name="username" required minlength="3" maxlength="32" autocomplete="off"></label><label>Display name (optional)<input name="name" maxlength="60" autocomplete="off"></label><label>Email address (optional)<input type="email" name="email" maxlength="254" autocomplete="off"></label>${canMail ? '<label style="display:flex;gap:.5rem;align-items:center;font-weight:400"><input type="checkbox" name="sendmail" value="1" checked style="width:auto"> Email them a link to set up their sign-in (needs the email address)</label>' : ""}<label>Role ${roleSel("role", "author")}</label><button>Create user</button></form>
+${alertsForm(req)}<h2>Add a user</h2><form method="post" action="/admin/users/add">${hidden(req)}<label>User name<input name="username" required minlength="3" maxlength="32" autocomplete="off"></label><label>Display name (optional)<input name="name" maxlength="60" autocomplete="off"></label><label>Email address (optional)<input type="email" name="email" maxlength="254" autocomplete="off"></label>${canMail ? '<label style="display:flex;gap:.5rem;align-items:center;font-weight:400"><input type="checkbox" name="sendmail" value="1" checked style="width:auto"> Email them a link to set up their sign-in (needs the email address)</label>' : ""}<label>Role ${roleSel("role", "author")}</label><button>Create user</button></form>
 <p class="meta">${canMail ? "With an email address and the box ticked, the person gets a link by email and no password is shown. Otherwise" : "A temporary password is made and shown once (to send invitations by email, set up <a href=\"/admin/email/\">Admin &gt; Email</a>). Otherwise"} a temporary password is made and shown once. At the first sign-in the person chooses their own password and links their own authenticator, so nobody else ever knows them. The temporary password and the emailed link stop working after 7 days.</p>
 <h2>What each role may do</h2>${roles.ROLES.map(x => `<p><strong>${esc(roles.ROLE_NAMES[x])}:</strong> ${esc(roles.ROLE_NOTES[x])}</p>`).join("")}${roles.tableHtml(esc)}`, { head: CSS });
   };
@@ -236,6 +248,12 @@ ${me ? "" : `<form method="post" action="/admin/users/active">${hidden(req)}<inp
     });
     if (err) return res.status(400).send(listView(req, err));
     res.locals.audit = { target: who, detail: note || "nothing changed" };
+    res.redirect("/admin/users/?m=" + encodeURIComponent("Saved."));
+  });
+  admin.post("/alerts", verifyCsrf, (req, res) => {
+    const c = SA.check(req.body); if (c.error) return res.status(400).send(listView(req, c.error));
+    const was = SA.settings(); SA.save(c.value);
+    res.locals.audit = { target: "sign-in alerts", detail: `on=${c.value.on}, pause after ${c.value.lockAfter}, address limit ${c.value.addrFails}, new address ${c.value.newAddress}; was on=${was.on}, pause ${was.lockAfter}`.slice(0, 230) };
     res.redirect("/admin/users/?m=" + encodeURIComponent("Saved."));
   });
   admin.post("/active", verifyCsrf, (req, res) => {

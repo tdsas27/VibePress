@@ -20,7 +20,7 @@
 <div class="card"><h3>Restore can be undone</h3>
 <p>A restore saves the text it replaces as a new version first. Restoring never changes the web address, status, tags or publish time. Restoring a page rewrites the live page at once.</p></div>
 <div class="card alt"><h3>In backups, gone with the item</h3>
-<p>History is part of the post or page record, so every data backup holds it and a restore brings it back. Deleting a post or page deletes its history with it.</p></div>
+<p>History is part of the post or page record, so every data backup holds it and a restore brings it back. Deleting a post or page moves its history to the Trash with it (<a href="trash-and-autosave.html">Trash</a>); it is gone for good when the item is deleted from the Trash.</p></div>
 
 <div class="use"><strong>Use case: you saved over the wrong text.</strong> Open <strong>Blog &gt; History</strong> for the post, choose <strong>Compare</strong> on the newest version to see what changed, then <strong>Restore</strong>.</div>
 <div class="use"><strong>Use case: a page redesign went wrong.</strong> In <strong>Pages &gt; History</strong>, restore the version from before the redesign. If you then change your mind, restore the newest entry, which is the redesign.</div>
@@ -46,7 +46,7 @@
 <h2>4. Limits</h2>
 <ul>
 <li>Only title and text are remembered. Tags, schedule, status, description, icon and section are not, and a restore leaves them alone.</li>
-<li>A deleted post or page cannot be brought back from History; use a backup.</li>
+<li>A deleted post or page is not in History: since 0.26.0 it waits in <a href="trash-and-autosave.html">Admin &gt; Trash</a> for 30 days and can be restored from there with its history.</li>
 <li>The diff compares whole lines. A page saved as one very long line shows as one changed line, and a very large rewrite is shown as all old lines then all current lines.</li>
 <li>Standalone stylesheet files: VibePress 0.8.5 has no editor for them, so there is no History screen for them yet. The history code already handles stylesheet text.</li>
 <li>Old Markdown pages are remembered as Markdown; restoring one turns the page back into a Markdown page until you edit it in the visual editor again.</li>

@@ -4,7 +4,7 @@
 name: vibepress
 services:
   vibepress:
-    image: ${VIBEPRESS_IMAGE:-vibepress:0.25.0}
+    image: ${VIBEPRESS_IMAGE:-vibepress:0.27.0}
     build: .
     restart: unless-stopped
     environment:

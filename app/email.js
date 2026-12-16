@@ -1,15 +1,35 @@
 /* Admin > Email: the outgoing mail server (SMTP), a test message, and a short log of what was sent.
    Settings: data/email.json (no secret; in data backups). The password: sealed in data/email-secrets.json (email-secrets.js), never in a backup, never shown again.
    The log: data/email-log.json (what kind, to whom (masked), worked or not; never a message). What mail is for: see mailer.js and Documentation/email.html. */
-const express = require("express"), store = require("./store"), mailer = require("./mailer"), secrets = require("./email-secrets"), onet = require("./offsite-net");
+const express = require("express"), store = require("./store"), mailer = require("./mailer"), secrets = require("./email-secrets"), onet = require("./offsite-net"), notify = require("./notify");
 
 const clip = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
 const when = t => t ? new Date(t).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "";
-const KIND = { test: "Test message", invite: "Invitation link", reset: "Password reset link", notice: "Account notice" };
+const KIND = { signin: "Sign-in alert", watch: "Health alert", alert: "Alert", "alert-test": "Test alert", test: "Test message", invite: "Invitation link", reset: "Password reset link", notice: "Account notice" };
 const kindName = k => KIND[k] || (/^owner:/.test(k) ? "To you: " + k.slice(6) : k);
 
-module.exports = ({ page, h1, esc, hidden, verifyCsrf, SITE_URL = "", siteName = () => "VibePress" }) => {
+module.exports = ({ page, h1, esc, hidden, verifyCsrf, SITE_URL = "", siteName = () => "VibePress", watch = null }) => {
   const ui = require("./ui");
+
+  const alertsSection = req => {
+    const n = notify.settings(), res = watch ? watch.results() : [], sent = notify.lastResults().slice(0, 8), who = notify.recipients().map(a => mailer.mask(a)), lines = notify.banners();
+    const num = (name, label, v, lo, hi) => `<label>${label}<input type="number" name="${name}" min="${lo}" max="${hi}" value="${esc(v)}"></label>`;
+    const rows = res.length ? `<table class="perm"><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>${res.map(x => `<tr><td>${esc(x.key)}</td><td>${x.ok ? "Fine" : "<strong>Problem:</strong> " + esc(x.text)}</td></tr>`).join("")}</tbody></table><p class="meta">Last run ${esc(when(res[0].at))}.</p>` : '<p class="meta">The checks have not run yet. The first run is 2 minutes after the program starts; then every 30 minutes.</p>';
+    return `<h2 id="alerts">Alerts</h2>
+<p class="meta">VibePress watches the things that quietly go wrong (disk space, the HTTPS certificate, backups, waiting updates, broken links) and emails you once a week while a problem lasts. A problem also shows as a red line on the dashboard, with or without email. Sign-in alerts are set on <a href="/admin/users/">Admin &gt; Users</a>.</p>
+<form method="post" action="/admin/email/alerts">${hidden(req)}
+<label style="display:flex;gap:.5rem;align-items:center;font-weight:600"><input type="checkbox" name="enabled" value="1"${n.enabled ? " checked" : ""} style="width:auto"> Send alert emails</label>
+<label>Who gets them<select name="to">${Object.entries(notify.RECIPIENTS).map(([k, v]) => `<option value="${k}"${k === n.to ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+${num("diskMinMb", "Warn when free disk space is below (MB)", n.diskMinMb, 50, 1000000)}${num("diskMinPercent", "... or below this percent of the disk", n.diskMinPercent, 1, 50)}
+${num("certDays", "Warn when the HTTPS certificate has fewer days left than", n.certDays, 1, 60)}${num("backupHours", "Warn when the newest local backup is older than (hours)", n.backupHours, 25, 1440)}
+${num("linksBroken", "Warn when the link check finds this many broken links", n.linksBroken, 1, 5000)}
+<label style="display:flex;gap:.5rem;align-items:center;font-weight:400"><input type="checkbox" name="updates" value="1"${n.updates ? " checked" : ""} style="width:auto"> Tell me when a newer VibePress is waiting (known only while Admin &gt; Updates automatic checking is on)</label>
+<button>Save alert settings</button></form>
+<p class="meta">Alerts would go to: ${who.length ? esc(who.join(", ")) : "nobody yet (put your address in the field above, or give an administrator an email address)"}. ${mailer.canSend() ? "" : "Email is not set up, so nothing can be mailed yet."}</p>
+${lines.length ? `<p><strong>Showing on the dashboard now:</strong></p><ul>${lines.map(l => `<li>${esc(l.text)}</li>`).join("")}</ul>` : ""}
+<form method="post" action="/admin/email/alerts/test" style="display:inline">${hidden(req)}<button>Send a test alert</button></form> <form method="post" action="/admin/email/alerts/run" style="display:inline">${hidden(req)}<button>Check everything now</button></form>
+<h3>Last results</h3>${rows}${sent.length ? `<h3>Alerts sent</h3><ul>${sent.map(x => `<li>${esc(when(x.t))}: ${esc(x.subject)} (${x.sent} sent${x.failed ? ", " + x.failed + " failed" : ""})</li>`).join("")}</ul>` : ""}`;
+  };
 
   const view = (req, flash) => {
     const s = mailer.settings(), d = mailer.describe(), sec = secrets.read(), saved = sec.ok && sec.saved && sec.saved.smtpPassword, log = mailer.log().slice(0, 25);
@@ -44,6 +64,7 @@ ${local ? `<p class="err">The site address in <code>.env</code> (<code>SITE_URL<
 <form method="post" action="/admin/email/test">${hidden(req)}<button>Send a test email</button></form>
 <p class="meta">It goes to your address above${req.user && req.user.email ? ", or to the address on your account if that is empty" : ""}, and shows the mail server's own error if it fails.</p>
 ${saved ? `<form method="post" action="/admin/email/forget">${hidden(req)}<button class="danger">Forget the saved password</button></form>` : ""}
+${alertsSection(req)}
 <h2>What was sent</h2>${rows}`, { head: ui });
   };
 
@@ -79,6 +100,25 @@ ${saved ? `<form method="post" action="/admin/email/forget">${hidden(req)}<butto
     const r = await mailer.test(to, siteName());
     res.locals.audit = { target: "test email", detail: r.ok ? "sent to the mail server" : "failed: " + String(r.error || "").slice(0, 150) };
     res.status(r.ok ? 200 : 502).send(view(req, r.ok ? { ok: true, message: "The test message was handed to the mail server for " + mailer.mask(to) + ". Check that mailbox (and its spam folder)." } : { ok: false, message: "The test failed: " + r.error, hint: r.hint }));
+  });
+
+  admin.post("/alerts", verifyCsrf, (req, res) => {
+    const c = notify.check(req.body); if (c.error) return res.status(400).send(view(req, { ok: false, message: c.error }));
+    const was = notify.settings(); notify.saveSettings(c.value);
+    const changed = Object.keys(c.value).filter(k => String(c.value[k]) !== String(was[k]));
+    res.locals.audit = { target: "alert settings", detail: (changed.length ? "changed: " + changed.join(", ") : "saved, nothing changed").slice(0, 230) };
+    res.send(view(req, { ok: true, message: "Saved the alert settings." }));
+  });
+  admin.post("/alerts/test", verifyCsrf, async (req, res) => {
+    const r = await notify.owner("alert-test", "Test alert from " + siteName(), "This is a test alert. If you can read it, real alerts will reach you at this address.", { key: "alert-test:" + Date.now(), minGapMs: 0, force: true });
+    res.locals.audit = { target: "test alert", detail: r.skipped ? "not sent: " + r.skipped : `${r.sent} sent, ${r.failed} failed` };
+    if (r.skipped) return res.status(400).send(view(req, { ok: false, message: "No test alert was sent: " + r.skipped + "." }));
+    res.status(r.sent ? 200 : 502).send(view(req, r.sent ? { ok: true, message: `The test alert was handed to the mail server for ${r.sent} address${r.sent === 1 ? "" : "es"}${r.failed ? " (" + r.failed + " failed)" : ""}.` } : { ok: false, message: "The test alert could not be sent. See the mail log below." }));
+  });
+  admin.post("/alerts/run", verifyCsrf, async (req, res) => {
+    if (!watch) return res.status(400).send(view(req, { ok: false, message: "The checks are not available." }));
+    await watch.run(); res.locals.audit = { target: "alert checks", detail: "run now" };
+    res.send(view(req, { ok: true, message: "Everything was checked just now." }));
   });
 
   admin.post("/forget", verifyCsrf, (req, res) => {

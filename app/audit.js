@@ -137,6 +137,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, express = require("expres
     const get = req.method === "GET" || req.method === "HEAD";
     if (get && !LOGGED_GET.test(String(req.originalUrl || "").split("?")[0].toLowerCase())) return next();
     if (req.method === "OPTIONS") return next();
+    if (req.method === "POST" && /\/autosave\/?$/i.test(String(req.originalUrl || "").split("?")[0])) return next();   // the editors save a recovery copy every half minute: that is not a change worth a log line
     res.on("finish", () => {
       try {
         if (!isAuthed(req)) return;                                // a request without a valid session changed nothing
@@ -265,12 +266,16 @@ ${bad ? `<p class="err">${bad} unreadable line${bad === 1 ? "" : "s"} found whil
 
   /* ---------- sign-in helpers for server.js ---------- */
   const blockedOnce = ip => { const now = Date.now(); for (const [k, t] of blockedSeen) if (now - t > 900e3) blockedSeen.delete(k); if (blockedSeen.has(ip)) return false; if (blockedSeen.size > 5000) return false; blockedSeen.set(ip, now); return true; };
-  const signin = (req, action, ok, detail, user) => log({ user: user || "", cat: "signin", action: "signin." + action, ok, detail, ip: req && req.ip, anon: !user || !ok });
+  let hook = null; const setSigninHook = f => { hook = f; };                  // 0.27.0: sign-in alerts (signinalerts.js) hear every sign-in event from this one place
+  const signin = (req, action, ok, detail, user) => {
+    log({ user: user || "", cat: "signin", action: "signin." + action, ok, detail, ip: req && req.ip, anon: !user || !ok });
+    if (hook) { try { const p = hook({ action, ok, detail, user: user || "", ip: req && req.ip }); if (p && p.catch) p.catch(() => {}); } catch { /* an alert never stops a sign-in */ } }
+  };
   const blocked = req => { if (blockedOnce(plainIp(req && req.ip))) signin(req, "blocked", false, "too many attempts from one address; it must wait 15 minutes"); };
   const system = (action, detail, extra = {}) => log(Object.assign({ user: "system", cat: "system", action, ok: true, detail }, extra));
   const start = () => { init(); system("system.start", "VibePress " + version + " started"); };
 
-  return { admin: router, capture, log, signin, blocked, system, start, verify, _maskIp: maskIp, _ipFor: ipFor, _entries: entriesNewestFirst, _archives: archives, _settings: settings, _reset: () => { ready = false; seq = 0; last = "0".repeat(64); activeSince = 0; anon = []; suppressed = 0; blockedSeen = new Map(); failures = 0; lastError = ""; }, _failures: () => failures, CATS, EXPORT_MAX };
+  return { admin: router, capture, log, signin, setSigninHook, blocked, system, start, verify, _maskIp: maskIp, _ipFor: ipFor, _entries: entriesNewestFirst, _archives: archives, _settings: settings, _reset: () => { ready = false; seq = 0; last = "0".repeat(64); activeSince = 0; anon = []; suppressed = 0; blockedSeen = new Map(); failures = 0; lastError = ""; }, _failures: () => failures, CATS, EXPORT_MAX };
 };
 module.exports.maskIp = maskIp;
 module.exports.ipFor = ipFor;

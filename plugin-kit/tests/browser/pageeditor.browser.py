@@ -104,6 +104,33 @@ with sync_playwright() as p:
     try: code = urllib.request.urlopen(B + "/admin/pages/api/page/nope").status
     except urllib.error.HTTPError as ex: code = ex.code
     ok("asking for a page that does not exist gives 404", code == 404, code)
+    # ---- 0.26.0: the edit-conflict warning and autosave in the page editor
+    import time
+    def api(path, payload):
+        rq = urllib.request.Request(B + path, data=json.dumps(dict(payload, _csrf="TESTTOKEN123")).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        try: return json.load(urllib.request.urlopen(rq))
+        except urllib.error.HTTPError as ex: return json.load(ex)
+    open_editor("/admin/pages/edit/dup1")
+    inputs().nth(0).fill("Taken (mine)")
+    cur = rec(state(), "dup1"); time.sleep(0.05)
+    other = api("/admin/pages/api/save", {"id": "dup1", "base": cur["updated"], "title": "Taken (theirs)", "section": cur["section"], "slug": cur["slug"], "html": "<p>theirs</p>", "status": "published", "wrap": True, "kind": "html"})
+    ok("(setup) someone else saves the page while the editor is open", other.get("ok") and other.get("updated") != cur["updated"], other)
+    pg.click("[data-act=save]"); pg.wait_for_function("() => document.querySelector('.pe-status').textContent.includes('after you opened it')", timeout=8000)
+    ok("the editor's Save is refused with the conflict message and nothing of theirs is overwritten", rec(state(), "dup1")["title"] == "Taken (theirs)", rec(state(), "dup1")["title"])
+    ok("the editor still holds my work (Save stays available)", inputs().nth(0).input_value() == "Taken (mine)" and pg.is_enabled("[data-act=save]"))
+    pg.click("[data-act=save]"); toast("Page saved")
+    ok("pressing Save again replaces their version", rec(state(), "dup1")["title"] == "Taken (mine)", rec(state(), "dup1")["title"])
+    pc = b.new_page(); pc.route("**/*", lambda r: r.continue_() if r.request.url.startswith(B) else r.abort()); pc.clock.install()
+    pc.goto(B + "/admin/pages/edit/md1")
+    pc.wait_for_function("() => { const f = document.querySelector('.pe-frame'); return !!(f && f.contentDocument && f.contentDocument.body && f.contentDocument.body.isContentEditable) }", timeout=20000)
+    pc.locator(".pe-set input").nth(0).fill("About us (unsaved)")
+    pc.clock.run_for(31000); pc.wait_for_timeout(800)
+    j = json.load(urllib.request.urlopen(B + "/admin/pages/api/page/md1"))
+    ok("after 30 seconds a private copy is kept on the server, and the page itself is unchanged", j.get("autosave") and rec(state(), "md1")["title"] == "About us", j.get("autosave"))
+    open_editor("/admin/pages/edit/md1")
+    ok("reopening the editor offers the unsaved text", pg.locator("text=Unsaved text found").count() == 1)
+    pg.click("button:has-text('Use the unsaved text')")
+    ok("using it makes the editor dirty and saves nothing", pg.is_enabled("[data-act=save]") and rec(state(), "md1")["title"] == "About us")
     ok("no Content-Security-Policy error came up anywhere in the session", csp == [], csp)
     b.close()
 print(json.dumps({"passed": sum(results), "failed": len(results) - sum(results)}))

@@ -8,7 +8,8 @@ const sanitizeHtml = require("sanitize-html");
 const roles = require("./roles"), blocks = require("./blocks"), imgs = require("./imagevariants"), cats = require("./categories"), registry = require("./plugins/registry"), hist = require("./history"), postindex = require("./postindex"), { slugify, paginate } = postindex, sched = require("./schedule"), preview = require("./previewlink");
 const RSS_ITEMS = 20;                                             // the RSS feed always carries the newest 20 posts
 
-module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld, onPostChange, postEntries, nameOf = () => "" }) => {
+module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld, onPostChange, postEntries, nameOf = () => "", trash = null }) => {
+  const autosave = require("./autosave");
   const brand = require("./brand"), i18n = require("./i18n"), trn = require("./translations");
   const DIR = postindex.postsDir();
   fs.mkdirSync(DIR, { recursive: true, mode: 0o700 });
@@ -178,6 +179,22 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld, onPostChange, postEnt
 <label>This post is a translation of<select name="translation_of"><option value="">(leave as it is)</option><option value="-">Not a translation of anything (stand alone)</option>${others}</select></label>
 ${linked}<span class="meta">Linked translations get hreflang tags, so search engines show each reader the right language, and appear in the language switcher. <a href="/admin/languages/">Site languages</a></span></fieldset>`;
   };
+  /* Autosave (0.26.0): a private recovery copy of unsaved text, offered when it is newer than the saved post and different from it. */
+  const userId = req => (req.user && req.user.id) || "admin";
+  const autoOf = (req, slug) => autosave.read(userId(req), "post", slug || "new");
+  const autoBanner = (req, p, f) => {
+    if (f) return "";                                           // the form is shown again after a mistake: what was typed is already on screen
+    const a = autoOf(req, p.slug); if (!a) return "";
+    const same = String(a.title || "") === String(p.title || "") && String(a.body || "") === String(p.body || "") && String(a.tags || "") === (p.tags || []).join(", ");
+    if (same || (p.slug && p.updated && a.savedAt <= Date.parse(p.updated))) return "";
+    const at = new Date(a.savedAt).toISOString().slice(11, 16) + " UTC";
+    return `<div class="box"><p><strong>Unsaved text found.</strong> A copy saved automatically at ${esc(at)} is newer than this post.</p><form class="inline" method="get" action="${p.slug ? "/admin/blog/edit/" + esc(p.slug) : "/admin/blog/new"}"><input type="hidden" name="restore" value="1"><button>Use the unsaved text</button></form> <form class="inline" method="post" action="/admin/blog/autosave/discard">${hidden(req)}<input type="hidden" name="slug" value="${esc(p.slug || "")}"><button class="danger">Throw it away</button></form></div>`;
+  };
+  const withAuto = (req, p) => {                                // ?restore=1: the editor opens with the recovered text (nothing is saved until Save is pressed)
+    if (req.query.restore !== "1") return p;
+    const a = autoOf(req, p.slug); if (!a) return p;
+    return Object.assign({}, p, { title: String(a.title || p.title || ""), body: String(a.body || ""), tags: String(a.tags || "").split(",").map(t => t.trim()).filter(Boolean).slice(0, 10) });
+  };
   // f = what the author typed, when the form is shown again after a mistake
   const editor = (req, p, err, f) => {
     const t = sched.parseInstant(p.publishAt), bad = sched.hasBadTime(p);
@@ -185,7 +202,7 @@ ${linked}<span class="meta">Linked translations get hreflang tags, so search eng
     const local = f ? f.local : p.status === "scheduled" && t !== null ? sched.fromUtc(t, zone || sched.serverZone()) : "";
     const opt = (v, l) => `<option value="${v}"${cur === v ? " selected" : ""}>${l}</option>`, line = p.slug ? timeLine(p) : "";
     return page(p.slug ? "Edit post" : "New post", `${h1(p.slug ? "Edit post" : "New post")}${err ? `<p class="err">${esc(err)}</p>` : ""}${line ? `<p class="meta">${esc(line)}</p>` : ""}${bad ? '<p class="err">This post is marked Scheduled but has no usable publish time, so it is not published. Pick a date and time below, or choose Draft or Published.</p>' : ""}
-<form class="wide" method="post" action="/admin/blog/save">${hidden(req)}<input type="hidden" name="oldSlug" value="${esc(p.slug || "")}">
+${autoBanner(req, p, f)}<form class="wide" method="post" action="/admin/blog/save" data-autosave="/admin/blog/autosave">${hidden(req)}<input type="hidden" name="oldSlug" value="${esc(p.slug || "")}"><input type="hidden" name="base" value="${esc(p.slug ? (f && f.base !== undefined ? f.base : p.updated || "") : "")}">
 <label>Title<input name="title" value="${esc(p.title || "")}" required maxlength="140"></label>
 <label>Slug (the web address; leave blank to build it from the title)<input name="slug" value="${esc(p.slug || "")}" maxlength="80"></label>
 <label>Tags (comma separated)<input name="tags" value="${esc((p.tags || []).join(", "))}"></label>
@@ -197,7 +214,7 @@ ${catBox(p)}
 <label>Time zone<select name="publish_tz" id="publish-tz"${zone ? "" : ' data-tz-auto="1"'}>${zoneOptions(zone || sched.serverZone())}</select></label>
 <p class="meta">The post goes live at exactly that moment, with no restart and no extra step. It is stored as a UTC time and the time zone is only for showing and editing it. The sitemap and site search follow within about 5 minutes.${p.slug && sched.stateOf(p) === "published" ? " <strong>This post is live now:</strong> choosing Scheduled with a time in the future takes it offline until then." : ""}</p></fieldset>
 ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="comments" value="1" style="width:auto"${p.comments === false ? "" : " checked"}> Allow new comments on this post <span class="meta">(comments already approved stay visible)</span></label>` : ""}
-<label>Post (Markdown)<textarea name="body" rows="18" required>${esc(p.body || "")}</textarea></label>${blocks.picker(esc)}<button>Save</button></form>
+<label>Post (Markdown)<textarea name="body" rows="18" required>${esc(p.body || "")}</textarea></label>${blocks.picker(esc)}<button>Save</button></form><p class="meta" id="autosave-note" aria-live="polite"></p><script src="/shared/admin-autosave.js"></script>
 <p class="meta">Markdown cheatsheet: # Heading, **bold**, *italic*, [text](https://link), ![alt](https://image-url), - lists, \`code\`. Save, then use Preview from the list (only you can see it). Every save keeps the text it replaces: see ${p.slug ? `<a href="/admin/blog/history/${esc(p.slug)}">History</a>` : "History"} to compare or restore an earlier version${p.slug && !sched.isLive(p) ? ` or <a href="/admin/blog/share/${esc(p.slug)}">Share a private link</a> for a friend or editor` : ""}. <a href="/admin/images/" target="_blank">Upload or find images</a> to paste in.</p><script src="/shared/blog-schedule.js"></script>`, { head: CSS });
   };
 
@@ -239,8 +256,15 @@ ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label sty
   });
 
   admin.get("/", (req, res) => res.send(page("Blog admin", `${h1("Blog")}<p><a class="btn" style="--c:var(--purple)" href="/admin/blog/new">New post</a> ${roles.can((req.user || { role: "admin" }).role, "structure") ? '<a href="/admin/categories/">Categories</a> ' : ""}<a href="/admin/">&larr; Dashboard</a></p>${all().filter(p => mine(req, p)).map(p => { const st = sched.hasBadTime(p) ? "scheduled" : sched.stateOf(p), line = timeLine(p); return `<div class="row"><strong>${esc(p.title)}</strong>${byLine(req, p)}${i18n.config().list.length > 1 ? `<span class="meta" lang="${esc(i18n.effectiveLang(p.lang))}">${esc(i18n.effectiveLang(p.lang))}${p.tgroup ? " &#8596;" : ""}</span>` : ""}<span class="badge" style="background:${STATE_COLOUR[st]}">${STATE_LABEL[st]}</span>${sched.hasBadTime(p) ? '<span class="err">no usable publish time: not published</span>' : ""}<span class="meta">${line ? esc(line) : date(p.updated)}</span>${linkNote(p)}<a href="/admin/blog/edit/${esc(p.slug)}">Edit</a><a href="/admin/blog/preview/${esc(p.slug)}">Preview</a><a href="/admin/blog/history/${esc(p.slug)}">History${p.historyCount ? " (" + p.historyCount + ")" : ""}</a>${st !== "published" ? `<a href="/admin/blog/share/${esc(p.slug)}">Share</a>` : ""}${st === "published" ? `<a href="/blog/${esc(p.slug)}">View</a>` : ""}<a href="/admin/blog/delete/${esc(p.slug)}">Delete</a></div>`; }).join("") || '<p class="note">No posts yet.</p>'}`, { head: CSS })));
-  admin.get("/new", (req, res) => res.send(editor(req, { status: "draft" })));
-  admin.get("/edit/:slug", (req, res) => { const p = get(req.params.slug); p ? res.send(editor(req, p)) : res.redirect("/admin/blog/"); });
+  admin.get("/new", (req, res) => res.send(editor(req, withAuto(req, { status: "draft" }))));
+  admin.get("/edit/:slug", (req, res) => { const p = get(req.params.slug); p ? res.send(editor(req, withAuto(req, p))) : res.redirect("/admin/blog/"); });
+  admin.post("/autosave", verifyCsrf, (req, res) => {          // the editor sends the text every half minute; only the person who is writing can read it back
+    const b = req.body || {}, old = get(String(b.oldSlug || ""));
+    if (old && !mine(req, old)) return deny(req, res);
+    const ok = autosave.save(userId(req), "post", old ? old.slug : "new", { title: String(b.title || "").slice(0, 140), body: String(b.body || "").slice(0, 200000), tags: String(b.tags || "").slice(0, 400), base: String(b.base || "").slice(0, 40) });
+    res.status(ok ? 200 : 413).json({ ok, at: Date.now() });
+  });
+  admin.post("/autosave/discard", verifyCsrf, (req, res) => { const s = String(req.body.slug || ""), old = get(s); if (old && !mine(req, old)) return deny(req, res); autosave.clear(userId(req), "post", old ? old.slug : "new"); res.redirect(old ? "/admin/blog/edit/" + old.slug : "/admin/blog/new"); });
   admin.get("/preview/:slug", (req, res) => { const p = get(req.params.slug); p ? res.send(postPage(p, '<p class="note">Preview. Only you can see this page.</p>')) : res.redirect("/admin/blog/"); });
   /* ---------- earlier versions (Admin > Blog > History) ---------- */
   const screens = hist.screens({ page, h1, esc, hidden });
@@ -259,13 +283,33 @@ ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label sty
     writeRecord(h.raw.slug, next); res.redirect("/admin/blog/history/" + h.raw.slug + "?restored=1");
   });
   admin.get("/delete/:slug", (req, res) => { const p = get(req.params.slug); if (!p) return res.redirect("/admin/blog/");
-    const nc = postEntries ? postEntries(p.slug) : 0; res.send(page("Delete post", `${h1("Delete this post?")}<p>${esc(p.title)}</p>${nc ? `<p class="err">Its ${nc} comment${nc === 1 ? "" : "s"} will be deleted too.</p>` : ""}<form method="post" action="/admin/blog/delete">${hidden(req)}<input type="hidden" name="slug" value="${esc(p.slug)}"><button class="danger">Yes, delete it</button></form><p><a href="/admin/blog/">Cancel</a></p>`, { head: CSS })); });
-  admin.post("/delete", verifyCsrf, own("slug"), (req, res) => { const s = String(req.body.slug || ""); if (get(s)) { fs.unlinkSync(file(s)); idx.touch(s); if (onPostChange) onPostChange({ type: "deleted", from: s }); } res.redirect("/admin/blog/"); });
+    const nc = postEntries ? postEntries(p.slug) : 0; res.send(page("Delete post", `${h1("Delete this post?")}<p>${esc(p.title)}</p>${trash ? `<p class="note">It goes to the <a href="/admin/trash/">Trash</a> for ${trash.days()} day${trash.days() === 1 ? "" : "s"}. ${nc ? "Its " + nc + " comment" + (nc === 1 ? " stays" : "s stay") + " with it and come back if you restore it." : "You can restore it from there."}</p>` : nc ? `<p class="err">Its ${nc} comment${nc === 1 ? "" : "s"} will be deleted too.</p>` : ""}<form method="post" action="/admin/blog/delete">${hidden(req)}<input type="hidden" name="slug" value="${esc(p.slug)}"><button class="danger">${trash ? "Move it to the Trash" : "Yes, delete it"}</button></form><p><a href="/admin/blog/">Cancel</a></p>`, { head: CSS })); });
+  admin.post("/delete", verifyCsrf, own("slug"), (req, res) => {
+    const s = String(req.body.slug || ""), p = get(s);
+    if (p) {
+      if (trash) {                                              // 0.26.0: the post is moved to the Trash with its history; its comments stay until it is deleted for good
+        trash.put("post", s, p.title, { by: req.user && req.user.id, author: p.author }, dir => trash.move(file(s), path.join(dir, "post.json")));
+        idx.touch(s); if (onPostChange) onPostChange({ type: "trashed", from: s });
+      } else { fs.unlinkSync(file(s)); idx.touch(s); if (onPostChange) onPostChange({ type: "deleted", from: s }); }
+      autosave.clear(userId(req), "post", s);
+    }
+    res.redirect("/admin/blog/");
+  });
+  if (trash) trash.register("post", {
+    restore(e, dir) {
+      const slug = e.ref, src = path.join(dir, "post.json");
+      if (!/^[a-z0-9-]{1,80}$/.test(slug) || !fs.existsSync(src)) return { ok: false, message: "The saved copy of this post is missing, so it cannot be restored." };
+      if (get(slug) || fs.existsSync(file(slug))) return { ok: false, message: `Another post already uses the address "${slug}". Rename or delete that post first, then restore this one.` };
+      trash.move(src, file(slug)); idx.touch(slug); if (onPostChange) onPostChange({ type: "restored", from: slug });
+      return { ok: true };
+    },
+    purged(e) { if (!get(e.ref) && onPostChange) onPostChange({ type: "deleted", from: e.ref }); }   // now its comments go too
+  });
 
   admin.post("/save", verifyCsrf, own("oldSlug"), (req, res) => {
     const b = req.body, old = get(String(b.oldSlug || ""));
     const title = String(b.title || "").trim().slice(0, 140), body = String(b.body || "").slice(0, 200000);
-    const form = { status: ["draft", "scheduled", "published"].includes(b.status) ? b.status : "draft", local: String(b.publish_local || "").trim().slice(0, 16), tz: String(b.publish_tz || "").slice(0, 64), lang: b.lang_seen === "1" ? i18n.normalize(b.lang) || "" : undefined };
+    const form = { base: String(b.base || "").slice(0, 40), status: ["draft", "scheduled", "published"].includes(b.status) ? b.status : "draft", local: String(b.publish_local || "").trim().slice(0, 16), tz: String(b.publish_tz || "").slice(0, 64), lang: b.lang_seen === "1" ? i18n.normalize(b.lang) || "" : undefined };
     const draft = { title, slug: slugify(b.slug || title) || "post-" + Date.now(), status: form.status, body,
       tags: String(b.tags || "").split(",").map(t => t.trim()).filter(Boolean).slice(0, 10), published: old ? old.published : null };
     if (old && old.author) draft.author = old.author; else if (!old && req.user) draft.author = req.user.id;   // the writer is set once, when the post is made; later edits by an editor keep it
@@ -275,6 +319,12 @@ ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label sty
       if (want.length || stale.length) draft.categories = want.concat(stale);
     } else if (old && Array.isArray(old.categories) && old.categories.length) draft.categories = old.categories.slice();
     const again = msg => res.status(400).send(editor(req, draft, msg, form));
+    if (old && form.base && old.updated && String(old.updated) !== form.base) {   // 0.26.0: someone saved this post after this form was opened
+      const by = old.author && old.author !== (req.user && req.user.id) ? " by " + (nameOf(old.author) || "another person") : "";
+      form.base = String(old.updated);                            // pressing Save again replaces their version (it stays in History)
+      res.locals.audit = { detail: "save refused: the post changed after the form was opened" };
+      return res.status(409).send(editor(req, draft, `This post was saved${by} at ${new Date(old.updated).toISOString().slice(0, 16).replace("T", " ")} UTC, after you opened it. Nothing of yours has been lost: your text is below and has not been saved yet. Press Save again to replace their version (it stays in History), or copy what you need first.`, form));
+    }
     if (b.lang_seen === "1") {                                      // language and translation link (0.22.0)
       const cfg = i18n.config(), want = i18n.normalize(b.lang), keep = old && i18n.normalize(old.lang);
       if (!want) return again("Choose a language for this post.");
@@ -293,6 +343,7 @@ ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label sty
     const link = draft._link; delete draft._link;
     if (!title || !body.trim()) return again("A title and some text are required.");
     if (draft.slug !== (old && old.slug) && get(draft.slug)) return again("That slug is already used by another post.");
+    if (draft.slug !== (old && old.slug) && trash && trash.holdsPost(draft.slug)) return again("A deleted post with that address is in the Trash. Restore it or delete it for good first, or choose another slug.");
     const now = new Date(Date.now()).toISOString();               // the same clock the schedule check uses
     draft.updated = now;
     if (form.status === "scheduled") {                              // the time is stored as an exact UTC moment; the zone is kept for showing it again
@@ -309,6 +360,7 @@ ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label sty
     if (versions.length) draft.history = versions;
     fs.writeFileSync(file(draft.slug), JSON.stringify(draft, null, 2), { mode: 0o600 });
     idx.touch(draft.slug);
+    autosave.clear(userId(req), "post", old ? old.slug : "new");        // the text is safe now: the recovery copy is not needed
     if (link && !link.tgroup) writeRecord(link.slug, Object.assign({}, readRaw(link.slug) || link, { tgroup: draft.tgroup }));   // the post it was linked to joins the group too
     if (old && old.slug !== draft.slug) { fs.unlinkSync(file(old.slug)); idx.touch(old.slug); if (onPostChange) onPostChange({ type: "renamed", from: old.slug, to: draft.slug }); }   // comments follow the new address
     res.redirect("/admin/blog/");
@@ -318,7 +370,7 @@ ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label sty
   const sha = o => require("crypto").createHash("sha256").update(JSON.stringify(o)).digest("hex");
   const hashOf = p => sha([p.title, p.body, p.tags || [], p.status].concat(Array.isArray(p.categories) && p.categories.length ? [p.categories] : []));   // categories join the fingerprint only when there are some, so bundles imported earlier can still be undone
   const importer = {
-    max: 80, exists: slug => !!get(slug), titleOf: slug => { const p = get(slug); return p ? p.title : null; }, url: ref => "/blog/" + ref,
+    max: 80, exists: slug => !!get(slug) || !!(trash && trash.holdsPost(slug)), titleOf: slug => { const p = get(slug); return p ? p.title : null; }, url: ref => "/blog/" + ref,
     add(it) {
       const now = new Date().toISOString(), published = it.status === "published", at = it.status === "scheduled" ? sched.parseInstant(it.publishAt) : null, waiting = at !== null && at > Date.now();   // "scheduled" only from the WordPress import; a time that has passed becomes a draft
       const rec = { title: String(it.title).trim().slice(0, 140), slug: String(it.slug), status: published ? "published" : waiting ? "scheduled" : "draft", body: String(it.body).slice(0, 200000), tags: (it.tags || []).slice(0, 10), published: published ? (it.published || now) : null, updated: now };

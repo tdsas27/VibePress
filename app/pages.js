@@ -6,7 +6,8 @@ const { spawn } = require("child_process");
 const { marked } = require("marked"), sanitizeHtml = require("sanitize-html");
 const i18n = require("./i18n"), trn = require("./translations"), imgs = require("./imagevariants"), blocks = require("./blocks"), hist = require("./history"), store = require("./store"), UI = require("./ui"), brand = require("./brand");
 
-module.exports = ({ page, h1, esc, hidden, verifyCsrf, imagesApi, changed }) => {
+module.exports = ({ page, h1, esc, hidden, verifyCsrf, imagesApi, changed, trash = null }) => {
+  const autosave = require("./autosave"), userOf = req => (req.user && req.user.id) || "admin";
   const FILE = "pages.json", SITE = process.env.SITE_DIR || "/var/www/vibepress/site", SITE_URL = (process.env.SITE_URL || "http://localhost").replace(/\/+$/, "");
   // Sections come live from the section list (Admin > Sections), so a section added there can hold pages at once; "root" is the top level of the site.
   const secs = () => Object.assign(Object.fromEntries(brand.sections().map(x => [x.slug, { name: x.title, dir: x.slug }])), { root: { name: "Site (top level, like /about/)", dir: "" } });
@@ -137,10 +138,13 @@ ${inner}
   admin.get("/new", (req, res) => res.send(editorShell(req, "")));
   admin.get("/edit/:id", (req, res) => { const p = all().find(x => x.id === req.params.id); p ? res.send(editorShell(req, p.id)) : res.redirect("/admin/pages/"); });
   admin.get("/delete/:id", (req, res) => { const p = all().find(x => x.id === req.params.id); if (!p) return res.redirect("/admin/pages/");
-    res.send(page("Delete page", `${h1("Delete this page?")}<p>${esc(p.title)} (${esc(urlOf(p))})</p><form method="post" action="/admin/pages/delete">${hidden(req)}<input type="hidden" name="id" value="${p.id}"><button class="danger">Yes, delete it</button></form><p><a href="/admin/pages/">Cancel</a></p>`, { head: UI })); });
+    res.send(page("Delete page", `${h1("Delete this page?")}<p>${esc(p.title)} (${esc(urlOf(p))})</p>${trash ? `<p class="note">It goes to the <a href="/admin/trash/">Trash</a> for ${trash.days()} day${trash.days() === 1 ? "" : "s"}. It is taken off the site now and can be restored from there.</p>` : ""}<form method="post" action="/admin/pages/delete">${hidden(req)}<input type="hidden" name="id" value="${p.id}"><button class="danger">${trash ? "Move it to the Trash" : "Yes, delete it"}</button></form><p><a href="/admin/pages/">Cancel</a></p>`, { head: UI })); });
   admin.post("/delete", verifyCsrf, async (req, res) => {
     const list = all(), p = list.find(x => x.id === String(req.body.id || ""));
-    if (p) { removeFiles(p); store.write(FILE, list.filter(x => x !== p)); if (p.tgroup) rewriteGroup(p.tgroup, p.id); await rebuild(); }
+    if (p) {
+      if (trash) trash.put("page", p.id, p.title, { by: req.user && req.user.id }, dir => fs.writeFileSync(path.join(dir, "record.json"), JSON.stringify(p), { mode: 0o600 }));   // 0.26.0: the whole record (text and history) is kept; the published files are made again on restore
+      removeFiles(p); store.write(FILE, list.filter(x => x !== p)); if (p.tgroup) rewriteGroup(p.tgroup, p.id); autosave.clear(userOf(req), "page", p.id); await rebuild();
+    }
     res.redirect("/admin/pages/");
   });
   admin.post("/rebuild", verifyCsrf, async (req, res) => { all().filter(p => p.status === "published").forEach(writeFiles); await rebuild(); res.redirect("/admin/pages/"); });
@@ -164,14 +168,28 @@ ${inner}
   });
   // ---- JSON routes used by the visual editor (signed-in admin only; the token travels in the request body like every other admin form)
   const jerr = (res, code, msg) => res.status(code).json({ ok: false, error: msg });
-  admin.get("/api/new", (req, res) => res.json({ ok: true, page: { ...metaOf({ section: firstSection(), status: "published", wrap: true, kind: "html" }), html: STARTER }, sections: sectionList(), blocks: blocks.names(), uploads: !!imagesApi }));
+  const autoOffer = (req, id, updated, html, title) => {              // a private recovery copy that is newer than the saved page and different from it
+    const a = autosave.read(userOf(req), "page", id || "new"); if (!a || typeof a.html !== "string" || (a.html === html && String(a.title || "") === String(title || ""))) return null;
+    if (updated && a.savedAt <= Date.parse(updated)) return null; return { savedAt: a.savedAt, html: a.html, title: String(a.title || "") };
+  };
+  admin.get("/api/new", (req, res) => res.json({ ok: true, page: { ...metaOf({ section: firstSection(), status: "published", wrap: true, kind: "html" }), html: STARTER }, autosave: autoOffer(req, "", "", STARTER, ""), sections: sectionList(), blocks: blocks.names(), uploads: !!imagesApi }));
+  admin.post("/api/autosave", express.json({ limit: "6mb" }), verifyCsrf, (req, res) => {   // the editor sends its text every half minute; never published, never in History
+    const b = req.body || {}, old = b.id ? all().find(x => x.id === String(b.id)) : null;
+    if (b.id && !old) return jerr(res, 404, "That page no longer exists.");
+    const ok = autosave.save(userOf(req), "page", old ? old.id : "new", { html: String(b.html || "").slice(0, 2000000), title: clip(b.title, 100), base: String(b.base || "").slice(0, 40) });
+    res.status(ok ? 200 : 413).json({ ok, at: Date.now() });
+  });
   admin.get("/api/page/:id", (req, res) => {
     const p = all().find(x => x.id === req.params.id); if (!p) return jerr(res, 404, "That page no longer exists.");
-    res.json({ ok: true, page: { ...metaOf(p), html: htmlOf(p, false) }, sections: sectionList(), blocks: blocks.names(), uploads: !!imagesApi });
+    res.json({ ok: true, page: { ...metaOf(p), base: p.updated || "", html: htmlOf(p, false) }, autosave: autoOffer(req, p.id, p.updated, htmlOf(p, false), p.title), sections: sectionList(), blocks: blocks.names(), uploads: !!imagesApi });
   });
   admin.post("/api/save", express.json({ limit: "6mb" }), verifyCsrf, async (req, res) => {
     const b = req.body || {}, list = all(), old = list.find(x => x.id === String(b.id || "")), now = new Date().toISOString();
     if (b.id && !old) return jerr(res, 404, "That page no longer exists. Copy your work, then reload.");
+    if (old && b.base && old.updated && String(old.updated) !== String(b.base)) {   // 0.26.0: someone saved this page after the editor was opened
+      res.locals.audit = { detail: "save refused: the page changed after the editor was opened" };
+      return res.status(409).json({ ok: false, conflict: true, updated: old.updated, error: `This page was saved at ${new Date(old.updated).toISOString().slice(0, 16).replace("T", " ")} UTC, after you opened it. Your work is still in the editor and has not been saved. Press Save again to replace their version (it stays in History), or copy what you need first.` });
+    }
     const p = { id: old ? old.id : crypto.randomBytes(5).toString("hex"), section: secs()[b.section] ? b.section : firstSection(), title: clip(b.title, 100), slug: slugify(b.slug || b.title),
       description: clip(b.description, 200), icon: clip(b.icon, 8), kind: "html", wrap: b.wrap !== false && b.wrap !== "0", status: b.status === "draft" ? "draft" : "published",
       content: String(b.html || "").slice(0, 2000000), created: old ? old.created : now, updated: now };
@@ -192,7 +210,8 @@ ${inner}
     store.write(FILE, old ? list.map(x => x === old ? p : x) : list.concat(p));
     if (p.tgroup) rewriteGroup(p.tgroup, p.id);                       // its translations point at its new address, status or title
     await rebuild();
-    res.json({ ok: true, id: p.id, path: urlOf(p), title: p.title, published: p.status === "published" });
+    autosave.clear(userOf(req), "page", old ? old.id : "new");
+    res.json({ ok: true, id: p.id, path: urlOf(p), title: p.title, published: p.status === "published", updated: p.updated });
   });
   // ---- earlier versions (Admin > Pages > History)
   const screens = hist.screens({ page, h1, esc, hidden });
@@ -258,6 +277,19 @@ ${inner}
       store.write(FILE, list.filter(x => x !== p)); await rebuild(); return "removed";
     }
   };
+  if (trash) trash.register("page", {
+    async restore(e, dir) {
+      let p; try { p = JSON.parse(fs.readFileSync(path.join(dir, "record.json"), "utf8")); } catch { p = null; }
+      if (!p || !p.id || !p.slug) return { ok: false, message: "The saved copy of this page is missing, so it cannot be restored." };
+      const list = all();
+      if (list.some(x => x.id === p.id)) return { ok: false, message: "This page is already on the site." };
+      if (list.some(x => x.section === p.section && x.slug === p.slug) || (p.section === "root" && RESERVED.includes(p.slug)) || fs.existsSync(dirOf(p))) return { ok: false, message: `Something else now uses the address ${urlOf(p)}. Change or delete that first, then restore this page.` };
+      store.write(FILE, list.concat(p));
+      if (p.status === "published") writeFiles(p);
+      if (p.tgroup) rewriteGroup(p.tgroup, p.id);
+      await rebuild(); return { ok: true };
+    }
+  });
   const stampLang = code => { const list = all(); let n = 0; const next = list.map(x => { if (x.lang) return x; n++; return Object.assign({}, x, { lang: code }); }); if (n) store.write(FILE, next); return n; };   // Admin > Languages: "mark pages that have no language as ..."
   return { admin, ensure, rebuildAll, rebuildUsing, importer, stampLang, rewriteGroup };
 };

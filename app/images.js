@@ -12,7 +12,7 @@ const bytes = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1,
 const NAME_RE = /^[0-9a-f]{16}\.(jpg|png|webp|gif)$/;
 const asList = v => (Array.isArray(v) ? v : v === undefined ? [] : [v]).map(String);
 
-module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
+module.exports = ({ page, h1, esc, hidden, verifyCsrf, trash = null }) => {
   const DIR = process.env.UPLOAD_DIR || "/var/www/vibepress/site/uploads";
   fs.mkdirSync(DIR, { recursive: true });
   const up = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: MAX_FILES } });
@@ -123,7 +123,27 @@ ${pg.pages > 1 ? `<p>${pg.page > 1 ? `<a href="${q(pg.page - 1)}">&larr; Newer</
   });
 
   /* ---------- delete (warns when the picture is in use) ---------- */
-  const removeOne = n => { V.removeFiles(DIR, n); try { fs.unlinkSync(inside(DIR, n)); } catch { /* gone */ } store.write("uploads.json", all().filter(i => i.name !== n)); usage.invalidate(); };
+  /* 0.26.0: a deleted picture is moved to the Trash with all its sizes (nothing has to be rebuilt on restore). Without a Trash it is deleted as before. */
+  const removeOne = (n, by) => {
+    const rec = all().find(i => i.name === n);
+    if (trash && rec) {
+      trash.put("image", n, (rec.alt && rec.alt.trim()) || n, { by }, dir => {
+        for (const f of V.fileSet(n)) { try { trash.move(inside(DIR, f), path.join(dir, "files", f)); } catch (e) { if (e.code !== "ENOENT") throw e; } }
+        fs.writeFileSync(path.join(dir, "record.json"), JSON.stringify(rec), { mode: 0o600 });
+      });
+    } else { V.removeFiles(DIR, n); try { fs.unlinkSync(inside(DIR, n)); } catch { /* gone */ } }
+    store.write("uploads.json", all().filter(i => i.name !== n)); usage.invalidate();
+  };
+  if (trash) trash.register("image", {
+    restore(e, dir) {
+      let rec; try { rec = JSON.parse(fs.readFileSync(path.join(dir, "record.json"), "utf8")); } catch { rec = null; }
+      if (!rec || !NAME_RE.test(String(rec.name))) return { ok: false, message: "The saved copy of this picture is missing, so it cannot be restored." };
+      flush(); if (all().some(i => i.name === rec.name)) return { ok: false, message: "This picture is already in the library." };
+      let n = 0; try { for (const f of fs.readdirSync(path.join(dir, "files"))) { const to = inside(DIR, f); if (!fs.existsSync(to)) { trash.move(path.join(dir, "files", f), to); n++; } } } catch { /* no files folder */ }
+      if (!fs.existsSync(inside(DIR, rec.name))) return { ok: false, message: "The picture file itself is missing, so it cannot be restored." };
+      store.write("uploads.json", [rec].concat(all())); usage.invalidate(); return { ok: true };
+    }
+  });
   admin.post("/delete", verifyCsrf, (req, res) => {
     flush(); const n = String(req.body.name || "");
     if (!NAME_RE.test(n) || !all().some(i => i.name === n)) return res.redirect("/admin/images/");
@@ -132,7 +152,7 @@ ${pg.pages > 1 ? `<p>${pg.page > 1 ? `<a href="${q(pg.page - 1)}">&larr; Newer</
       return res.send(page("Delete picture", `${h1("Delete this picture?")}<p><img src="/uploads/${esc(n)}" alt="" width="120" style="border-radius:.6rem"></p><p class="err">It is still used. Deleting it leaves a broken picture ${u.uses.length ? "in:" : "in earlier versions kept by Revision history:"}</p><ul>${(u.uses.length ? u.uses : u.oldPlaces).map(x => `<li>${esc(x.label)}: ${esc(x.title)}</li>`).join("")}</ul>
 <form class="inline" method="post" action="/admin/images/delete">${hidden(req)}<input type="hidden" name="name" value="${esc(n)}"><input type="hidden" name="force" value="1"><button class="danger">Delete anyway</button></form> <a href="/admin/images/">Cancel</a>`, { head: UI + CSS }));
     }
-    removeOne(n); res.redirect("/admin/images/");
+    removeOne(n, req.user && req.user.id); res.redirect("/admin/images/");
   });
 
   /* ---------- unused-picture report ---------- */
@@ -160,10 +180,10 @@ ${list.length ? `<form method="post" action="/admin/images/unused/delete">${hidd
     if (!scan.complete) return res.status(400).send(page("Unused pictures", `${h1("Not deleted")}<p class="err">The look-through was incomplete, so nothing was deleted. <a href="/admin/images/unused">Back</a></p>`, { head: UI }));
     if (!go.length) return res.redirect("/admin/images/unused");
     if (req.body.confirm !== "1") {
-      return res.send(page("Delete pictures", `${h1(`Delete ${go.length} picture${go.length === 1 ? "" : "s"}?`)}<p>This frees ${bytes(go.reduce((n, x) => n + x.bytes, 0))} and cannot be undone (a backup can bring them back).${go.some(x => x.onlyOld) ? ' <strong>Some are only shown by earlier versions in Revision history; restoring such a version would show a broken picture.</strong>' : ""}</p>
+      return res.send(page("Delete pictures", `${h1(`Delete ${go.length} picture${go.length === 1 ? "" : "s"}?`)}<p>They go to the Trash${trash ? " for " + trash.days() + " day" + (trash.days() === 1 ? "" : "s") + " (Admin > Trash)" : " and cannot be brought back (only a backup can)"}.${go.some(x => x.onlyOld) ? ' <strong>Some are only shown by earlier versions in Revision history; restoring such a version would show a broken picture.</strong>' : ""}</p>
 <form method="post" action="/admin/images/unused/delete">${hidden(req)}<input type="hidden" name="confirm" value="1">${go.map(x => `<input type="hidden" name="names" value="${esc(x.r.name)}">`).join("")}<button class="danger">Yes, delete them</button> <a href="/admin/images/unused">Cancel</a></form>`, { head: UI + CSS }));
     }
-    const names = new Set(go.map(x => x.r.name)); for (const n of names) V.removeFiles(DIR, n); store.write("uploads.json", all().filter(i => !names.has(i.name))); usage.invalidate();
+    const names = new Set(go.map(x => x.r.name)); for (const n of names) removeOne(n, req.user && req.user.id);
     res.redirect("/admin/images/unused");
   });
 

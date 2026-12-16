@@ -6,7 +6,7 @@ const fs = require("fs"), path = require("path"), os = require("os"), express = 
 const untar = require("./untar"), pack = require("./targz"), { inside } = require("./safepath"), brandfile = require("./brandfile"), brandcheck = require("./brandcheck");   // backups are written and read by VibePress itself, not by the server's tar program
 
 // Files made from the redirect rules (redirects.json is backed up): rebuilt at start, so a restore on a new server makes the web server check and load them again.
-const GENERATED = /^(linkcheck-results\.json|linkcheck-cache\.json|nginx-redirects\.conf|redirects-pending\.conf|redirects-status\.txt|\.redirects-.*|offsite-secrets\.json|offsite-state\.json|email-secrets\.json|email-log\.json)$/;   // the off-site credentials and log, and the mail password and mail log, are never put in a backup (offsite.js, email.js); offsite.json and email.json (the settings, no secret) are
+const GENERATED = /^(linkcheck-results\.json|linkcheck-cache\.json|nginx-redirects\.conf|redirects-pending\.conf|redirects-status\.txt|\.redirects-.*|offsite-secrets\.json|offsite-state\.json|email-secrets\.json|email-log\.json|alerts\.json|signin-seen\.json)$/;   // the off-site credentials and log, and the mail password and mail log, are never put in a backup (offsite.js, email.js); offsite.json and email.json (the settings, no secret) are
 const AUDIT_LOG = /^audit(-\d{8}-\d{6})?\.log$/;                // the audit log is never put in a backup and a restore never touches it (a restore would otherwise bring back an older log and lose newer entries)
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
@@ -32,7 +32,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
   const make = async (kind, withLogin, prefix = "tds", opts = {}) => {
     const pfiles = !!opts.pfiles;
     const name = `${prefix}-${kind}${withLogin ? "-login" : ""}${pfiles ? "-pfiles" : ""}-${stamp()}.tar.gz`, out = inside(BDIR, name);
-    const entries = fs.readdirSync(DATA).filter(n => !n.endsWith(".tmp") && !GENERATED.test(n) && !AUDIT_LOG.test(n) && n !== "plugin-staging" && n !== "themes-staging" && n !== "wpimport" && (pfiles || n !== "plugin-files") && (withLogin || n !== "admin.json"));   // login file only when asked; plugin private files only when asked
+    const entries = fs.readdirSync(DATA).filter(n => !n.endsWith(".tmp") && !GENERATED.test(n) && !AUDIT_LOG.test(n) && n !== "plugin-staging" && n !== "themes-staging" && n !== "wpimport" && n !== "trash" && n !== "autosave" && (pfiles || n !== "plugin-files") && (withLogin || n !== "admin.json"));   // login file only when asked; plugin private files only when asked
     const bf = brandfile.file(), haveBrand = (() => { try { return fs.lstatSync(bf).isFile(); } catch { return false; } })();
     if (!entries.length && !haveBrand && kind === "data") throw new Error("There is no data to back up yet.");
     if (pfiles) { const need = pfilesSize(), free = freeSpace(); if (free !== null && free < need * 1.1 + 50 * 1048576) throw new Error(`Not enough free disk space for the plugin private files (${mb(need)} to copy, ${mb(free)} free in the backup folder). Delete old backups or leave the plugin files out.`); }

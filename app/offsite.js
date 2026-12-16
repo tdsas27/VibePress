@@ -307,6 +307,8 @@ ${input("keep_count", "Always keep the newest", c.keepCount, { max: 3, small: tr
   admin.post("/send", verifyCsrf, (req, res) => { const c = cfg(); if (!c.enabled) return res.status(400).send(view(req, { ok: false, message: "Switch it on and save first." })); if (running) return res.send(view(req, { ok: false, message: "A job is already running." })); send("manual").catch(() => {}); res.send(view(req, { ok: true, message: "Sending a copy now. This page reloads by itself; the result appears under Status." })); });
   admin.post("/test", verifyCsrf, (req, res) => { const c = cfg(); if (!c.enabled) return res.status(400).send(view(req, { ok: false, message: "Switch it on and save first." })); if (running) return res.send(view(req, { ok: false, message: "A job is already running." })); testRestore("manual").catch(() => {}); res.send(view(req, { ok: true, message: "Testing a restore now. This page reloads by itself; the result appears under Status." })); });
 
-  return { admin, start, tick, send, testRestore, summary, _plan: plan, _cfg: cfg, _state: state, _prune: prune, _missing: missing, _running: () => running };
+  /* status(): what watch.js needs to know (0.27.0) */
+  const status = () => { const c = cfg(), st = state(); return { enabled: !!c.enabled, everyHours: c.everyHours, lastSuccess: st.lastSuccess ? st.lastSuccess.t : 0, failures: st.failures || 0 }; };
+  return { admin, start, tick, send, testRestore, summary, status, _plan: plan, _cfg: cfg, _state: state, _prune: prune, _missing: missing, _running: () => running };
 };
 module.exports.plan = plan;

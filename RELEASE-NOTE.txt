@@ -1,5 +1,8 @@
-VibePress 0.25.0: your own home page can now be a zip.
+VibePress 0.27.0: VibePress now tells you when something quietly goes wrong, and pauses an account that is being guessed at.
 
-What is new: on Admin > Home page you can upload a zip that holds your home page and the files it needs (styles, scripts, pictures, fonts), either next to index.html or in folders, or all inside one folder. The page's own links such as style.css, images/a.png and /assets/app.js keep working. The preview now loads those files too. You can still upload a single .html file.
+What is new:
+- Admin > Email > Alerts: an email (and a red line on the dashboard) when the disk is nearly full, the HTTPS certificate is about to run out, a backup is overdue, an update is waiting or links are broken. One mail per problem per week. A test button shows it reaches you.
+- Admin > Users: after 8 wrong passwords an account is paused for 15 minutes (even a correct password is refused during the pause, with the same message). The person and the administrators get a mail, and also when someone signs in from a new address or many wrong passwords come from one address.
+- Without email set up, you still see the problems as red lines on the dashboard and in the audit log.
 
-Upgrading: nothing to do. Your site keeps whatever home page it has now.
+Upgrading: run update.sh as usual. Nothing to configure; add an email address to each administrator who should get alerts.

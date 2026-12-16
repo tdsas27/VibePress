@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # VibePress container image (Debian 12 "bookworm", Node.js 22, Nginx). Multi-architecture: linux/amd64 and linux/arm64.
-#   docker build -t vibepress:0.25.0 .
-#   docker buildx build --platform linux/amd64,linux/arm64 -t your/vibepress:0.25.0 .
+#   docker build -t vibepress:0.27.0 .
+#   docker buildx build --platform linux/amd64,linux/arm64 -t your/vibepress:0.27.0 .
 # The image holds the program only. Everything that is yours lives in five volumes (see docker-compose.yml).
 FROM node:22-bookworm-slim AS deps
 WORKDIR /build

@@ -9,6 +9,7 @@ const GROUPS = [
     ["📝", "Pages", "var(--blue)", "/admin/pages/", "Pages made in the visual editor"],
     ["🧱", "Reusable blocks", "var(--purple)", "/admin/blocks/", "Snippets used in many places"],
     ["🖼️", "Images", "var(--green)", "/admin/images/", "The picture library"],
+    ["🗑️", "Trash", "var(--red)", "/admin/trash/", "Deleted posts, pages and pictures, kept for a while"],
     ["🔗", "Links", "var(--blue)", "/admin/links/", "Your links page"],
     ["📱", "Apps", "var(--red)", "/admin/apps/", "Apps and their downloads"],
     ["🗂️", "Sections", "var(--green)", "/admin/sections/", "Top-level areas of the site"],
