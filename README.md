@@ -15,9 +15,9 @@ A site can run an **edition** (a ready-made brand such as TieDyeSasquatch) and s
 
 ### Node.js version (the one place this is stated)
 
-* **Required: Node.js 20.19 or newer.** The installer checks this. If the server's Node.js is older (Ubuntu's own packages are older), it installs **Node.js 22** from NodeSource's signed repository.
-* **Recommended: Node.js 22.13 or newer.** Plugins that run server code need it (their sandbox uses Node's permission model); page and collection plugins work on 20.19 and the admin says so when the sandbox is missing.
-* **Tested on:** Node.js 22 (every release, all test suites). Node.js 20.20 was run once when this requirement was set: 27 of the 28 test suites pass; the one that differs checks the server-plugin sandbox, which is built and tested for Node 22 (hence the recommendation above). Other versions are not tested. `node -v` shows what a server has.
+* **Required: Node.js 22.23.4 or newer on the 22 line.** Also fine: Node.js 24.22.1 or newer, 26.12.1 or newer, and later lines. These are the first releases with the fix for CVE-2026-111497, a Brotli decoder bug in Node.js that can allow remote code execution. Node.js 20 and older, 23 and 25 are end of life and will not get the fix, so VibePress no longer accepts them. The installer checks this; if the server's Node.js is missing or too old it installs **Node.js 22** from NodeSource's signed repository. The Docker image is pinned to Node.js 22.23.4 (see `NODE_VERSION` at the top of the `Dockerfile`).
+* **Server plugins need Node.js 22.13 or newer** (their sandbox uses Node's permission model); every version listed above has it.
+* **Tested on:** Node.js 22 (every release, all test suites). Other versions are not tested. `node -v` shows what a server has.
 
 Every other document points here instead of repeating the numbers.
 

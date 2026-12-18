@@ -30,6 +30,8 @@
         "categories": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 40 } },
         "tags": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 40 } },
         "published": { "type": "string" },
+        "seo_title": { "type": "string", "maxLength": 70 }, "seo_description": { "type": "string", "maxLength": 200 }, "canonical": { "type": "string", "maxLength": 300 }, "noindex": { "type": "boolean" },
+        "featured": { "type": "boolean" }, "series": { "type": "string", "maxLength": 60 }, "series_order": { "type": "integer", "minimum": 0, "maximum": 999 },
         "icon": { "type": "string", "maxLength": 200 }, "tagline": { "type": "string", "maxLength": 120 }, "web_url": { "type": "string", "maxLength": 300 },
         "url": { "type": "string", "maxLength": 500 }, "category": { "type": "string", "maxLength": 40 },
         "file": { "type": "string", "pattern": "^images/[A-Za-z0-9._-]{1,100}\\.(jpe?g|png|webp|gif)$" }, "alt": { "type": "string", "maxLength": 150 }

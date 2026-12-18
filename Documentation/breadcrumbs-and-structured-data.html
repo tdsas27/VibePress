@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breadcrumbs and structured data | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Breadcrumbs and structured data</h1>
+<p class="lead">New in 0.28.0. Pages tell search engines where they sit (Home, Blog, Category, Post) and posts describe themselves as articles. An optional visible breadcrumb line shows the same trail to visitors.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Breadcrumb data (always on)</h3>
+<p>Posts, category and tag pages, author pages and published pages carry hidden BreadcrumbList data. Names are in the language of the page where a language file has them.</p></div>
+<div class="card alt"><h3>Article data (always on)</h3>
+<p>Posts carry BlogPosting data: headline, dates, language, description, picture, tags, word count, the author (a public profile, otherwise the site) and the publisher.</p></div>
+<div class="card"><h3>Visible breadcrumb line (a switch)</h3>
+<p>Admin &gt; Layout &gt; <em>Visible breadcrumb line</em> shows a line such as Home &gt; Blog &gt; Category above posts and lists, and at the top of the main area of pages that have a <code>&lt;main&gt;</code> element. The last item is the current page.</p></div>
+<div class="use"><strong>Use case: check your pages.</strong> Paste a post address into a structured data testing tool; it should show an Article and a Breadcrumb list with no errors.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Nothing is needed for the hidden data; it is written on every post and page.</li>
+<li>To show the visible line, open Admin &gt; Layout, tick <strong>Visible breadcrumb line</strong> and press <strong>Save post page choices</strong>.</li>
+</ol>
+
+<h2>3. Limits</h2>
+<ul>
+<li>Switching the visible line on or off writes every published page again (a few seconds on a large site).</li>
+<li>A page without a <code>&lt;main&gt;</code> element gets the data but no visible line.</li>
+<li>Everything this feature puts into the head is escaped; a post title such as <code>&lt;/script&gt;</code> cannot break out of the data.</li>
+</ul>
+
+<p class="meta">Files: changes in <code>blog.js</code>, <code>pages.js</code>, <code>postfields.js</code>, <code>layout.js</code>.</p>
+</main>
+</body>
+</html>

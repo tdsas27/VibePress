@@ -3,7 +3,8 @@
 const express = require("express");
 const UI = require("./ui"), brandfile = require("./brandfile");
 
-module.exports = ({ page, h1, esc, hidden, verifyCsrf }) => {
+module.exports = ({ page, h1, esc, hidden, verifyCsrf, onExtras = async () => {} }) => {
+  const extrasCfg = require("./postextras");
   const GROUPS = [
     { key: "width", title: "Page width", help: "How wide the main content is on a large screen. Phones always use the full width.", def: "standard", opts: [
       ["narrow", "Narrow", "Reads like a blog. Best for text-heavy sites."], ["standard", "Standard", "The original width."], ["wide", "Wide", "More room for card grids."], ["full", "Full width", "Edge to edge, with a small margin."]] },
@@ -32,6 +33,9 @@ ${g.opts.map(([v, t, d]) => `<label class="lopt"><input type="radio" name="${g.k
 ${g.key === "header" ? `<label class="lopt" style="margin-top:.5rem"><input type="checkbox" name="sticky" value="1"${st.sticky ? " checked" : ""}><span><strong>Keep the header at the top while scrolling</strong><br><span class="meta">Untick to let it scroll away with the page.</span></span></label>` : ""}
 </fieldset>`).join("")}
 <p><button>Save layout</button></p></form>
+<form class="wide" method="post" action="/admin/layout/post-pages">${hidden(req)}<fieldset class="lgroup"><legend>Post pages and breadcrumbs</legend><p class="meta" style="margin:.2rem 0 .6rem">Extra parts of a blog post page. Each one is off until you tick it, so nothing on your site changes until you save.</p>
+${(x => extrasCfg.KEYS.map(([k, t, d]) => `<label class="lopt"><input type="checkbox" name="${k}" value="1"${x[k] ? " checked" : ""}><span><strong>${esc(t)}</strong><br><span class="meta">${esc(d)}</span></span></label>`).join(""))(extrasCfg.read())}
+<p><button>Save post page choices</button></p></fieldset></form>
 <div class="row" style="border:0">${brandfile.hasPrev() ? `<form class="inline" method="post" action="/admin/layout/undo">${hidden(req)}<button>↩ Undo the last change</button></form>` : ""}
 <form class="inline" method="post" action="/admin/layout/reset">${hidden(req)}<button class="danger" data-confirm="Put every layout choice back to the original?">Back to the original layout</button></form></div>
 <style>.lgroup{border:2px solid var(--line);border-radius:1rem;padding:.8rem 1.1rem 1rem;margin:0 0 1rem;max-width:44rem}.lgroup legend{font-weight:700;color:var(--yellow);padding:0 .4rem}
@@ -49,6 +53,7 @@ ${g.key === "header" ? `<label class="lopt" style="margin-top:.5rem"><input type
     await brandfile.buildIndex();                                  // section pages carry their card layout in projects.json
     res.redirect("/admin/layout/?saved=1");
   });
+  admin.post("/post-pages", verifyCsrf, async (req, res) => { extrasCfg.save(req.body || {}); await onExtras(); res.redirect("/admin/layout/?saved=1"); });   // 0.28.0: pages are written again so the breadcrumb line follows the switch
   admin.post("/undo", verifyCsrf, async (req, res) => { if (brandfile.undo()) { await brandfile.render(); await brandfile.buildIndex(); } res.redirect("/admin/layout/?undone=1"); });
   admin.post("/reset", verifyCsrf, async (req, res) => { const b = brandfile.read(); delete b.layout; brandfile.write(b); await brandfile.render(); await brandfile.buildIndex(); res.redirect("/admin/layout/?reset=1"); });
   return { admin, GROUPS, state };

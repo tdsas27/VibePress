@@ -263,6 +263,16 @@ const TEMP = /\b([a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4})\b/;
     ok("and it is written to the audit log", lines().some(o => o.action === "signin.lockout" && o.user === "carol" && /paused/.test(o.detail)));
     r = await new Client().signin("erin", PW.erin, SEC.erin); ok("other people are not affected", r.status === 302); }
 
+  console.log("\n-- public author profile (0.28.0) --");
+  { const c = new Client(); await c.signin("alice", PW.alice, SEC.alice); const prof = body => c.form("/admin/account/profile", body, "/admin/account/");
+    r = await prof({ show: "1", name: "Alice Public", handle: "alice" }); ok("a handle equal to a sign-in name is refused", r.status === 400 && /not available/.test(r.text), r.status + " " + String(r.text).replace(/<[^>]+>/g, " ").slice(0, 200));
+    r = await prof({ show: "1", name: "Alice Public", handle: "alice-writes", bio: "Hello there", link1_label: "Site", link1_url: "https://alice.example/" }); ok("an author saves a public profile of their own", r.status === 302, r.status);
+    const pub = await new Client().req("GET", "/blog/author/alice-writes"); ok("the author page is public, shows the public name and bio, never the sign-in name", pub.status === 200 && /Alice Public/.test(pub.text) && /Hello there/.test(pub.text) && !/>alice</.test(pub.text) && !/@alice\b/.test(pub.text));
+    const ac = await c.req("GET", "/admin/account/"); ok("My account shows the profile form with the saved values", /name="handle"[^>]*value="alice-writes"/.test(ac.text) && /My public profile/.test(ac.text));
+    r = await me.form("/admin/users/active", { id: userRec("alice").id, active: "0" }, "/admin/users/"); const gone = await new Client().req("GET", "/blog/author/alice-writes");
+    ok("switching the person off removes the public page at once", gone.status === 302 && gone.loc === "/blog/");
+    await me.form("/admin/users/active", { id: userRec("alice").id, active: "1" }, "/admin/users/"); }
+
   console.log("\n-- everything is in the audit log --");
   const L = lines(), by = (u, re) => L.filter(o => o.user === u && re.test(o.action));
   ok("each user's posts are written under that user's name", by("alice", /^blog\.save/).some(o => o.ok) && by("erin", /^blog\.save/).some(o => o.ok) && by("bob", /^blog\.save/).some(o => o.ok));

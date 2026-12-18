@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Featured posts and post series | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Featured posts and post series</h1>
+<p class="lead">New in 0.28.0. Pin up to three posts to the top of the blog, and link several posts together as the parts of a series.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Featured</h3>
+<p>Editors and administrators can tick <strong>Featured</strong> under <em>Position and extras</em>. The newest three featured posts lead page 1 of the blog with a Featured label and are not repeated on later pages. The RSS feed stays in date order. In Admin &gt; Layout you can also show featured posts first in the home page strip.</p></div>
+<div class="card alt"><h3>Series</h3>
+<p>Type the same <strong>Series</strong> name on each post (capitals and extra spaces do not matter). A box on each post lists the parts and offers the next one. Part numbers (0 to 999) set the order; without a number the date does.</p></div>
+<div class="use"><strong>Use case: a five-part tutorial.</strong> Give each post the series name Learn Nginx and part numbers 1 to 5.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>In the post editor, open <strong>Position and extras</strong>.</li>
+<li>Editors: tick <strong>Featured</strong> to pin the post. Anyone: type a <strong>Series</strong> name and, if you want, a <strong>Part number</strong>.</li>
+<li>Press Save. Optional: in Admin &gt; Layout tick <em>Featured posts first in the home page strip</em>.</li>
+</ol>
+
+<h2>3. Limits</h2>
+<ul>
+<li>Authors can set a series on their own posts but cannot feature a post; an author editing a featured post leaves it featured.</li>
+<li>Only published posts of the same language are listed in a series. A series with one published part shows no box.</li>
+<li>A fourth featured post is treated as an ordinary post.</li>
+</ul>
+
+<p class="meta">Files: changes in <code>blog.js</code>, <code>postfields.js</code>, <code>postextras.js</code>.</p>
+</main>
+</body>
+</html>

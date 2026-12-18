@@ -1,8 +1,8 @@
-VibePress 0.27.0: VibePress now tells you when something quietly goes wrong, and pauses an account that is being guessed at.
+VibePress 0.28.1: security update. A newer Node.js is now required.
 
-What is new:
-- Admin > Email > Alerts: an email (and a red line on the dashboard) when the disk is nearly full, the HTTPS certificate is about to run out, a backup is overdue, an update is waiting or links are broken. One mail per problem per week. A test button shows it reaches you.
-- Admin > Users: after 8 wrong passwords an account is paused for 15 minutes (even a correct password is refused during the pause, with the same message). The person and the administrators get a mail, and also when someone signs in from a new address or many wrong passwords come from one address.
-- Without email set up, you still see the problems as red lines on the dashboard and in the audit log.
+What changed:
+- The Docker image now uses Node.js 22.23.4, which has the fix for CVE-2026-111497 (a Brotli decoder bug in Node.js).
+- Installs without Docker now need Node.js 22.23.4 or newer (24.22.1+ and 26.12.1+ also work). Older Node.js versions (before 22, and the end-of-life 23 and 25) are no longer accepted; the installer sets up Node.js 22 for you if the server has an older one.
+- The theme preview picture route is stricter about which file it will read. Three static-analysis path warnings were checked and are not exploitable; they are now explained in the code.
 
-Upgrading: run update.sh as usual. Nothing to configure; add an email address to each administrator who should get alerts.
+Upgrading: Docker users pull or rebuild the 0.28.1 image. Other servers: run install.sh again if "node -v" shows a version older than 22.23.4, then update.sh as usual. Nothing on your site changes.

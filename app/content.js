@@ -98,8 +98,8 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, importers }) => {
         let r;
         try {
           if (it.type === "image") r = await imp.image.add(imageOf(b, it), it.alt);
-          else if (it.type === "post") r = imp.post.add({ slug, title: it.title, body, tags: it.tags, categories: it.categories, status, published: it.published });
-          else if (it.type === "page") r = await imp.page.add({ section: sec, slug, title: it.title, description: R(it.description), icon: it.icon, kind: it.format === "html" ? "html" : "text", content: body, status });
+          else if (it.type === "post") r = imp.post.add({ slug, title: it.title, body, tags: it.tags, categories: it.categories, status, published: it.published, seoTitle: it.seo_title, seoDesc: it.seo_description, canonical: it.canonical, noindex: it.noindex, featured: it.featured, series: it.series, seriesOrder: it.series_order });   // 0.28.0: optional search and sharing fields, featured and series; a value that does not pass the checks is left out
+          else if (it.type === "page") r = await imp.page.add({ section: sec, slug, title: it.title, description: R(it.description), icon: it.icon, kind: it.format === "html" ? "html" : "text", content: body, status, seoTitle: it.seo_title, seoDesc: it.seo_description, canonical: it.canonical, noindex: it.noindex });
           else if (it.type === "link") r = imp.link.add({ slug, title: it.title, url: R(it.url), description: it.description, category: it.category });
           else if (it.type === "app") r = imp.app.add({ slug, title: it.title, tagline: it.tagline, description: body, icon: R(it.icon), webUrl: R(it.webUrl) });
         } catch (e) { r = { ok: false, error: "Unexpected error: " + String(e.message).slice(0, 120) }; }

@@ -1,14 +1,17 @@
 # syntax=docker/dockerfile:1
-# VibePress container image (Debian 12 "bookworm", Node.js 22, Nginx). Multi-architecture: linux/amd64 and linux/arm64.
-#   docker build -t vibepress:0.27.0 .
-#   docker buildx build --platform linux/amd64,linux/arm64 -t your/vibepress:0.27.0 .
+# VibePress container image (Debian 12 "bookworm", Node.js 22.23.4, Nginx). Multi-architecture: linux/amd64 and linux/arm64.
+#   docker build -t vibepress:0.28.1 .
+#   docker buildx build --platform linux/amd64,linux/arm64 -t your/vibepress:0.28.1 .
+# Node.js is pinned to an exact release, on purpose: 22.23.4 is the first 22.x with the fix for the Brotli decoder bug CVE-2026-111497, and a
+# floating tag cannot be checked. When Node.js ships a newer security release, change NODE_VERSION here (the only place) and rebuild.
 # The image holds the program only. Everything that is yours lives in five volumes (see docker-compose.yml).
-FROM node:22-bookworm-slim AS deps
+ARG NODE_VERSION=22.23.4
+FROM node:${NODE_VERSION}-bookworm-slim AS deps
 WORKDIR /build
 COPY app/package.json app/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
-FROM node:22-bookworm-slim
+FROM node:${NODE_VERSION}-bookworm-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends nginx tini rsync unzip curl ca-certificates openssl procps \
  && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled /etc/nginx/conf.d/* \

@@ -1,6 +1,6 @@
 {
   "name": "vibepress",
-  "version": "0.27.0",
+  "version": "0.28.1",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "VibePress: a self-hosted site with admin, blog, apps, tools, feedback, firewall and more",
@@ -10,7 +10,7 @@
     "setup": "node setup-admin.js"
   },
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

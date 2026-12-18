@@ -76,25 +76,36 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y nginx certbot python3-certbot-nginx curl ca-certificates gnupg openssl rsync tar unzip
 
-# VibePress needs Node.js 20.19 or newer (the one place this is explained is "Node.js version" in README.md).
-node_ok() { if command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=19)?0:1)' 2>/dev/null; then echo 1; else echo 0; fi; }
+# VibePress needs a Node.js release that has the Brotli fix (CVE-2026-111497): 22.23.4 or newer on the 22 line, 24.22.1 or newer on 24, 26.12.1 or newer on 26, or any later line.
+# Node.js 20 and older, 23 and 25 are end of life and will never get the fix. (The one place this is explained is "Node.js version" in README.md.)
+ver_ok() { local a="$1" b="$2" c="$3"
+  if [ "$a" -eq 22 ]; then { [ "$b" -gt 23 ] || { [ "$b" -eq 23 ] && [ "$c" -ge 4 ]; }; } && return 0; return 1; fi
+  if [ "$a" -eq 24 ]; then { [ "$b" -gt 22 ] || { [ "$b" -eq 22 ] && [ "$c" -ge 1 ]; }; } && return 0; return 1; fi
+  if [ "$a" -eq 26 ]; then { [ "$b" -gt 12 ] || { [ "$b" -eq 12 ] && [ "$c" -ge 1 ]; }; } && return 0; return 1; fi
+  [ "$a" -ge 27 ] && return 0
+  return 1
+}
+node_ok() { local v A B C; command -v node >/dev/null 2>&1 || { echo 0; return; }
+  v="$(node -p 'process.versions.node' 2>/dev/null)" || { echo 0; return; }
+  IFS=. read -r A B C <<<"$v"
+  if [[ "$A" =~ ^[0-9]+$ && "$B" =~ ^[0-9]+$ && "$C" =~ ^[0-9]+$ ]] && ver_ok "$A" "$B" "$C"; then echo 1; else echo 0; fi; }
 if [ "$(node_ok)" != 1 ]; then
   say "Installing Node.js"
-  # Ask apt first which Node.js it would install: Debian 12 offers 18, which would pull in hundreds of packages only to be replaced.
+  # Ask apt first which Node.js it would install: if it is already a fixed release there is nothing to add. (Debian's own packages are Node.js 18 or 20, so normally this is skipped.)
   CAND="$(apt-cache policy nodejs 2>/dev/null | awk '/Candidate:/{print $2; exit}')"; CAND="${CAND#*:}"
-  CMAJ="${CAND%%.*}"; CREST="${CAND#*.}"; CMIN="${CREST%%.*}"
-  if [[ "$CMAJ" =~ ^[0-9]+$ && "$CMIN" =~ ^[0-9]+$ ]] && { [ "$CMAJ" -gt 20 ] || { [ "$CMAJ" -eq 20 ] && [ "$CMIN" -ge 19 ]; }; }; then
+  CMAJ="${CAND%%.*}"; CREST="${CAND#*.}"; CMIN="${CREST%%.*}"; CREST="${CREST#*.}"; CPAT="${CREST%%[!0-9]*}"
+  if [[ "$CMAJ" =~ ^[0-9]+$ && "$CMIN" =~ ^[0-9]+$ && "$CPAT" =~ ^[0-9]+$ ]] && ver_ok "$CMAJ" "$CMIN" "$CPAT"; then
     apt-get install -y nodejs npm || true
   fi
   if [ "$(node_ok)" != 1 ]; then
-    say "Ubuntu's own Node.js is older than 20.19, so using Node.js 22 from NodeSource"
+    say "This server's Node.js is missing or older than 22.23.4, so using Node.js 22 from NodeSource"
     # Nothing is piped into a shell: fetch NodeSource's signing key, check it is the expected key, then add a signed apt repository (apt checks every package against it).
     NODESOURCE_KEY_FPR="${NODESOURCE_KEY_FPR:-6F71F525282841EEDAF851B42F59B5F99B1BE0B4}"
     install -d -m 0755 /etc/apt/keyrings
     KEYTMP="$(mktemp)"
-    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o "$KEYTMP" || die "Could not download the NodeSource signing key. Install Node.js 20.19 or newer yourself, then run this installer again."
+    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o "$KEYTMP" || die "Could not download the NodeSource signing key. Install Node.js 22.23.4 or newer yourself, then run this installer again."
     GOT_FPR="$(gpg --show-keys --with-colons "$KEYTMP" 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}')"
-    if [ "$GOT_FPR" != "$NODESOURCE_KEY_FPR" ]; then rm -f "$KEYTMP"; die "The NodeSource signing key did not match the expected fingerprint (got: ${GOT_FPR:-none}). Nothing was installed. Install Node.js 20.19 or newer yourself, then run this installer again."; fi
+    if [ "$GOT_FPR" != "$NODESOURCE_KEY_FPR" ]; then rm -f "$KEYTMP"; die "The NodeSource signing key did not match the expected fingerprint (got: ${GOT_FPR:-none}). Nothing was installed. Install Node.js 22.23.4 or newer yourself, then run this installer again."; fi
     gpg --dearmor < "$KEYTMP" > /etc/apt/keyrings/nodesource.gpg && rm -f "$KEYTMP"
     chmod 0644 /etc/apt/keyrings/nodesource.gpg
     echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" > /etc/apt/sources.list.d/nodesource.list
@@ -103,7 +114,7 @@ if [ "$(node_ok)" != 1 ]; then
   fi
 fi
 command -v npm >/dev/null 2>&1 || apt-get install -y npm
-[ "$(node_ok)" = 1 ] || die "Could not install Node.js 20.19 or newer. Install it yourself, then run this installer again."
+[ "$(node_ok)" = 1 ] || die "Could not install Node.js 22.23.4 or newer. Install it yourself, then run this installer again."
 echo "Using Node.js $(node -v)"
 
 say "Copying VibePress into $DIR"

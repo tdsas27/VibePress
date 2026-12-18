@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Author profiles | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Author profiles</h1>
+<p class="lead">New in 0.28.0. A person can have a public profile with their own name, address, short bio, picture and links. Their posts then say By and the name, and link to an author page.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>My public profile (Admin &gt; My account)</h3>
+<p>Public name, public address name, short bio, a picture from the image library and up to four https links. Nothing is public until the person ticks <strong>Show my profile on the site</strong>.</p></div>
+<div class="card alt"><h3>The author page</h3>
+<p><code>/blog/author/&lt;address name&gt;/</code> lists the posts of that person, with an RSS feed at <code>/blog/author/&lt;address name&gt;/rss.xml</code>. It has Person data for search engines and is in the sitemap once the person has a post.</p></div>
+<div class="card"><h3>The byline</h3>
+<p>A By line on each of their posts, the author in the article data, and an <code>author</code> entry in the public JSON API.</p></div>
+<div class="use"><strong>Use case: a team blog.</strong> Each writer ticks <em>Show my profile</em>; readers can follow the feed of one writer.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open Admin &gt; My account and scroll to <strong>My public profile</strong>.</li>
+<li>Fill in a public name and a public address name, add a bio, picture and links if you like.</li>
+<li>Tick <strong>Show my profile on the site</strong> and press <strong>Save my profile</strong>. Untick it to take the page down.</li>
+</ol>
+
+<h2>3. Privacy rules</h2>
+<ul>
+<li>The sign-in name is <strong>never</strong> public. A public address name cannot be the same as any sign-in name, and a few words (admin, blog, tag, category and similar) are reserved.</li>
+<li>A profile is public only while the person exists and is switched on. Switching a person off or deleting them removes the page and the byline at once; their posts stay.</li>
+<li>An address that is not (or no longer) public sends the visitor to the blog.</li>
+<li>Bios are plain text. Links must start with https://.</li>
+</ul>
+
+<h2>4. Limits</h2>
+<ul>
+<li>Profiles are stored in <code>data/authors.json</code> by user id, which is included in data backups. Restoring onto a site with different user accounts leaves the profiles unmatched.</li>
+<li>A post by a person without a public profile shows no name.</li>
+</ul>
+
+<p class="meta">Files: <code>app/authors.js</code>, changes in <code>users.js</code>, <code>blog.js</code>, <code>site.js</code>, <code>jsonapi.js</code>.</p>
+</main>
+</body>
+</html>

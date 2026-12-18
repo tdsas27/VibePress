@@ -4,7 +4,7 @@
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), express = require("express"), multer = require("multer");
 const { spawn } = require("child_process");
 const { marked } = require("marked"), sanitizeHtml = require("sanitize-html");
-const i18n = require("./i18n"), trn = require("./translations"), imgs = require("./imagevariants"), blocks = require("./blocks"), hist = require("./history"), store = require("./store"), UI = require("./ui"), brand = require("./brand");
+const i18n = require("./i18n"), trn = require("./translations"), imgs = require("./imagevariants"), blocks = require("./blocks"), hist = require("./history"), store = require("./store"), UI = require("./ui"), brand = require("./brand"), pf = require("./postfields"), extrasCfg = require("./postextras");
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf, imagesApi, changed, trash = null }) => {
   const autosave = require("./autosave"), userOf = req => (req.user && req.user.id) || "admin";
@@ -69,7 +69,45 @@ ${inner}
     html = html.replace(/<link\b[^>]*\sdata-vp-alt[^>]*>/gi, "");
     const tags = trn.hreflangTags({ kind: "page", id: p.id, tgroup: p.tgroup, lang: p.lang, url: urlOf(p), title: p.title }, SITE_URL);
     if (tags && /<\/head>/i.test(html)) html = html.replace(/<\/head>/i, m => tags + m);
-    return html;
+    return seoFinish(p, html);
+  };
+  /* 0.28.0: search and sharing fields, breadcrumb data (always) and the visible breadcrumb line (when the owner switched it on) go into the PUBLISHED file only.
+     Every tag put in here carries data-vp-seo, so a rebuild removes the old ones first and the stored page stays exactly as written. */
+  const MARK = t => t.replace(/<(meta|link|script|style|nav)\b/g, "<$1 data-vp-seo");
+  const seoFinish = (p, html) => {
+    const SET = n => new Set(n.split(" "));
+    { const rs = [], noClose = new Set();                            // take out what an earlier build put in (found by the data-vp-seo marker)
+      for (const t of pf.findTags(html, SET("meta link script style nav"))) {
+        if (!/\sdata-vp-seo[\s>=\/]/.test(t.low)) continue;
+        if (t.name === "meta" || t.name === "link") { rs.push({ start: t.start, end: t.end }); continue; }
+        if (noClose.has(t.name)) continue; const e = pf.closeOf(html, t); if (e === -1) noClose.add(t.name); else rs.push({ start: t.start, end: e });
+      }
+      html = pf.cutRanges(html, rs); }
+    const L = i18n.effectiveLang(p.lang), T = i18n.translator(L), s = pf.pick(p, SITE_URL), own = SITE_URL + urlOf(p);
+    const items = [{ name: T("Home"), path: "/", url: SITE_URL + "/" }]; if (secOf(p).dir) items.push({ name: secOf(p).name, path: "/" + secOf(p).dir + "/", url: SITE_URL + "/" + secOf(p).dir + "/" }); items.push({ name: p.title, path: urlOf(p), url: own });
+    let head = pf.ldTag(pf.crumbLd(items));
+    const A = pf.escAttr;                                           // only the fields that were set are written; everything else in the page stays as its author wrote it
+    const dropMeta = [], dropLink = []; let newTitle = null;
+    if (s.seoTitle) { newTitle = "<title>" + esc(s.seoTitle) + " | " + esc(brand.name) + "</title>"; dropMeta.push(/property\s*=\s*["']?og:title["']?/); head += `<meta property="og:title" content="${A(s.seoTitle)}">`; }
+    if (s.seoDesc) { dropMeta.push(/name\s*=\s*["']?description["']?/, /property\s*=\s*["']?og:description["']?/); head += `<meta name="description" content="${A(s.seoDesc)}"><meta property="og:description" content="${A(s.seoDesc)}">`; }
+    if (s.canonical) { dropLink.push(/rel\s*=\s*["']?canonical["']?/); dropMeta.push(/property\s*=\s*["']?og:url["']?/); head += `<link rel="canonical" href="${A(s.canonical)}"><meta property="og:url" content="${A(s.canonical)}">`; }
+    if (s.ogImage) { dropMeta.push(/property\s*=\s*["']?og:image["']?/); head += `<meta property="og:image" content="${A(SITE_URL + s.ogImage)}">`; }
+    if (s.noindex) { dropMeta.push(/name\s*=\s*["']?robots["']?/); head += '<meta name="robots" content="noindex,follow">'; }
+    if (dropMeta.length || dropLink.length || newTitle) {
+      const rs = []; let titleDone = false;
+      for (const t of pf.findTags(html, SET("meta link title"))) {
+        if (t.name === "meta" && dropMeta.some(re => re.test(t.low))) rs.push({ start: t.start, end: t.end });
+        else if (t.name === "link" && dropLink.some(re => re.test(t.low))) rs.push({ start: t.start, end: t.end });
+        else if (t.name === "title" && newTitle && !titleDone) { titleDone = true; const e = pf.closeOf(html, t); if (e !== -1) rs.push({ start: t.start, end: e, put: newTitle }); }
+      }
+      html = pf.cutRanges(html, rs);
+    }
+    if (extrasCfg.read().breadcrumbs) {
+      const m = pf.findTags(html, SET("main"))[0];
+      if (m) { html = html.slice(0, m.end) + MARK(pf.crumbHtml(items, T, esc)) + html.slice(m.end);
+        head += '<style>.crumbs ol{display:flex;flex-wrap:wrap;gap:.2rem .5rem;list-style:none;margin:.2rem 0 1rem;padding:0;font-size:.95rem}.crumbs li+li::before{content:"\\203a";margin-right:.5rem;opacity:.7}.crumbs a{color:inherit}</style>'; }
+    }
+    return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, m => MARK(head) + m) : html;
   };
   const writeFiles = p => {
     const d = dirOf(p); fs.mkdirSync(d, { recursive: true });
@@ -132,8 +170,19 @@ ${inner}
     const others = all().filter(x => x.id !== p.id).slice(0, 300).map(x => `<option value="${esc(x.id)}">${esc(x.title)} [${esc(i18n.effectiveLang(x.lang))}]</option>`).join("");
     return `<details class="meta"><summary>Language: ${esc(i18n.info(cur).native)}${mates.length ? " &#8596; " + mates.map(x => esc(i18n.effectiveLang(x.lang))).join(", ") : ""}</summary><form class="inline" method="post" action="/admin/pages/language">${hidden(req)}<input type="hidden" name="id" value="${esc(p.id)}"><label>Language<select name="lang">${codes.map(c => `<option value="${esc(c)}"${c === cur ? " selected" : ""}>${esc(i18n.info(c).native)} (${esc(c)})</option>`).join("")}</select></label> <label>Translation of<select name="translation_of"><option value="">(leave as it is)</option><option value="-">Not a translation of anything</option>${others}</select></label> <button>Save language</button></form></details>`;
   };
+  const seoRow = (req, p) => {                                       // search and sharing fields for one page (0.28.0)
+    const s = pf.pick(p, SITE_URL), list = store.read("uploads.json", []).filter(u => u && /^[0-9a-f]{16}\.(jpg|png|webp|gif)$/.test(String(u.name))).slice(-300).reverse(), have = new Set(list.map(u => "/uploads/" + u.name));
+    const opts = `<option value="">(none: the site's picture is used)</option>` + (s.ogImage && !have.has(s.ogImage) ? `<option value="${esc(s.ogImage)}" selected>${esc(s.ogImage)}</option>` : "") + list.map(u => `<option value="/uploads/${esc(u.name)}"${"/uploads/" + u.name === s.ogImage ? " selected" : ""}>${esc(u.alt || u.name)}</option>`).join("");
+    return `<details class="meta"><summary>Search and sharing${s.noindex ? " (hidden from search)" : Object.keys(s).length ? " (set)" : ""}</summary><form class="inline" method="post" action="/admin/pages/seo" style="display:grid;gap:.4rem;max-width:40rem">${hidden(req)}<input type="hidden" name="id" value="${esc(p.id)}">
+<label>Search title <input name="seoTitle" maxlength="70" value="${esc(s.seoTitle || "")}" placeholder="Empty: the page title"></label>
+<label>Search description <textarea name="seoDesc" rows="2" maxlength="200">${esc(s.seoDesc || "")}</textarea></label>
+<label>Sharing picture <select name="ogImage">${opts}</select></label>
+<label>Canonical address <input name="canonical" maxlength="300" value="${esc(s.canonical || "")}" placeholder="Empty: this page's own address"></label>
+<label><input type="checkbox" name="noindex" value="1" style="width:auto"${s.noindex ? " checked" : ""}> Ask search engines not to list this page (left out of the sitemap and site search)</label>
+<button>Save search and sharing</button></form></details>`;
+  };
   admin.get("/", (req, res) => res.send(page("Pages", `${h1("Pages")}<p><a class="btn" style="--c:var(--blue)" href="/admin/pages/new">New page</a> <a href="/admin/blocks/">Reusable blocks</a> <a href="/admin/">&larr; Dashboard</a></p>${all().map(p =>
-    `<div class="row"><strong>${esc(p.title)}</strong><span class="meta">${esc(secOf(p).name)} | ${p.kind === "html" ? "HTML" : "Text (Markdown)"} | ${p.status}</span>${p.status === "published" ? `<a href="${esc(urlOf(p))}">View</a>` : ""}${langRow(req, p)}<a href="/admin/pages/edit/${p.id}">Edit</a><a href="/admin/pages/history/${p.id}">History${Array.isArray(p.history) && p.history.length ? " (" + p.history.length + ")" : ""}</a><a href="/admin/pages/delete/${p.id}">Delete</a></div>`).join("") || '<p class="note">No pages yet.</p>'}
+    `<div class="row"><strong>${esc(p.title)}</strong><span class="meta">${esc(secOf(p).name)} | ${p.kind === "html" ? "HTML" : "Text (Markdown)"} | ${p.status}</span>${p.status === "published" ? `<a href="${esc(urlOf(p))}">View</a>` : ""}${langRow(req, p)}${seoRow(req, p)}<a href="/admin/pages/edit/${p.id}">Edit</a><a href="/admin/pages/history/${p.id}">History${Array.isArray(p.history) && p.history.length ? " (" + p.history.length + ")" : ""}</a><a href="/admin/pages/delete/${p.id}">Delete</a></div>`).join("") || '<p class="note">No pages yet.</p>'}
 <form class="inline" method="post" action="/admin/pages/rebuild">${hidden(req)}<button>Rebuild all pages</button></form> <span class="meta">Use this after restoring a data backup.</span>`, { head: UI })));
   admin.get("/new", (req, res) => res.send(editorShell(req, "")));
   admin.get("/edit/:id", (req, res) => { const p = all().find(x => x.id === req.params.id); p ? res.send(editorShell(req, p.id)) : res.redirect("/admin/pages/"); });
@@ -148,6 +197,16 @@ ${inner}
     res.redirect("/admin/pages/");
   });
   admin.post("/rebuild", verifyCsrf, async (req, res) => { all().filter(p => p.status === "published").forEach(writeFiles); await rebuild(); res.redirect("/admin/pages/"); });
+  admin.post("/seo", verifyCsrf, async (req, res) => {
+    const list = all(), old = list.find(x => x.id === String(req.body.id || "")); if (!old) return res.redirect("/admin/pages/");
+    const r = pf.clean(req.body, SITE_URL);
+    if (r.error) return res.status(400).send(page("Search and sharing", `${h1("Search and sharing")}<p class="err">${esc(r.error)}</p><p><a href="/admin/pages/">Back to Pages</a></p>`, { head: UI }));
+    const p = Object.assign({}, old, { updated: new Date().toISOString() }); for (const k of pf.SEO_FIELDS) delete p[k]; Object.assign(p, r.value);
+    const versions = hist.record("page", old.history, old, p, Date.now()); if (versions.length) p.history = versions; else delete p.history;
+    if (p.status === "published") writeFiles(p);
+    store.write(FILE, list.map(x => x === old ? p : x)); await rebuild();
+    res.redirect("/admin/pages/");
+  });
   admin.post("/language", verifyCsrf, async (req, res) => {
     const list = all(), old = list.find(x => x.id === String(req.body.id || "")); if (!old) return res.redirect("/admin/pages/");
     const cfg = i18n.config(), want = i18n.normalize(req.body.lang), keep = i18n.normalize(old.lang), bad = m => res.status(400).send(page("Language", `${h1("Language")}<p class="err">${esc(m)}</p><p><a href="/admin/pages/">Back to Pages</a></p>`, { head: UI }));
@@ -195,6 +254,7 @@ ${inner}
       content: String(b.html || "").slice(0, 2000000), created: old ? old.created : now, updated: now };
     if (old && old.lang) p.lang = old.lang; else if (!old && i18n.config().list.length > 1) p.lang = i18n.defaultLang();   // a new page starts in the site's default language when the site has several
     if (old && old.tgroup) p.tgroup = old.tgroup;
+    if (old) Object.assign(p, pf.pick(old, SITE_URL));                // 0.28.0: the search and sharing fields are not in the visual editor, so a save keeps them
     if (old && old.kind === "text") p.markdown = old.content;        // keep the original Markdown when a text page becomes an HTML page
     else if (old && old.markdown) p.markdown = old.markdown;
     if (!p.title || !p.content.trim()) return jerr(res, 400, "A title and some content are required.");
@@ -226,6 +286,7 @@ ${inner}
     const list = all(), old = list.find(x => x.id === String(req.body.id || "")); if (!old) return res.redirect("/admin/pages/");
     const e = hist.find("page", old.history, req.body.vid); if (!e) return res.redirect("/admin/pages/history/" + old.id + "?gone=1");
     const f = hist.fieldsOf("page", e), p = Object.assign({}, old, { title: f.title, content: f.content, kind: f.kind === "text" ? "text" : "html", updated: new Date().toISOString() });   // address, section, status and wrap stay
+    const ex = hist.extrasOf("page", e); if (ex) { for (const k of pf.SEO_FIELDS) delete p[k]; Object.assign(p, ex); }   // a version saved since 0.28.0 also brings back its search and sharing details
     const versions = hist.record("page", old.history, old, p, Date.now()); if (versions.length) p.history = versions; else delete p.history;
     if (p.status === "published") writeFiles(p);
     store.write(FILE, list.map(x => x === old ? p : x)); await rebuild();
@@ -261,6 +322,7 @@ ${inner}
       const now = new Date().toISOString(), list = all();
       if (!secs()[it.section]) return { ok: false, error: "That section does not exist." };
       const rec = { id: crypto.randomBytes(5).toString("hex"), section: it.section, title: clip(it.title, 100), slug: String(it.slug), description: clip(it.description, 200), icon: clip(it.icon, 8), kind: it.kind === "text" ? "text" : "html", wrap: true, status: it.status === "published" ? "published" : "draft", content: String(it.content || "").slice(0, 2000000), created: now, updated: now };
+      Object.assign(rec, pf.pick({ seoTitle: it.seoTitle, seoDesc: it.seoDesc, ogImage: it.ogImage, canonical: it.canonical, noindex: it.noindex }, SITE_URL));   // invalid values are left out
       if (!rec.title || !rec.content.trim()) return { ok: false, error: "A title and some content are required." };
       if (!/^[a-z0-9-]{1,60}$/.test(rec.slug)) return { ok: false, error: "That is not a usable address name." };
       if (rec.section === "root" && RESERVED.includes(rec.slug)) return { ok: false, error: "That top-level name is reserved by the site." };

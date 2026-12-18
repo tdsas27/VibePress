@@ -77,7 +77,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, SITE_URL, publish }) => {
 
     // 1. pages made in Admin > Pages
     for (const p of store.read("pages.json", [])) {
-      if (!p || p.status !== "published" || !p.title) continue; await breathe();
+      if (!p || p.status !== "published" || !p.title || p.noindex === true) continue; await breathe();
       const dir = p.section === "root" ? "" : (secList().some(x => x.slug === p.section) ? p.section : undefined); if (dir === undefined || !/^[a-z0-9-]+$/.test(String(p.slug))) continue;
       const u = "/" + (dir ? dir + "/" : "") + p.slug + "/";
       add({ u, l: p.lang, t: p.title, k: "page", d: p.description, x: p.kind === "html" ? plain(blocks.html(p.content)) : mdText(p.content) });
@@ -86,7 +86,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, SITE_URL, publish }) => {
     try {                                                            // posts come from the shared index; text of an unchanged post is reused
       for (const e of postsIdx.entries().filter(e => /^[a-z0-9-]+\.json$/.test(e.name)).sort((a, b) => a.name < b.name ? -1 : 1)) {
         await breathe(); const p = e.rec;
-        if (e.state !== "published" || !/^[a-z0-9-]+$/.test(String(p.slug)) || !p.title) continue;   // drafts and scheduled posts that are not due yet stay out
+        if (e.state !== "published" || !/^[a-z0-9-]+$/.test(String(p.slug)) || !p.title || p.noindex === true) continue;   // 0.28.0: a post marked "hidden from search engines" is not in site search either   // drafts and scheduled posts that are not due yet stay out
         const t = postindex.memo(p, "searchtext", () => { const body = mdText(p.body); return { d: body.slice(0, 180), x: ((p.tags || []).join(" ") + " " + body).slice(0, L.htmlChars + 400) }; });
         const cx = require("./categories").forPost(p).map(c => c.title).join(" ");        // a post can be found by the name of its category
         add({ u: "/blog/" + p.slug, l: p.lang, t: p.title, k: "post", d: t.d, x: cx ? cx + " " + t.x : t.x });

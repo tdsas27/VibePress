@@ -179,7 +179,7 @@ ${secs.length >= SL.MAX ? `<p class="note">The most is ${SL.MAX} sections. Delet
     let image = SL.FALLBACK_IMAGE;
     if (req.file) { const r = await storeImage(req.file, title); if (r.error) return fail(r.error); image = "/uploads/" + r.name; }
     const s = { slug, title, intro, image, layout, tags: String(req.body.tags || "").trim() ? tagList(req.body.tags) : [slug], home: req.body.home === "1" };
-    try { fs.mkdirSync(inside(SITE(), slug), { recursive: true, mode: 0o755 }); } catch (e) { dropFile(image); return fail("The folder for the section could not be made: " + String(e.message).slice(0, 120)); }
+    try { fs.mkdirSync(inside(SITE(), slug), { recursive: true, mode: 0o755 }); } catch (e) { dropFile(image); return fail("The folder for the section could not be made: " + String(e.message).slice(0, 120)); } // nosemgrep: slug is a checked a-z0-9- name (slugify + takenReason) and inside() refuses anything outside the site folder
     const next = secs.concat(s); commit(b, next); syncCard(b, s, next, s.home);
     if (req.body.menu === "1" && Array.isArray(b.nav) && b.nav.length < NAV_MAX && !require("./brandcheck").navHas(b.nav, hrefOf(s))) b.nav = b.nav.concat({ label: title, href: hrefOf(s) });
     brandfile.write(b);

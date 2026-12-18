@@ -28,18 +28,18 @@ const VER = rd("VERSION").trim(), cmp = (a, b) => { const x = a.split(".").map(N
 
   console.log("\n-- Node.js versions: one place, and they agree --");
   const pkg = JSON.parse(rd("app/package.json")), lock = JSON.parse(rd("app/package-lock.json")), inst = rd("install.sh");
-  const need = (/Required: Node\.js (\d+\.\d+) or newer/.exec(rm) || [])[1], rec = (/Recommended: Node\.js (\d+\.\d+) or newer/.exec(rm) || [])[1];
-  ok("README states the required and the recommended version in one section", need === "20.19" && rec === "22.13" && /### Node\.js version/.test(rm), need + " " + rec);
-  ok("package.json and the lock file ask for exactly the version README says", pkg.engines.node === ">=" + need + ".0" && lock.packages[""].engines.node === ">=" + need + ".0", pkg.engines.node);
-  ok("install.sh enforces the same minimum, in one helper, and says so in its messages", /a>20\|\|\(a===20&&b>=19\)/.test(inst) && !/node_major/.test(inst) && /20\.19/.test(inst) && !/Node\.js 20 or newer/.test(inst));
+  const need = (/Required: Node\.js (\d+\.\d+\.\d+) or newer/.exec(rm) || [])[1], rec = (/Server plugins need Node\.js (\d+\.\d+) or newer/.exec(rm) || [])[1], ENGINES = ">=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1";
+  ok("README states the required and the recommended version in one section", need === "22.23.4" && rec === "22.13" && /### Node\.js version/.test(rm), need + " " + rec);
+  ok("package.json and the lock file ask for exactly the version README says", pkg.engines.node === ENGINES && lock.packages[""].engines.node === ENGINES, pkg.engines.node);
+  ok("install.sh enforces the same minimum, in one helper, and says so in its messages", /ver_ok\(\)/.test(inst) && /node_ok\(\)/.test(inst) && !/node_major/.test(inst) && /22\.23\.4/.test(inst) && !/20\.19/.test(inst));
   const code22 = walk(APP).filter(f => /\.js$/.test(f)).map(f => fs.readFileSync(f, "utf8")).join("\n");
   ok("the server-plugin messages in the code say the same recommended version (22.13) and no other", /22\.13/.test(code22) && !/Node (18|19|21|23)\b/.test(code22) && [...code22.matchAll(/Node (?:\.js )?(\d+\.\d+) or newer/g)].every(m => m[1] === rec), [...code22.matchAll(/Node (?:\.js )?(\d+\.\d+) or newer/g)].map(m => m[1]).join(","));
-  const docs = walk(ROOT).filter(f => /\.(md|html|txt)$/.test(f) && !/CHANGELOG|continuation-notes|SECURITY-REPORT|THIRD-PARTY|[\\/]README\.md$/.test(f) && !f.includes(path.sep + "tests" + path.sep));
+  const docs = walk(ROOT).filter(f => /\.(md|html|txt)$/.test(f) && !/CHANGELOG|continuation-notes|SECURITY-REPORT|SECURITY-REVIEW|THIRD-PARTY|[\\/]README\.md$/.test(f) && !f.includes(path.sep + "tests" + path.sep));
   const other = docs.flatMap(f => [...fs.readFileSync(f, "utf8").matchAll(/Node(?:\.js)? (\d+(?:\.\d+)?)(?: or newer| or later)?/g)].map(m => [path.relative(ROOT, f), m[0]]));
   ok("no other document gives a different minimum: they either repeat 22.13 or point to the README", other.every(([, t]) => /22(\.13)?/.test(t) || /20\.20/.test(t) || /24/.test(t)), JSON.stringify(other.filter(([, t]) => !/22|20\.20|24/.test(t))));
   ok("the documents that mention the server-plugin requirement point to the README section", /Node\.js version\*? in `README\.md`/.test(rd("docs/PLUGINS.md")) && /Node\.js version\* in the main `README\.md`/.test(rd("plugin-kit/examples/crypto-downloads/README.md")));
-  const high = Object.entries(lock.packages).filter(([k, v]) => k && !v.dev && v.engines && /^[>^=\s]*(\d+)\.(\d+)/.test(v.engines.node || "")).map(([k, v]) => [k, (v.engines.node.match(/(\d+)\.(\d+)/) || []).slice(1).map(Number)]).filter(([, [a, b]]) => a > 20 || (a === 20 && b > 19)), known = ["node_modules/sanitize-html"];
-  ok("no library in the lock file asks for more than " + need + ", except the one reviewed case (sanitize-html declares 22.12 but was run on Node 20.20: see CHANGELOG 0.7.7)", high.every(([k]) => known.includes(k)), JSON.stringify(high));
+  const high = Object.entries(lock.packages).filter(([k, v]) => k && !v.dev && v.engines && /^[>^=\s]*(\d+)\.(\d+)/.test(v.engines.node || "")).map(([k, v]) => [k, (v.engines.node.match(/(\d+)\.(\d+)/) || []).slice(1).map(Number)]).filter(([, [a, b]]) => a > 22 || (a === 22 && b > 23)), known = ["node_modules/sanitize-html"];
+  ok("no library in the lock file asks for more than " + need + ", except the one reviewed case (sanitize-html declares 22.12 but this release needs 22.23.4: see CHANGELOG 0.7.7)", high.every(([k]) => known.includes(k)), JSON.stringify(high));
   ok("the CHANGELOG entry for this release explains the Node.js decision", new RegExp("## " + VER.replace(/\./g, "\\.") + "[\\s\\S]*?Node\\.js[\\s\\S]*?## ").test(log));
   const code = T.done(); process.exit(code);
 })();

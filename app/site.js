@@ -1,7 +1,7 @@
 /* Site settings in the admin: footer builder (social links, legal links), SEO settings, sitemap.xml + robots.txt, default policy pages. */
 const fs = require("fs"), path = require("path"), express = require("express");
 const brand = require("./brand"), brandfile = require("./brandfile"), store = require("./store"), UI = require("./ui"), policies = require("./policies"), searchcfg = require("./searchconfig"), postindex = require("./postindex");
-const trn = require("./translations");
+const trn = require("./translations"), pf = require("./postfields"), authors = require("./authors");
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf, pagesApi, SITE_URL, linkcheck }) => {
   const SITE = process.env.SITE_DIR || "/var/www/vibepress/site";
@@ -52,14 +52,17 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, pagesApi, SITE_URL, linkc
   let seoLiveFp = null;                                           // the public post list the sitemap was last written from
   const writeSeo = () => {                                        // sitemap.xml and robots.txt
     const s = seo(), seen = new Set(), urls = [];
-    const add = (p, t) => { if (!seen.has(p)) { seen.add(p); urls.push([SITE_URL + p, t]); } };
+    const pageRecs = store.read("pages.json", []).filter(p => p && p.status === "published");
+    const skip = new Set(pageRecs.filter(p => { const s = pf.pick(p, SITE_URL), own = "/" + (p.section === "root" ? "" : p.section + "/") + p.slug + "/"; return s.noindex || (s.canonical && s.canonical !== SITE_URL + own); }).map(p => "/" + (p.section === "root" ? "" : p.section + "/") + p.slug + "/"));   // 0.28.0: a page hidden from search, or whose canonical address is another page, is left out
+    const add = (p, t) => { if (!seen.has(p) && !skip.has(p)) { seen.add(p); urls.push([SITE_URL + p, t]); } };
     const SECS = brand.sections().map(x => x.slug);                 // Games, 3D Things, Tools and any section the owner added
     ["/"].concat(SECS.map(x => "/" + x + "/"), ["/apps/", "/blog/", "/links/", "/support/", "/feedback/"]).forEach(p => add(p));
     SECS.forEach(sec => ((readJson(path.join(SITE, sec, "projects.json")) || {}).items || []).forEach(i => add(i.href, i.updated)));
     try {                                                         // the shared post index (postindex.js): published posts, and scheduled ones whose time has passed
       const pidx = postindex.forDir(postindex.postsDir()); seoLiveFp = pidx.liveFingerprint();
-      pidx.live().forEach(p => { const w = postindex.when(p); add("/blog/" + p.slug, w && w > String(p.updated || "") ? w : p.updated); });   // lastmod is never earlier than the publish time
+      pidx.live().filter(p => { const s = pf.pick(p, SITE_URL); return !s.noindex && (!s.canonical || s.canonical === SITE_URL + "/blog/" + p.slug); }).forEach(p => { const w = postindex.when(p); add("/blog/" + p.slug, w && w > String(p.updated || "") ? w : p.updated); });   // lastmod is never earlier than the publish time
       require("./categories").list().forEach(c => { const n = pidx.cat(c.slug); if (n.length) add("/blog/category/" + c.slug, postindex.when(n[0])); });   // a category page is listed once it has a live post
+      authors.allPublic().forEach(a => { const n = pidx.live().filter(p => p.author === a.id && !pf.pick(p, SITE_URL).noindex); if (n.length) add("/blog/author/" + a.handle, postindex.when(n[0])); });   // an author page is listed once it has a live post
     } catch {}
     store.read("apps.json").forEach(a => add("/apps/" + a.slug, a.releases && a.releases[0] && a.releases[0].date));
     store.read("pages.json").filter(p => p.status === "published" && p.section === "root").forEach(p => add("/" + p.slug + "/", p.updated));

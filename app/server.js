@@ -189,7 +189,7 @@ const languages = require("./languages")({ page, h1, esc, hidden, verifyCsrf,   
 r.use("/languages", requireAuth, languages.admin);
 const categories = require("./categories")({ page, h1, esc, hidden, verifyCsrf, counts: slug => require("./postindex").forDir(require("./postindex").postsDir()).cat(slug).length, changed: async () => { site.writeSeo(); search.rebuild(true).catch(() => {}); jsonapi.soon(); } });   // blog categories: Admin > Categories
 r.use("/categories", requireAuth, categories.admin);
-const layout = require("./layout")({ page, h1, esc, hidden, verifyCsrf });
+const layout = require("./layout")({ page, h1, esc, hidden, verifyCsrf, onExtras: () => pages.rebuildAll() });
 r.use("/layout", requireAuth, layout.admin);
 r.use("/home", requireAuth, homepage.admin);
 const settings = require("./settings")({ page, h1, esc, hidden, verifyCsrf, A, SITE_URL });

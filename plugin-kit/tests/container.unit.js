@@ -13,10 +13,12 @@ const sh = (cmd, args, o) => spawnSync(cmd, args, Object.assign({ encoding: "utf
 
   console.log("\n-- Dockerfile --");
   const d = rd("Dockerfile");
-  ok("Debian 12 base, Node 22, two stages, dependencies from the lock file", /FROM node:22-bookworm-slim AS deps/.test(d) && /npm ci --omit=dev/.test(d));
+  ok("Debian 12 base, Node 22, two stages, dependencies from the lock file", /FROM node:\$\{NODE_VERSION\}-bookworm-slim AS deps/.test(d) && /^ARG NODE_VERSION=22\./m.test(d) && /npm ci --omit=dev/.test(d));
   ok("the app runs as an unprivileged user in the adm group (to read the Nginx log)", /useradd[^\n]*--uid 10001[^\n]*--groups adm/.test(d));
   ok("five volumes", ["app/data", "site", "state", "backups", "/var/log/nginx"].every(v => d.includes(v)));
   ok("the root-owned redirect checker is installed", /apply-redirects\.sh[^\n]*vibepress-apply-redirects/.test(d));
+  { const readme = rd("README.md"), pin = (/^ARG NODE_VERSION=(\d+\.\d+\.\d+)$/m.exec(d) || [])[1], froms = d.split("\n").filter(l => /^FROM /.test(l));
+    ok("the Dockerfile pins one exact Node.js release (ARG NODE_VERSION) that every stage uses, and it is the release README names (0.28.1)", !!pin && froms.length >= 2 && froms.every(l => l.startsWith("FROM node:${NODE_VERSION}-")) && !/FROM node:\d+-/.test(d) && new RegExp("Required: Node\\.js " + pin.replace(/\./g, "\\.") + " or newer").test(readme), pin); }
   ok("healthcheck and tini as the first process", /HEALTHCHECK/.test(d) && /ENTRYPOINT \["\/usr\/bin\/tini"/.test(d) && /VP_CONTAINER=1/.test(d));
   const c = rd("docker-compose.yml");
   ok("compose publishes only on 127.0.0.1 unless told otherwise", /\$\{VP_BIND:-127\.0\.0\.1\}/.test(c));
@@ -31,10 +33,11 @@ const sh = (cmd, args, o) => spawnSync(cmd, args, Object.assign({ encoding: "utf
   ok("install.sh makes a service user instead of refusing root and refuses to run inside a container", /useradd --system --user-group/.test(i) && /needs systemd/.test(i));
   ok("install.sh installs curl before it needs it", i.indexOf("install -y curl") > -1 && i.indexOf("install -y curl") < i.indexOf("ifconfig.me"));
   ok("install.sh asks apt for the Node candidate before installing nodejs", /apt-cache policy nodejs/.test(i) && i.indexOf("apt-cache policy nodejs") < i.indexOf("apt-get install -y nodejs npm || true"));
-  // the Node candidate test, run on its own with sample apt answers
-  const probe = v => { const code = `CAND="${v}"; CAND="\${CAND#*:}"; CMAJ="\${CAND%%.*}"; CREST="\${CAND#*.}"; CMIN="\${CREST%%.*}"; if [[ "$CMAJ" =~ ^[0-9]+$ && "$CMIN" =~ ^[0-9]+$ ]] && { [ "$CMAJ" -gt 20 ] || { [ "$CMAJ" -eq 20 ] && [ "$CMIN" -ge 19 ]; }; }; then echo yes; else echo no; fi`; return sh("bash", ["-c", code]).stdout.trim(); };
-  ok("Node candidate rule: 18.19.0 no, 20.18.1 no, 20.19.2 yes, 22.12.0 yes, epoch and Debian suffix handled, empty no",
-    probe("18.19.0+dfsg-6") === "no" && probe("20.18.1") === "no" && probe("20.19.2+dfsg-1") === "yes" && probe("22.12.0") === "yes" && probe("2:20.19.0-1nodesource1") === "yes" && probe("") === "no");
+  // the Node candidate test, run on its own with sample apt answers (the real ver_ok function is taken out of install.sh)
+  const verOk = (/^ver_ok\(\) \{[\s\S]*?\n\}/m.exec(i) || [""])[0];
+  const probe = v => { const code = `${verOk}\nCAND="${v}"; CAND="\${CAND#*:}"; CMAJ="\${CAND%%.*}"; CREST="\${CAND#*.}"; CMIN="\${CREST%%.*}"; CREST="\${CREST#*.}"; CPAT="\${CREST%%[!0-9]*}"; if [[ "$CMAJ" =~ ^[0-9]+$ && "$CMIN" =~ ^[0-9]+$ && "$CPAT" =~ ^[0-9]+$ ]] && ver_ok "$CMAJ" "$CMIN" "$CPAT"; then echo yes; else echo no; fi`; return sh("bash", ["-c", code]).stdout.trim(); };
+  ok("Node candidate rule: 18.19.0, 20.19.2, 20.20.0, 22.12.0, 22.23.3, 23.9.0, 24.22.0, 25.1.0, 26.12.0 no; 22.23.4, 22.24.0, 24.22.1, 26.12.1, 27.0.0 yes; epoch and Debian suffix handled, empty no",
+    ["18.19.0+dfsg-6", "20.19.2+dfsg-1", "20.20.0", "22.12.0", "22.23.3", "23.9.0", "24.22.0", "25.1.0", "26.12.0", ""].every(v => probe(v) === "no") && ["22.23.4", "22.24.0", "24.22.1", "26.12.1", "27.0.0", "2:22.23.5-1nodesource1"].every(v => probe(v) === "yes"));
 
   console.log("\n-- updater page in a container --");
   process.env.VP_CONTAINER = "1";

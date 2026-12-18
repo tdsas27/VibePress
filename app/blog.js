@@ -5,6 +5,7 @@ const fs = require("fs"), path = require("path");
 const express = require("express"), { inside } = require("./safepath");
 const { marked } = require("marked");
 const sanitizeHtml = require("sanitize-html");
+const pf = require("./postfields"), extrasCfg = require("./postextras"), authors = require("./authors"), store = require("./store");
 const roles = require("./roles"), blocks = require("./blocks"), imgs = require("./imagevariants"), cats = require("./categories"), registry = require("./plugins/registry"), hist = require("./history"), postindex = require("./postindex"), { slugify, paginate } = postindex, sched = require("./schedule"), preview = require("./previewlink");
 const RSS_ITEMS = 20;                                             // the RSS feed always carries the newest 20 posts
 
@@ -37,7 +38,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld, onPostChange, postEnt
   const catLinks = p => cats.forPost(p).map(c => `<a class="tag cat" href="/blog/category/${esc(c.slug)}">${esc(c.title)}</a>`).join("");   // categories the owner defined (Admin > Categories), shown before the tags
   const tagLinks = p => (p.tags || []).map(t => `<a class="tag" href="/blog/tag/${esc(slugify(t))}">${esc(t)}</a>`).join("");
 
-  const CSS = '<style>.post{max-width:42rem}.post h2,.post h3{margin-top:2rem}.post img{max-width:100%;height:auto;border-radius:1rem}.post pre{overflow-x:auto;background:var(--card);padding:1rem;border-radius:1rem}.post code{background:var(--card);padding:.1rem .35rem;border-radius:.4rem}.meta{color:var(--muted);font-size:.95rem}.tag.cat{border-color:var(--purple);font-weight:700}.tag{display:inline-block;margin:.2rem .3rem 0 0;padding:.1rem .7rem;border-radius:2rem;border:2px solid var(--line);color:var(--ink);text-decoration:none;font-size:.9rem}.row{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;padding:.8rem 0;border-bottom:1px solid var(--line)}.row form{display:inline;max-width:none}.badge{padding:.1rem .6rem;border-radius:2rem;font-size:.85rem;font-weight:700;color:var(--onaccent)}textarea,select{font:inherit;padding:.65rem .8rem;border-radius:.8rem;border:2px solid var(--line);background:var(--card);color:var(--ink)}textarea{font-family:ui-monospace,Consolas,monospace;font-size:1rem}form.wide{max-width:none}.danger{background:var(--red)!important}.pager{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 1rem;margin:2rem 0}.pager a,.pager .off{padding:.4rem 1rem;border-radius:2rem;border:2px solid var(--line);text-decoration:none;color:var(--ink)}.pager .off{opacity:.45}fieldset.sched{display:grid;gap:.7rem;border:2px solid var(--line);border-radius:1rem;padding:.8rem 1rem}fieldset.sched[hidden]{display:none}</style>';
+  const CSS = '<style>.post{max-width:42rem}.post h2,.post h3{margin-top:2rem}.post img{max-width:100%;height:auto;border-radius:1rem}.post pre{overflow-x:auto;background:var(--card);padding:1rem;border-radius:1rem}.post code{background:var(--card);padding:.1rem .35rem;border-radius:.4rem}.meta{color:var(--muted);font-size:.95rem}.tag.cat{border-color:var(--purple);font-weight:700}.tag{display:inline-block;margin:.2rem .3rem 0 0;padding:.1rem .7rem;border-radius:2rem;border:2px solid var(--line);color:var(--ink);text-decoration:none;font-size:.9rem}.row{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;padding:.8rem 0;border-bottom:1px solid var(--line)}.row form{display:inline;max-width:none}.badge{padding:.1rem .6rem;border-radius:2rem;font-size:.85rem;font-weight:700;color:var(--onaccent)}textarea,select{font:inherit;padding:.65rem .8rem;border-radius:.8rem;border:2px solid var(--line);background:var(--card);color:var(--ink)}textarea{font-family:ui-monospace,Consolas,monospace;font-size:1rem}form.wide{max-width:none}.danger{background:var(--red)!important}.pager{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 1rem;margin:2rem 0}.pager a,.pager .off{padding:.4rem 1rem;border-radius:2rem;border:2px solid var(--line);text-decoration:none;color:var(--ink)}.pager .off{opacity:.45}fieldset.sched{display:grid;gap:.7rem;border:2px solid var(--line);border-radius:1rem;padding:.8rem 1rem}fieldset.sched[hidden]{display:none}.crumbs ol{display:flex;flex-wrap:wrap;gap:.2rem .5rem;list-style:none;margin:.2rem 0 1rem;padding:0;font-size:.95rem}.crumbs li+li::before{content:"\\203a";margin-right:.5rem;color:var(--muted)}.crumbs a{color:var(--ink)}.toc,.series,.related{border:2px solid var(--line);border-radius:1rem;padding:.7rem 1rem;margin:1rem 0}.toc ol,.series ol{margin:.4rem 0 .2rem;padding-left:1.3rem}.toc .l3{margin-left:1rem;list-style:circle}.series [aria-current]{font-weight:700}.related h2{margin:.2rem 0;font-size:1.2rem}.related ul{margin:.3rem 0;padding-left:1.2rem}.prevnext{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 1rem;margin:1.5rem 0}.prevnext a{flex:1 1 14rem;max-width:100%;overflow-wrap:anywhere;padding:.5rem .9rem;border:2px solid var(--line);border-radius:1rem;text-decoration:none;color:var(--ink)}.prevnext a[rel=next]{text-align:right}.avatar{float:right;width:96px;height:96px;border-radius:50%;object-fit:cover;margin:0 0 .5rem 1rem}.post h2[id],.post h3[id]{scroll-margin-top:5rem}.seo-prev{display:grid;gap:.6rem}.seo-prev .sp{border:1px solid var(--line);border-radius:.8rem;padding:.6rem .9rem;background:var(--card);overflow-wrap:anywhere}.seo-prev .sp b{display:block;font-weight:600;font-size:1.05rem}.seo-prev .sp .u{color:var(--muted);font-size:.85rem}.seo-prev .sc img{max-width:100%;border-radius:.6rem}.count{font-weight:400;font-size:.85rem;color:var(--muted)}.count.over{color:var(--red)}</style>';
 
   /* ---------- public ---------- */
   const pub = express.Router();
@@ -66,10 +67,14 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld, onPostChange, postEnt
   const pager = (base, pg) => pg.pages < 2 ? "" : `<nav class="pager" aria-label="Pages of posts">${pg.page > 1 ? `<a rel="prev" href="${esc(pageUrl(base, pg.page - 1))}">&larr; Newer posts</a>` : '<span class="off" aria-disabled="true">&larr; Newer posts</span>'}<span class="meta">Page ${pg.page} of ${pg.pages}</span>${pg.page < pg.pages ? `<a rel="next" href="${esc(pageUrl(base, pg.page + 1))}">Older posts &rarr;</a>` : '<span class="off" aria-disabled="true">Older posts &rarr;</span>'}</nav>`;
   const notFoundPage = (res, base) => res.status(404).send(page("Not found", `<p>That page of posts was not found. <a href="${esc(base)}">Back to the first page</a></p>`));
 
+  /* 0.28.0 breadcrumbs: "Home > ..." for the visible line (a switch in Admin > Layout) and the BreadcrumbList data for search engines (always). The words follow the language of the page. */
+  const trail = (items, lang) => { const T = i18n.translator(lang || i18n.defaultLang()); return [{ name: T("Home"), path: "/" }].concat(items.map(i => ({ name: /^Tag: /.test(i.name) ? i.name : i.path === "/blog/" ? T(i.name) : i.name, path: i.path }))).map(i => Object.assign(i, { url: SITE_BASE + i.path })); };
+  const crumbsFor = (items, lang) => extrasCfg.read().breadcrumbs ? pf.crumbHtml(trail(items, lang), i18n.translator(lang || i18n.defaultLang()), esc) : "";
+  const trailLd = (items, lang) => ld(pf.crumbLd(trail(items, lang)));
   // base = address of page 1 (no query); pg = result of paginate(); extra = head tags for page 1 only (description)
   const langAttr = (p, pageLang) => { const l = i18n.effectiveLang(p.lang); return l !== pageLang ? ` lang="${esc(l)}" dir="${i18n.dirOf(l)}"` : ""; };   // a post in another language than the list says so (screen readers, hyphenation)
-  const listPage = (title, intro, pg, base, extra = "", alt = "", lang = "") => page(pg.page > 1 ? title + " (page " + pg.page + ")" : title, `<img class="sec-img" src="/shared/img/blog.webp" alt="" width="140" height="140">${h1(esc(title))}<p class="meta">${intro}</p>${pg.items.length ? pg.items.map(p =>
-    `<article class="card" data-nolang style="--c:var(--purple);margin:1.2rem 0"${langAttr(p, lang || i18n.defaultLang())}><h2><a href="/blog/${esc(p.slug)}" style="color:inherit;text-decoration:none">${esc(p.title)}</a></h2><p class="meta">${dateOf(p)}</p><p>${esc(excerpt(p))}</p><div>${catLinks(p)}${tagLinks(p)}</div></article>`).join("") : '<p class="note">No posts yet. Check back soon.</p>'}${pager(base, pg)}`,
+  const listPage = (title, intro, pg, base, extra = "", alt = "", lang = "", pins = null, crumbs = "") => page(pg.page > 1 ? title + " (page " + pg.page + ")" : title, `${crumbs}<img class="sec-img" src="/shared/img/blog.webp" alt="" width="140" height="140">${h1(esc(title))}<p class="meta">${intro}</p>${pg.items.length ? pg.items.map(p =>
+    `<article class="card" data-nolang style="--c:var(--purple);margin:1.2rem 0"${langAttr(p, lang || i18n.defaultLang())}><h2><a href="/blog/${esc(p.slug)}" style="color:inherit;text-decoration:none">${esc(p.title)}</a></h2><p class="meta">${pins && pg.page === 1 && pins.has(p.slug) ? `<strong>${esc(i18n.translator(lang || i18n.defaultLang())("Featured"))}</strong> &middot; ` : ""}${dateOf(p)}</p><p>${esc(excerpt(p))}</p><div>${catLinks(p)}${tagLinks(p)}</div></article>`).join("") : '<p class="note">No posts yet. Check back soon.</p>'}${pager(base, pg)}`,
     { index: true, lang: lang || i18n.defaultLang(), head: CSS + (alt || '<link rel="alternate" type="application/rss+xml" title="' + esc(brand.name) + ' Blog" href="/blog/rss.xml">') + (pg.page > 1 ? '<link rel="canonical" href="' + esc(SITE + pageUrl(base, pg.page)) + '">' : extra) });
 
   const langBar = (cur, base) => {                                  // "All languages | English | Español" above the list, only when the site has several languages
@@ -78,19 +83,20 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld, onPostChange, postEnt
   };
   pub.get("/", (req, res) => {
     const want = i18n.normalize(req.query.lang), cfg = i18n.config(), only = want && cfg.list.some(l => l.code === want) ? want : "";
-    const list = only ? live().filter(p => i18n.effectiveLang(p.lang) === only) : live(), base = only ? "/blog/?lang=" + only : "/blog/";
+    const list0 = only ? live().filter(p => i18n.effectiveLang(p.lang) === only) : live(), base = only ? "/blog/?lang=" + only : "/blog/";
+    const list = pf.pinFirst(list0), pins = new Set(pf.pinned(list0).map(p => p.slug));   // 0.28.0: featured posts (at most 3) lead page 1 and are not repeated on later pages
     const pg = paginate(list, req.query.page, PAGE_SIZE); if (pg.outOfRange) return notFoundPage(res, base);
     const bar = cats.list().filter(c => idx.cat(c.slug).length).map(c => `<a class="tag cat" href="/blog/category/${esc(c.slug)}">${esc(c.title)}</a>`).join("");   // categories that have a post
     res.send(listPage("Blog", "News, how-tos and behind the scenes. <a href=\"/blog/rss.xml\">RSS feed</a>" + (bar ? "<br>" + bar : ""), pg, base,
-      only ? '<meta name="robots" content="noindex,follow">' : '<meta name="description" content="News, how-tos and behind the scenes from ' + esc(brand.name) + '.">', "", only).replace("<p class=\"meta\">News,", langBar(only, "/blog/") + "<p class=\"meta\">News,"));
+      only ? '<meta name="robots" content="noindex,follow">' : '<meta name="description" content="News, how-tos and behind the scenes from ' + esc(brand.name) + '.">', "", only, pins).replace("<p class=\"meta\">News,", langBar(only, "/blog/") + "<p class=\"meta\">News,"));
   });
   const UPLOADS = process.env.UPLOAD_DIR || "/var/www/vibepress/site/uploads";
   const thumbOf = src => { const m = /^\/uploads\/([0-9a-f]{16})\.\w+$/.exec(src); return m && fs.existsSync(path.join(UPLOADS, m[1] + "-t.webp")) ? "/uploads/" + m[1] + "-t.webp" : src; };
   const unesc = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
   pub.get("/recent.json", (req, res) => {                          // used by the home page and section pages to show latest posts
     const want = String(req.query.tags || "").split(",").map(slugify).filter(Boolean), wantC = String(req.query.categories || "").split(",").map(slugify).filter(Boolean), limit = Math.min(3, Math.max(1, parseInt(req.query.limit, 10) || 3));
-    const out = [];
-    for (const p of live()) {                                       // newest first, stops as soon as there are enough
+    const out = [], src = extrasCfg.read().homeFeatured ? pf.pinFirst(live()) : live();
+    for (const p of src) {                                          // newest first (featured posts first when the owner chose so), stops as soon as there are enough
       if ((want.length || wantC.length) && !(p.tags || []).some(t => want.includes(slugify(t))) && !(p.categories || []).some(c => wantC.includes(slugify(c)))) continue;   // a tag OR a category of the section matches
       const r = postindex.memo(p, "recent", () => {                 // costly part (render, strip, first picture) is done once per post version
         const html = render(p.body), img = /<img[^>]+src="([^"]+)"/.exec(html), full = unesc(sanitizeHtml(html, { allowedTags: [] })).replace(/\s+/g, " ").trim();
@@ -113,7 +119,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld, onPostChange, postEnt
   pub.get("/tag/:tag", (req, res) => {
     const t = slugify(req.params.tag), base = "/blog/tag/" + t, pg = paginate(idx.tag(t), req.query.page, PAGE_SIZE);
     if (pg.outOfRange) return notFoundPage(res, base);
-    res.send(listPage("Tag: " + t, '<a href="/blog/">All posts</a>', pg, base));
+    res.send(listPage("Tag: " + t, '<a href="/blog/">All posts</a>', pg, base, "", "", "", null, crumbsFor([{ name: "Blog", path: "/blog/" }, { name: "Tag: " + t, path: base }])));
   });
   /* Category pages and feeds: /blog/category/<key> and /blog/category/<key>/rss.xml. Only keys in Admin > Categories exist; anything else is a 404. */
   const catOf = k => /^[a-z0-9-]+$/.test(String(k)) ? cats.bySlug(String(k)) : null;
@@ -121,7 +127,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld, onPostChange, postEnt
     const c = catOf(req.params.slug); if (!c) return res.status(404).send(page("Not found", "<p>That category was not found. <a href=\"/blog/\">All posts</a></p>"));
     const base = "/blog/category/" + c.slug, pg = paginate(idx.cat(c.slug), req.query.page, PAGE_SIZE); if (pg.outOfRange) return notFoundPage(res, base);
     res.send(listPage("Category: " + c.title, (c.intro ? esc(c.intro) + " " : "") + `<a href="/blog/">All posts</a> &middot; <a href="${esc(base)}/rss.xml">RSS feed</a>`, pg, base,
-      '<meta name="description" content="' + esc(c.intro || "Posts in " + c.title + " on " + brand.name + ".") + '">', `<link rel="alternate" type="application/rss+xml" title="${esc(brand.name + " Blog: " + c.title)}" href="${esc(base)}/rss.xml">`));
+      '<meta name="description" content="' + esc(c.intro || "Posts in " + c.title + " on " + brand.name + ".") + '">', `<link rel="alternate" type="application/rss+xml" title="${esc(brand.name + " Blog: " + c.title)}" href="${esc(base)}/rss.xml">` + trailLd([{ name: "Blog", path: "/blog/" }, { name: c.title, path: base }]), "", null, crumbsFor([{ name: "Blog", path: "/blog/" }, { name: c.title, path: base }])));
   });
   pub.get("/category/:slug/rss.xml", (req, res) => {
     const c = catOf(req.params.slug); if (!c) return res.status(404).type("text/plain").send("That category was not found.");
@@ -132,8 +138,49 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, ld, onPostChange, postEnt
      section that /shared/comments.js fills in (the list, the form). Nothing here depends on what the plugin answers: the script shows it as plain text. */
   const commentsOn = () => { const e = registry.get("comments"); return !!(e && e.enabled && e.hasServer && (e.permissions || []).includes("posts:read")); };
   const commentsBox = p => commentsOn() ? `<section id="vp-comments" class="vp-comments" data-post="${esc(p.slug)}" data-api="/x-api/comments/r"></section><noscript><p class="meta">Comments need JavaScript.</p></noscript><script src="/shared/comments.js" defer></script>` : "";
-  const postPage = (p, banner = "", priv = false) => page(p.title, `${banner}<article class="post" data-nolang lang="${esc(i18n.effectiveLang(p.lang))}" dir="${i18n.dirOf(i18n.effectiveLang(p.lang))}">${h1(esc(p.title))}<p class="meta">${dateOf(p)}</p><div>${catLinks(p)}${tagLinks(p)}</div>${imgs.enhance(render(p.body), { picture: true, dimensions: true })}</article>${priv || banner ? "" : commentsBox(p)}<p><a href="/blog/">&larr; All posts</a></p>`,
-    priv ? { head: CSS, lang: i18n.effectiveLang(p.lang) } : { index: true, lang: i18n.effectiveLang(p.lang), head: CSS + trn.hreflangTags({ kind: "post", id: p.slug, tgroup: p.tgroup, lang: p.lang, url: trn.postUrl(p), title: p.title }, SITE) + `<meta name="description" content="${esc(excerpt(p))}"><meta property="og:type" content="article"><meta property="og:title" content="${esc(p.title)}"><meta property="og:description" content="${esc(excerpt(p))}"><meta property="og:url" content="${SITE}/blog/${esc(p.slug)}">` + ld({ "@context": "https://schema.org", "@type": "BlogPosting", inLanguage: i18n.effectiveLang(p.lang), headline: p.title, datePublished: sched.when(p), dateModified: p.updated, description: excerpt(p), mainEntityOfPage: SITE + "/blog/" + p.slug, publisher: { "@type": "Organization", name: process.env.SITE_NAME || "VibePress" } }) });
+  const langOf = p => i18n.effectiveLang(p.lang), whenMs = p => sched.whenMs(p) || 0;
+  const absUrl = u => /^https?:\/\//.test(u) ? u : u.startsWith("/") ? SITE_BASE + u : "";
+  const postPage = (p, banner = "", priv = false) => {
+    const L = langOf(p), T = i18n.translator(L), X = extrasCfg.read();
+    let html = render(p.body);
+    const minutes = pf.readingMinutes(html), words = pf.wordCount(pf.plain(html)), img1 = /<img[^>]+src="([^"]+)"/i.exec(html), image = img1 ? absUrl(unesc(img1[1])) : "";
+    let tocBox = "";
+    if (p.toc === true || (p.toc !== false && X.toc)) { const r = pf.addIds(html); html = r.html; if (r.items.length >= (p.toc === true ? 1 : 2)) tocBox = pf.tocHtml(r.items, T, esc); }
+    const au = p.author ? authors.publicById(p.author) : null;
+    const meta = [dateOf(p)];
+    if (au) meta.push(`${esc(T("By"))} <a href="${esc(au.url)}" rel="author">${esc(au.name)}</a>`);
+    if (X.readtime) meta.push(`${minutes} ${esc(T("min read"))}`);
+    const items = [{ name: "Blog", path: "/blog/" }], c0 = cats.forPost(p)[0]; if (c0) items.push({ name: c0.title, path: "/blog/category/" + c0.slug }); items.push({ name: p.title, path: "/blog/" + p.slug });
+    const seriesBox = pf.seriesHtml(pf.seriesOf(idx, p, langOf, whenMs), { T, esc, url: s => "/blog/" + s });
+    let after = "";
+    if (!priv && X.prevnext) { const n = pf.neighbours(idx, p, langOf);
+      if (n.prev || n.next) after += `<nav class="prevnext" aria-label="${esc(T("More posts"))}">${n.prev ? `<a rel="prev" href="/blog/${esc(n.prev.slug)}"><span class="meta">&larr; ${esc(T("Previous"))}</span><br>${esc(n.prev.title)}</a>` : "<span></span>"}${n.next ? `<a rel="next" href="/blog/${esc(n.next.slug)}"><span class="meta">${esc(T("Next"))} &rarr;</span><br>${esc(n.next.title)}</a>` : "<span></span>"}</nav>`; }
+    if (!priv && X.related) { const r = pf.relatedFor(idx, p, langOf);
+      if (r.length) after += `<aside class="related" aria-label="${esc(T("Related posts"))}"><h2>${esc(T("Related posts"))}</h2><ul>${r.map(x => `<li><a href="/blog/${esc(x.slug)}">${esc(x.title)}</a> <span class="meta">${dateOf(x)}</span></li>`).join("")}</ul></aside>`; }
+    const body = `${banner}${priv ? "" : crumbsFor(items, L)}<article class="post" data-nolang lang="${esc(L)}" dir="${i18n.dirOf(L)}">${h1(esc(p.title))}<p class="meta">${meta.join(" &middot; ")}</p><div>${catLinks(p)}${tagLinks(p)}</div>${seriesBox}${tocBox}${imgs.enhance(html, { picture: true, dimensions: true })}</article>${priv ? "" : after}${priv || banner ? "" : commentsBox(p)}<p><a href="/blog/">&larr; All posts</a></p>`;
+    if (priv) return page(p.title, body, { head: CSS, lang: L });
+    const url = SITE + "/blog/" + p.slug, sh = pf.seoHead({ rec: p, site: SITE, url, title: p.title, desc: excerpt(p), type: "article" });
+    const art = pf.articleLd({ p, site: SITE, url, lang: L, excerpt: excerpt(p), image, words, author: au ? { name: au.name, url: SITE_BASE + au.url } : null, publisher: process.env.SITE_NAME || "VibePress", published: sched.when(p), modified: p.updated });
+    const head = CSS + (sh.own ? trn.hreflangTags({ kind: "post", id: p.slug, tgroup: p.tgroup, lang: p.lang, url: trn.postUrl(p), title: p.title }, SITE) : "") + sh.tags + ld(art) + trailLd(items, L);
+    return page(sh.title, body, { index: true, lang: L, head });
+  };
+  /* Public author pages (0.28.0): /blog/author/<handle>/ and its feed. Only a person who ticked "show my profile" has one; the address is the public
+     handle, never the sign-in name. A page that is not (or no longer) public sends the visitor to the blog. */
+  const authorOf = h => /^[a-z0-9-]{3,30}$/.test(String(h)) ? authors.publicByHandle(String(h)) : null;
+  const postsBy = a => live().filter(p => p.author === a.id);
+  pub.get("/author/:handle", (req, res) => {
+    const a = authorOf(req.params.handle); if (!a) return res.redirect(302, "/blog/");
+    const base = "/blog/author/" + a.handle, pg = paginate(postsBy(a), req.query.page, PAGE_SIZE); if (pg.outOfRange) return notFoundPage(res, base);
+    const links = a.links.map(l => `<a rel="me nofollow noopener" href="${esc(l.url)}">${esc(l.label)}</a>`).join(" &middot; ");
+    const intro = `${a.photo ? `<img class="avatar" src="${esc(thumbOf(a.photo))}" alt="" width="96" height="96">` : ""}${a.bio ? esc(a.bio).replace(/\n/g, "<br>") + "<br>" : ""}${links ? links + "<br>" : ""}<a href="/blog/">All posts</a> &middot; <a href="${esc(base)}/rss.xml">RSS feed</a>`;
+    const person = { "@context": "https://schema.org", "@type": "Person", name: a.name, url: SITE_BASE + base }; if (a.bio) person.description = a.bio; if (a.photo) person.image = SITE_BASE + a.photo; if (a.links.length) person.sameAs = a.links.map(l => l.url);
+    res.send(listPage(a.name, intro, pg, base, ld(person) + trailLd([{ name: "Blog", path: "/blog/" }, { name: a.name, path: base }]), `<link rel="alternate" type="application/rss+xml" title="${esc(brand.name + " Blog: " + a.name)}" href="${esc(base)}/rss.xml">`, "", null, crumbsFor([{ name: "Blog", path: "/blog/" }, { name: a.name, path: base }])));
+  });
+  pub.get("/author/:handle/rss.xml", (req, res) => {
+    const a = authorOf(req.params.handle); if (!a) return res.redirect(302, "/blog/");
+    const base = "/blog/author/" + a.handle;
+    res.type("application/rss+xml").send(feedXml(postsBy(a), brand.name + " Blog: " + a.name, SITE + base, "Posts by " + a.name + "."));
+  });
   pub.get("/:slug", (req, res) => {
     const p = getLive(req.params.slug);                           // drafts and scheduled posts that are not due yet look like they do not exist
     if (!p) return res.status(404).send(page("Not found", "<p>That post was not found.</p>"));
@@ -195,6 +242,32 @@ ${linked}<span class="meta">Linked translations get hreflang tags, so search eng
     const a = autoOf(req, p.slug); if (!a) return p;
     return Object.assign({}, p, { title: String(a.title || p.title || ""), body: String(a.body || ""), tags: String(a.tags || "").split(",").map(t => t.trim()).filter(Boolean).slice(0, 10) });
   };
+  /* 0.28.0: "Search and sharing" (title, description, picture, canonical address, noindex, with live previews) and "Position and extras" (featured, series, contents list).
+     f.raw holds what was typed when the form is shown again after a mistake. */
+  const RAWKEYS = ["seoTitle", "seoDesc", "ogImage", "canonical", "noindex", "featured", "series", "seriesOrder", "toc"];
+  const rawOf = b => { const o = {}; for (const k of RAWKEYS) o[k] = b[k] === undefined ? "" : String(b[k]).slice(0, 400); return o; };
+  const uploadOptions = (sel, none) => { const list = store.read("uploads.json", []).filter(u => u && /^[0-9a-f]{16}\.(jpg|png|webp|gif)$/.test(String(u.name))).slice(-300).reverse(), have = new Set(list.map(u => "/uploads/" + u.name));
+    return `<option value="">${esc(none)}</option>` + (sel && !have.has(sel) ? `<option value="${esc(sel)}" selected>${esc(sel)}</option>` : "") + list.map(u => `<option value="/uploads/${esc(u.name)}"${"/uploads/" + u.name === sel ? " selected" : ""}>${esc(u.alt || u.name)}</option>`).join(""); };
+  const seoBox = (p, f) => {
+    const v = k => f && f.raw ? f.raw[k] : p[k], t = k => esc(v(k) === undefined ? "" : v(k)), checked = k => (f && f.raw ? pf.truthy(f.raw[k]) : v(k) === true) ? " checked" : "";
+    return `<fieldset class="sched" style="display:grid" id="seo-box" data-site="${esc(SITE_BASE)}" data-brand="${esc(brand.name)}"><legend>Search and sharing</legend><input type="hidden" name="seo_seen" value="1">
+<label>Search title <span class="count" data-count-for="seoTitle" data-max="70"></span><input name="seoTitle" maxlength="70" value="${t("seoTitle")}" placeholder="Empty: the post title"></label>
+<label>Search description <span class="count" data-count-for="seoDesc" data-max="200"></span><textarea name="seoDesc" rows="2" maxlength="200" placeholder="Empty: the first words of the post">${t("seoDesc")}</textarea></label>
+<label>Sharing picture<select name="ogImage">${uploadOptions(v("ogImage") || "", "(none: the site's picture is used)")}</select></label>
+<label>Canonical address <span class="meta">(only when this text first appeared on another page)</span><input name="canonical" value="${t("canonical")}" maxlength="300" placeholder="Empty: this page's own address"></label>
+<label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="noindex" value="1" style="width:auto"${checked("noindex")}> Ask search engines not to list this post (it stays online and is left out of the sitemap and site search)</label>
+<div class="seo-prev" aria-live="polite"><div class="sp" data-preview="search"></div><div class="sp sc" data-preview="share"></div></div>
+<span class="meta">The previews are drawn in your browser from what you type; nothing is sent anywhere.</span></fieldset>`;
+  };
+  const extrasBox = (req, p, f) => {
+    const v = k => f && f.raw ? f.raw[k] : p[k], toc = f && f.raw ? f.raw.toc : p.toc === true ? "on" : p.toc === false ? "off" : "";
+    const names = [...new Set(all().map(x => x.series).filter(Boolean))].slice(0, 100), feat = (f && f.raw ? pf.truthy(f.raw.featured) : p.featured === true);
+    return `<fieldset class="sched" style="display:grid"><legend>Position and extras</legend><input type="hidden" name="extras_seen" value="1">
+${seesAll(req) ? `<label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="featured" value="1" style="width:auto"${feat ? " checked" : ""}> Featured: pinned to the top of the first page of the blog (the newest 3 featured posts)</label>` : feat ? '<p class="meta">This post is featured (only an editor can change that).</p>' : ""}
+<label>Series <span class="meta">(posts with the same series name show a list of parts)</span><input name="series" maxlength="60" list="series-names" value="${esc(v("series") || "")}"><datalist id="series-names">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist></label>
+<label>Part number <span class="meta">(optional, 0 to 999; empty: by date)</span><input name="seriesOrder" inputmode="numeric" maxlength="3" value="${esc(v("seriesOrder") === undefined || v("seriesOrder") === null ? "" : v("seriesOrder"))}" style="max-width:8rem"></label>
+<label>Contents list<select name="toc"><option value=""${toc === "" ? " selected" : ""}>Follow the site setting (Admin &gt; Layout)</option><option value="on"${toc === "on" ? " selected" : ""}>Show for this post</option><option value="off"${toc === "off" ? " selected" : ""}>Hide for this post</option></select></label></fieldset>`;
+  };
   // f = what the author typed, when the form is shown again after a mistake
   const editor = (req, p, err, f) => {
     const t = sched.parseInstant(p.publishAt), bad = sched.hasBadTime(p);
@@ -214,7 +287,7 @@ ${catBox(p)}
 <label>Time zone<select name="publish_tz" id="publish-tz"${zone ? "" : ' data-tz-auto="1"'}>${zoneOptions(zone || sched.serverZone())}</select></label>
 <p class="meta">The post goes live at exactly that moment, with no restart and no extra step. It is stored as a UTC time and the time zone is only for showing and editing it. The sitemap and site search follow within about 5 minutes.${p.slug && sched.stateOf(p) === "published" ? " <strong>This post is live now:</strong> choosing Scheduled with a time in the future takes it offline until then." : ""}</p></fieldset>
 ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="comments" value="1" style="width:auto"${p.comments === false ? "" : " checked"}> Allow new comments on this post <span class="meta">(comments already approved stay visible)</span></label>` : ""}
-<label>Post (Markdown)<textarea name="body" rows="18" required>${esc(p.body || "")}</textarea></label>${blocks.picker(esc)}<button>Save</button></form><p class="meta" id="autosave-note" aria-live="polite"></p><script src="/shared/admin-autosave.js"></script>
+<label>Post (Markdown)<textarea name="body" rows="18" required>${esc(p.body || "")}</textarea></label>${blocks.picker(esc)}${seoBox(p, f)}${extrasBox(req, p, f)}<button>Save</button></form><script src="/shared/admin-seo.js"></script><p class="meta" id="autosave-note" aria-live="polite"></p><script src="/shared/admin-autosave.js"></script>
 <p class="meta">Markdown cheatsheet: # Heading, **bold**, *italic*, [text](https://link), ![alt](https://image-url), - lists, \`code\`. Save, then use Preview from the list (only you can see it). Every save keeps the text it replaces: see ${p.slug ? `<a href="/admin/blog/history/${esc(p.slug)}">History</a>` : "History"} to compare or restore an earlier version${p.slug && !sched.isLive(p) ? ` or <a href="/admin/blog/share/${esc(p.slug)}">Share a private link</a> for a friend or editor` : ""}. <a href="/admin/images/" target="_blank">Upload or find images</a> to paste in.</p><script src="/shared/blog-schedule.js"></script>`, { head: CSS });
   };
 
@@ -255,7 +328,7 @@ ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label sty
     res.redirect("/admin/blog/share/" + p.slug);
   });
 
-  admin.get("/", (req, res) => res.send(page("Blog admin", `${h1("Blog")}<p><a class="btn" style="--c:var(--purple)" href="/admin/blog/new">New post</a> ${roles.can((req.user || { role: "admin" }).role, "structure") ? '<a href="/admin/categories/">Categories</a> ' : ""}<a href="/admin/">&larr; Dashboard</a></p>${all().filter(p => mine(req, p)).map(p => { const st = sched.hasBadTime(p) ? "scheduled" : sched.stateOf(p), line = timeLine(p); return `<div class="row"><strong>${esc(p.title)}</strong>${byLine(req, p)}${i18n.config().list.length > 1 ? `<span class="meta" lang="${esc(i18n.effectiveLang(p.lang))}">${esc(i18n.effectiveLang(p.lang))}${p.tgroup ? " &#8596;" : ""}</span>` : ""}<span class="badge" style="background:${STATE_COLOUR[st]}">${STATE_LABEL[st]}</span>${sched.hasBadTime(p) ? '<span class="err">no usable publish time: not published</span>' : ""}<span class="meta">${line ? esc(line) : date(p.updated)}</span>${linkNote(p)}<a href="/admin/blog/edit/${esc(p.slug)}">Edit</a><a href="/admin/blog/preview/${esc(p.slug)}">Preview</a><a href="/admin/blog/history/${esc(p.slug)}">History${p.historyCount ? " (" + p.historyCount + ")" : ""}</a>${st !== "published" ? `<a href="/admin/blog/share/${esc(p.slug)}">Share</a>` : ""}${st === "published" ? `<a href="/blog/${esc(p.slug)}">View</a>` : ""}<a href="/admin/blog/delete/${esc(p.slug)}">Delete</a></div>`; }).join("") || '<p class="note">No posts yet.</p>'}`, { head: CSS })));
+  admin.get("/", (req, res) => res.send(page("Blog admin", `${h1("Blog")}<p><a class="btn" style="--c:var(--purple)" href="/admin/blog/new">New post</a> ${roles.can((req.user || { role: "admin" }).role, "structure") ? '<a href="/admin/categories/">Categories</a> ' : ""}<a href="/admin/">&larr; Dashboard</a></p>${all().filter(p => mine(req, p)).map(p => { const st = sched.hasBadTime(p) ? "scheduled" : sched.stateOf(p), line = timeLine(p); return `<div class="row"><strong>${esc(p.title)}</strong>${byLine(req, p)}${i18n.config().list.length > 1 ? `<span class="meta" lang="${esc(i18n.effectiveLang(p.lang))}">${esc(i18n.effectiveLang(p.lang))}${p.tgroup ? " &#8596;" : ""}</span>` : ""}<span class="badge" style="background:${STATE_COLOUR[st]}">${STATE_LABEL[st]}</span>${p.featured === true ? '<span class="badge" style="background:var(--purple)">Featured</span>' : ""}${p.noindex === true ? '<span class="meta">hidden from search</span>' : ""}${sched.hasBadTime(p) ? '<span class="err">no usable publish time: not published</span>' : ""}<span class="meta">${line ? esc(line) : date(p.updated)}</span>${linkNote(p)}<a href="/admin/blog/edit/${esc(p.slug)}">Edit</a><a href="/admin/blog/preview/${esc(p.slug)}">Preview</a><a href="/admin/blog/history/${esc(p.slug)}">History${p.historyCount ? " (" + p.historyCount + ")" : ""}</a>${st !== "published" ? `<a href="/admin/blog/share/${esc(p.slug)}">Share</a>` : ""}${st === "published" ? `<a href="/blog/${esc(p.slug)}">View</a>` : ""}<a href="/admin/blog/delete/${esc(p.slug)}">Delete</a></div>`; }).join("") || '<p class="note">No posts yet.</p>'}`, { head: CSS })));
   admin.get("/new", (req, res) => res.send(editor(req, withAuto(req, { status: "draft" }))));
   admin.get("/edit/:slug", (req, res) => { const p = get(req.params.slug); p ? res.send(editor(req, withAuto(req, p))) : res.redirect("/admin/blog/"); });
   admin.post("/autosave", verifyCsrf, (req, res) => {          // the editor sends the text every half minute; only the person who is writing can read it back
@@ -279,6 +352,7 @@ ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label sty
     const h = histOf(String(req.body.slug || "")); if (!h) return res.redirect("/admin/blog/");
     const e = hist.find("post", h.raw.history, req.body.vid); if (!e) return res.redirect("/admin/blog/history/" + h.raw.slug + "?gone=1");
     const next = Object.assign({}, h.raw, hist.fieldsOf("post", e), { updated: new Date(Date.now()).toISOString() });   // title and text only: address, status, schedule and tags stay
+    const ex = hist.extrasOf("post", e); if (ex) { for (const k of pf.POST_FIELDS) delete next[k]; Object.assign(next, ex); }   // a version saved since 0.28.0 also brings back its search and sharing details, series, featured and contents choice
     const versions = hist.record("post", h.raw.history, h.raw, next, Date.now()); if (versions.length) next.history = versions; else delete next.history;
     writeRecord(h.raw.slug, next); res.redirect("/admin/blog/history/" + h.raw.slug + "?restored=1");
   });
@@ -318,7 +392,15 @@ ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label sty
       const stale = ((old && old.categories) || []).filter(k => !defined.has(slugify(k)));
       if (want.length || stale.length) draft.categories = want.concat(stale);
     } else if (old && Array.isArray(old.categories) && old.categories.length) draft.categories = old.categories.slice();
+    form.raw = rawOf(b);
     const again = msg => res.status(400).send(editor(req, draft, msg, form));
+    if (b.seo_seen === "1") { const r = pf.clean(b, SITE); if (r.error) return again(r.error); Object.assign(draft, r.value); }   // 0.28.0: search and sharing fields
+    else if (old) Object.assign(draft, pf.pick(old, SITE));
+    if (b.extras_seen === "1") {
+      const sr = pf.cleanSeries(b.series, b.seriesOrder); if (sr.error) return again(sr.error); Object.assign(draft, sr.value);
+      const tc = pf.tocChoice(b.toc); if (tc !== undefined) draft.toc = tc;
+      if (seesAll(req) ? pf.truthy(b.featured) : !!(old && old.featured)) draft.featured = true;   // only an editor or an administrator can feature a post
+    } else if (old) { Object.assign(draft, pf.pickSeries(old)); if (old.toc !== undefined) draft.toc = old.toc; if (old.featured) draft.featured = true; }
     if (old && form.base && old.updated && String(old.updated) !== form.base) {   // 0.26.0: someone saved this post after this form was opened
       const by = old.author && old.author !== (req.user && req.user.id) ? " by " + (nameOf(old.author) || "another person") : "";
       form.base = String(old.updated);                            // pressing Save again replaces their version (it stays in History)
@@ -375,6 +457,8 @@ ${commentsOn() ? `<input type="hidden" name="comments_seen" value="1"><label sty
       const now = new Date().toISOString(), published = it.status === "published", at = it.status === "scheduled" ? sched.parseInstant(it.publishAt) : null, waiting = at !== null && at > Date.now();   // "scheduled" only from the WordPress import; a time that has passed becomes a draft
       const rec = { title: String(it.title).trim().slice(0, 140), slug: String(it.slug), status: published ? "published" : waiting ? "scheduled" : "draft", body: String(it.body).slice(0, 200000), tags: (it.tags || []).slice(0, 10), published: published ? (it.published || now) : null, updated: now };
       const ck = Array.isArray(it.categories) ? [...new Set(it.categories.map(slugify).filter(Boolean))].slice(0, 5) : []; if (ck.length) rec.categories = ck;
+      Object.assign(rec, pf.pick({ seoTitle: it.seoTitle, seoDesc: it.seoDesc, ogImage: it.ogImage, canonical: it.canonical, noindex: it.noindex }, SITE), pf.pickSeries({ series: it.series, seriesOrder: it.seriesOrder }));   // invalid values are left out
+      if (it.featured === true) rec.featured = true;
       if (waiting) { rec.publishAt = new Date(at).toISOString(); rec.publishTz = "UTC"; }
       if (!/^[a-z0-9-]{1,80}$/.test(rec.slug)) return { ok: false, error: "That is not a usable address name." };
       if (!rec.title || !rec.body.trim()) return { ok: false, error: "A title and some text are required." };

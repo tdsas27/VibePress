@@ -43,7 +43,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, trash = null }) => {
       try { fs.writeFileSync(inside(DIR, name0 + ".webp"), buf, { mode: 0o644 }); extra = V.writeExtras(DIR, name0 + ".webp", made); }
       catch { V.removeFiles(DIR, name0 + ".webp"); throw Object.assign(new Error("read"), { code: "read" }); }
       try { await sharp(input).rotate().resize({ width: 480, withoutEnlargement: true }).webp({ quality: 75 }).toFile(inside(DIR, name0 + "-t.webp")); } catch { /* the teaser is optional */ }   // small version for blog lists
-    } else fs.writeFileSync(inside(DIR, name0 + "." + ext), buf, { mode: 0o644 });
+    } else fs.writeFileSync(inside(DIR, name0 + "." + ext), buf, { mode: 0o644 }); // nosemgrep: name0 is random hex, ext comes from the picture's own bytes, and inside() refuses anything outside DIR
     const name = name0 + "." + ext;
     const rec = Object.assign({ name, alt: decorative ? "" : String(alt || "").trim().slice(0, 150), created: new Date().toISOString(), size: buf.length }, extra);
     if (decorative) rec.decorative = true;

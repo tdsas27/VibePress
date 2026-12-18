@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Related posts, previous/next, reading time and contents list | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Related posts, previous/next, reading time and contents list</h1>
+<p class="lead">New in 0.28.0. Four optional parts of a blog post page, each with its own switch in Admin &gt; Layout &gt; Post pages and breadcrumbs. All are off until you tick them.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Reading time</h3>
+<p>Shows a line such as 4 min read beside the date, worked out from the text at 200 words a minute (about one word per two characters for Chinese, Japanese and Korean). Never less than 1 minute.</p></div>
+<div class="card alt"><h3>Contents list</h3>
+<p>A list of the h2 and h3 headings at the top of a post that has two or more. VibePress makes the heading ids itself. A single post can force the list on (even with one heading) or turn it off.</p></div>
+<div class="card"><h3>Related posts</h3>
+<p>Up to three posts in the same language that share a tag with this one (then a category), newest first. Drafts and scheduled posts that are not due are never shown. A post with nothing in common shows no box.</p></div>
+<div class="card alt"><h3>Previous and next</h3>
+<p>Links to the older and the newer post in the same language.</p></div>
+<div class="use"><strong>Use case: a long guide.</strong> Switch on the contents list, and on one short post choose <em>Hide for this post</em> under <em>Position and extras</em>.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li>Open Admin &gt; Layout. At the bottom, tick the parts you want and press <strong>Save post page choices</strong>.</li>
+<li>For a single post, use <strong>Contents list</strong> under <em>Position and extras</em> in the post editor.</li>
+</ol>
+
+<h2>3. Limits</h2>
+<ul>
+<li>Previews and private share links do not show related or previous/next posts.</li>
+<li>A tag shared by thousands of posts is read only as far as its newest 300 posts.</li>
+<li>The words (min read, Related posts, Previous, Next, In this post) follow the language of the post when a language file has them; otherwise they stay in English.</li>
+</ul>
+
+<p class="meta">Files: <code>app/postextras.js</code>, <code>app/postfields.js</code>, changes in <code>blog.js</code>, <code>layout.js</code>.</p>
+</main>
+</body>
+</html>

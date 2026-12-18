@@ -3,7 +3,7 @@
    Installing only adds the theme to the library. Switching changes the look (brand.json) and saves the look it replaces, so any switch can be taken back.
    Nothing on this page ever touches posts, pages, pictures, links, apps, users, menu, footer words or settings. See docs/THEMES.md. */
 const fs = require("fs"), path = require("path"), os = require("os"), crypto = require("crypto"), express = require("express"), multer = require("multer");
-const store = require("./themestore"), pkg = require("./themepkg"), catalog = require("./themecatalog"), brandfile = require("./brandfile"), UI = require("./ui");
+const store = require("./themestore"), pkg = require("./themepkg"), catalog = require("./themecatalog"), brandfile = require("./brandfile"), UI = require("./ui"), { inside, existingFile } = require("./safepath");
 
 module.exports = ({ page, h1, esc, hidden, verifyCsrf, sample, context }) => {
   const admin = express.Router(), TOKEN = /^[a-f0-9]{16}$/;
@@ -119,10 +119,11 @@ ${catalog.blocksUploads() ? '<p class="meta">Your host allows only the themes in
     res.set({ "Content-Type": { png: "image/png", jpg: "image/jpeg", webp: "image/webp", gif: "image/gif" }[pv.kind] || "application/octet-stream", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox", "Cache-Control": "private, no-store" }).send(s.info.read(pv.name));
   });
   admin.get("/picture", (req, res) => {
-    let n = ""; try { n = store.previewName(String(req.query.id || "")); } catch { /* bad id */ }
-    if (!n) return res.status(404).send("Not found");
-    const ext = (/\.(\w+)$/.exec(n) || [])[1] || "", f = path.join(store.dirOf(req.query.id), n);
-    res.set({ "Content-Type": { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" }[ext] || "application/octet-stream", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox", "Cache-Control": "private, no-store" }).send(fs.readFileSync(f));
+    const id = String(req.query.id || ""); let n = "", f = null;
+    try { n = store.previewName(id); if (n) { const dir = store.dirOf(id), real = existingFile(inside(dir, n), [".png", ".jpg", ".jpeg", ".webp"]); if (real && real.startsWith(fs.realpathSync(dir) + path.sep)) f = real; } } catch { /* bad id */ }   // a link that points outside the theme folder is refused
+    if (!f) return res.status(404).send("Not found");
+    const ext = (/\.(\w+)$/.exec(n) || [])[1] || "";
+    res.set({ "Content-Type": { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" }[ext] || "application/octet-stream", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox", "Cache-Control": "private, no-store" }).send(fs.readFileSync(f)); // nosemgrep: f is a theme folder (checked id) + a preview file name from the folder listing, passed through inside() and existingFile(), and the resolved file must be inside the theme folder
   });
 
   admin.get("/review", (req, res) => {

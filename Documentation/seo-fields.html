@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search and sharing fields for posts and pages | VibePress documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in"><a href="index.html">&larr; All documentation</a></div></header>
+<main>
+<h1>Search and sharing fields for posts and pages</h1>
+<p class="lead">New in 0.28.0. Each post and page can have its own search title, search description, sharing picture, canonical address and a choice to hide it from search engines. Leave them empty and nothing changes.</p>
+
+<h2>1. What is included</h2>
+<div class="card"><h3>Search title and description</h3>
+<p>The title and description that search engines and share cards use. Empty means the post or page title, and the first words of the text. The previews in the post editor show roughly how it will look, with counters for 70 and 200 characters. The visible heading of the post is never changed.</p></div>
+<div class="card alt"><h3>Sharing picture</h3>
+<p>One picture chosen from the image library (Admin &gt; Images). It becomes the picture on share cards and in the article data. Pictures from other websites are refused.</p></div>
+<div class="card"><h3>Canonical address</h3>
+<p>Use this only when the same text first appeared on another address. It must be a full https:// address or an address on this site. When it points somewhere else, the post or page is left out of the sitemap and the language links (hreflang) are not written, so the page does not contradict itself.</p></div>
+<div class="card alt"><h3>Hidden from search engines</h3>
+<p>Adds a robots tag with noindex and follow. The post or page stays online and reachable by its link, and is left out of the sitemap, the site search and the public JSON API lists.</p></div>
+<div class="use"><strong>Use case: a thank-you page.</strong> Tick <em>Ask search engines not to list this page</em> in Admin &gt; Pages &gt; Search and sharing.</div>
+<div class="use"><strong>Use case: a post you also published on another site.</strong> Put the other address in <em>Canonical address</em> so search engines credit the original.</div>
+
+<h2>2. Steps</h2>
+<ol class="steps">
+<li><strong>Posts:</strong> open the post, scroll to <strong>Search and sharing</strong>, fill what you need and press Save.</li>
+<li><strong>Pages:</strong> open Admin &gt; Pages, open <strong>Search and sharing</strong> under the page, fill what you need and press <strong>Save search and sharing</strong>. The visual page editor does not have these fields; saving in it keeps them.</li>
+<li>To remove a field, empty it and save.</li>
+</ol>
+
+<h2>3. Rules and limits</h2>
+<ul>
+<li>A search title is cut at 70 characters and a description at 200.</li>
+<li>A bad canonical address or sharing picture is refused with a message and nothing is saved.</li>
+<li>On a page, only the fields that are set are written into the published file. A tag the page already had (for example its own description) stays unless you set that field.</li>
+<li>Revision history remembers these fields. Restoring a version saved since 0.28.0 brings them back; restoring an older version leaves them as they are.</li>
+<li>Content bundles may carry <code>seo_title</code>, <code>seo_description</code>, <code>canonical</code> and <code>noindex</code>; a value that does not pass the checks is left out. Sharing pictures are not part of bundles.</li>
+</ul>
+
+<h2>4. Who can use it</h2>
+<p>Everyone who can edit the post or page. Pages need the permission to manage pages.</p>
+<p class="meta">Files: <code>app/postfields.js</code>, changes in <code>blog.js</code>, <code>pages.js</code>, <code>history.js</code>, <code>site.js</code>, <code>search.js</code>, <code>jsonapi.js</code>, <code>exporter.js</code>, <code>content.js</code>, <code>templates/static/shared/admin-seo.js</code>.</p>
+</main>
+</body>
+</html>

@@ -105,7 +105,7 @@ const hist = require(path.join(APP, "history.js"));
   ok("the page compare view shows the differences", r.code === 200 && /class="r"/.test(r.body) && /class="a"/.test(r.body));
   r = await req("POST", "/admin/pages/history/restore", { id, vid: pv.id });
   const sitef = tmp + "/site/tools/tool/index.html";
-  ok("restoring a page puts the old HTML back in the record and on the site, and keeps the address", r.code === 302 && /second|first|v3/.test(PJ()[0].content) && PJ()[0].content === pv.content && fs.readFileSync(sitef, "utf8") === pv.content && PJ()[0].slug === "tool");
+  ok("restoring a page puts the old HTML back in the record and on the site, and keeps the address", r.code === 302 && /second|first|v3/.test(PJ()[0].content) && PJ()[0].content === pv.content && fs.readFileSync(sitef, "utf8").replace(/<script data-vp-seo [^>]*>[^<]*<\/script>/g, "") === pv.content &&   /* 0.28.0: the published file also carries hidden breadcrumb data */ PJ()[0].slug === "tool");
   ok("the restored page's replaced text is a new version (restore is undoable)", PJ()[0].history[0].content.includes("v6") && PJ()[0].history.length === 4);
   r = await req("GET", "/api/page/" + id); const api = await req("GET", "/admin/pages/api/page/" + id);
   ok("the editor's page data does not carry the history", api.code === 200 && !/"history"/.test(api.body));

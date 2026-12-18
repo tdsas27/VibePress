@@ -19,7 +19,7 @@
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), express = require("express");
 const { marked } = require("marked"), sanitizeHtml = require("sanitize-html");
 const store = require("./store"), UI = require("./ui"), brand = require("./brand"), postindex = require("./postindex"), categories = require("./categories"), blocks = require("./blocks"), searchcfg = require("./searchconfig");
-const { inside } = require("./safepath");
+const { inside } = require("./safepath"), pf = require("./postfields"), authors = require("./authors");
 
 const GEN = "VibePress JSON API", VERSION = "1", DIRNAME = "v1", PER_PAGE = 50;
 const L = { posts: 20000, pages: 5000, searchDocs: 50000, filesBeforeWarn: 30000, tags: 20, tagLen: 60, excerpt: 180 };
@@ -75,15 +75,24 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, SITE_URL }) => {
   const secList = () => brand.sections();
   const sectionDir = p => p.section === "root" ? "" : (secList().some(x => x.slug === p.section) ? p.section : undefined);   // undefined: the section was taken out of the list
   const pageOk = p => p && typeof p === "object" && p.status === "published" && p.title && /^[a-z0-9-]{1,60}$/.test(String(p.slug)) && sectionDir(p) !== undefined
-    && !(p.kind === "html" && NOINDEX.test(String(p.content || "")));
+    && p.noindex !== true && !(p.kind === "html" && NOINDEX.test(String(p.content || "")));
 
   const postParts = p => postindex.memo(p, "jsonapi1:" + SITE_URL, () => { const html = mdHtml(p.body); return { html, text: plain(html), image: firstImage(html) }; });
   const postSummary = (p, defs) => {
     const parts = postParts(p), when = postindex.when(p);
-    return { slug: p.slug, title: clip(p.title, 200), url: SITE_URL + "/blog/" + p.slug, api: BASE() + "/post/" + p.slug + ".json", published: when || null, updated: p.updated || null,
+    return Object.assign({ slug: p.slug, title: clip(p.title, 200), url: SITE_URL + "/blog/" + p.slug, api: BASE() + "/post/" + p.slug + ".json", published: when || null, updated: p.updated || null,
       excerpt: parts.text.slice(0, L.excerpt), image: parts.image,
       tags: (Array.isArray(p.tags) ? p.tags : []).map(t => clip(t, L.tagLen)).filter(Boolean).slice(0, L.tags),
-      categories: categories.forPost(p, defs).map(c => ({ slug: c.slug, title: c.title, url: SITE_URL + "/blog/category/" + c.slug })) };
+      categories: categories.forPost(p, defs).map(c => ({ slug: c.slug, title: c.title, url: SITE_URL + "/blog/category/" + c.slug })) }, postExtra(p));
+  };
+  /* 0.28.0 additions to a post document (all optional except readingMinutes): the search and sharing fields, featured, series and a public author */
+  const postExtra = p => {
+    const o = { readingMinutes: pf.readingMinutes(postParts(p).html) }, s = pf.pick(p, SITE_URL), se = pf.pickSeries(p), au = p.author ? authors.publicById(p.author) : null;
+    if (Object.keys(s).length) o.seo = { title: s.seoTitle || null, description: s.seoDesc || null, image: s.ogImage ? SITE_URL + s.ogImage : null, canonical: s.canonical || null, noindex: s.noindex === true };
+    if (p.featured === true) o.featured = true;
+    if (se.series) o.series = { name: se.series, order: se.seriesOrder === undefined ? null : se.seriesOrder };
+    if (au) o.author = { name: au.name, handle: au.handle, url: SITE_URL + au.url };
+    return o;
   };
   const postFull = (p, defs) => Object.assign({ apiVersion: VERSION }, postSummary(p, defs), { html: postParts(p).html, text: postParts(p).text });
 
@@ -132,7 +141,7 @@ module.exports = ({ page, h1, esc, hidden, verifyCsrf, SITE_URL }) => {
     const breathe = async () => { if (++tick % 40 === 0) await new Promise(r => setImmediate(r)); };
     const secs = secList(), allPages = store.read("pages.json", []).filter(pageOk);
     // posts
-    let live = pidx().live().filter(p => p && /^[a-z0-9-]+$/.test(String(p.slug)) && SLUG.test(String(p.slug)) && p.title); const livePosts = live.length;
+    let live = pidx().live().filter(p => p && p.noindex !== true && /^[a-z0-9-]+$/.test(String(p.slug)) && SLUG.test(String(p.slug)) && p.title); const livePosts = live.length;
     if (live.length > L.posts) { notes.push(`There are ${live.length} public posts; only the newest ${L.posts} are in the API.`); live = live.slice(0, L.posts); }
     const postItems = [];
     for (const p of live) { await breathe(); postItems.push(postSummary(p, defs)); files.set("post/" + p.slug + ".json", JSON.stringify(postFull(p, defs))); }

@@ -259,7 +259,7 @@ ${m.server ? `<label style="display:block;margin:.8rem 0"><input type="checkbox"
     const a = await get(base + page_);
     if (a.error) { line(false, `Could not reach ${base}${page_} from the server itself (${a.error})`, `This test runs on the server and some servers cannot reach their own public address. Test from your own computer instead:  curl -sI ${base}${page_}`); }
     else {
-      line(a.status === 200, a.status === 200 ? `${base}${page_} loads (200)` : `${base}${page_} answered ${a.status}, not 200`, "Nginx is not serving plugin pages yet. On the server run:  cd ~/vibepress-0.27.0 && sudo bash update.sh   (it adds the plugin settings to Nginx), then check this again.");
+      line(a.status === 200, a.status === 200 ? `${base}${page_} loads (200)` : `${base}${page_} answered ${a.status}, not 200`, "Nginx is not serving plugin pages yet. On the server run:  cd ~/vibepress-0.28.1 && sudo bash update.sh   (it adds the plugin settings to Nginx), then check this again.");
       if (a.status === 200) { const csp = String(a.headers["content-security-policy"] || ""), ok = /(^|[\s;])sandbox/.test(csp); line(ok, ok ? "Plugin pages are served with the browser sandbox" : "Plugin pages are served WITHOUT the browser sandbox header", "Nginx is missing the plugin settings. Run  sudo bash update.sh  from the VibePress folder, then check again. Until then, do not install plugins you do not fully trust."); }
     }
     const c = await get(base + "/x-api/" + p.id + "/selfcheck");

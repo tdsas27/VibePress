@@ -10,7 +10,7 @@
      a person who lost it uses a recovery code or asks an administrator. Nothing here tells a stranger whether a user name or address exists. */
 const bcrypt = require("bcryptjs"), { authenticator } = require("otplib");
 const S = require("./userstore"), roles = require("./roles"), mailer = require("./mailer"), SA = require("./signinalerts");
-const i18n = require("./i18n");
+const i18n = require("./i18n"), authors = require("./authors"), store = require("./store");
 const QRCode = require("qrcode-terminal/vendor/QRCode"), QRLevel = require("qrcode-terminal/vendor/QRCode/QRErrorCorrectLevel");
 
 const ENROLL_MS = 15 * 60 * 1000, FAIL_MAX = 10, FAIL_WINDOW = 15 * 60 * 1000;
@@ -305,11 +305,28 @@ ${alertsForm(req)}<h2>Add a user</h2><form method="post" action="/admin/users/ad
 
   /* ---------- Admin > My account (everyone) ---------- */
   const account = express.Router();
+  /* 0.28.0: a public author profile (its own name and address, never the sign-in name); shown on the site only when ticked */
+  const profileForm = (req, u) => {
+    if (!u || !u.id) return '<p class="meta">This sign-in has no personal account, so it has no profile.</p>';
+    const a = authors.own(u.id), ups = store.read("uploads.json", []).filter(x => x && /^[0-9a-f]{16}\.(jpg|png|webp|gif)$/.test(String(x.name))).slice(-300).reverse(), have = new Set(ups.map(x => "/uploads/" + x.name));
+    const photo = `<option value="">(no picture)</option>` + (a.photo && !have.has(a.photo) ? `<option value="${esc(a.photo)}" selected>${esc(a.photo)}</option>` : "") + ups.map(x => `<option value="/uploads/${esc(x.name)}"${"/uploads/" + x.name === a.photo ? " selected" : ""}>${esc(x.alt || x.name)}</option>`).join("");
+    const L = [0, 1, 2, 3].map(i => { const l = a.links[i] || { label: "", url: "" }; return `<div style="display:flex;gap:.5rem;flex-wrap:wrap"><input name="link${i + 1}_label" aria-label="Link ${i + 1} label" maxlength="30" placeholder="Link ${i + 1} label" value="${esc(l.label)}" style="flex:1 1 9rem"><input name="link${i + 1}_url" aria-label="Link ${i + 1} address" maxlength="200" placeholder="https://..." value="${esc(l.url)}" style="flex:3 1 14rem"></div>`; }).join("");
+    return `<p class="meta">Your profile is public only if you tick the box below. Your sign-in name is never shown. Your posts then say "By ${esc(a.name || "your public name")}" and link to your author page${a.handle ? ` (<a href="${esc(a.url)}">${esc(a.url)}</a>)` : ""}.</p>
+<form method="post" action="/admin/account/profile">${hidden(req)}
+<label style="display:flex;gap:.5rem;align-items:center;font-weight:400"><input type="checkbox" name="show" value="1" style="width:auto"${a.show ? " checked" : ""}> Show my profile on the site</label>
+<label>Public name<input name="name" maxlength="60" value="${esc(a.name)}"></label>
+<label>Public address name <span class="meta">(3 to 30 letters, numbers or dashes; becomes /blog/author/&hellip;; cannot be a sign-in user name)</span><input name="handle" maxlength="30" value="${esc(a.handle)}" autocapitalize="none" spellcheck="false"></label>
+<label>Short bio <span class="meta">(plain text, up to 400 characters)</span><textarea name="bio" rows="3" maxlength="400">${esc(a.bio)}</textarea></label>
+<label>Picture<select name="photo">${photo}</select></label>
+<fieldset style="border:0;padding:0;display:grid;gap:.4rem"><legend class="meta">Links (up to 4, https:// only)</legend>${L}</fieldset>
+<button>Save my profile</button></form>`;
+  };
   const accountView = (req, msg, kind) => {
     const u = S.byId(S.load(), req.user.id) || {}, left = (u.recovery || []).length;
     return page("My account", `${h1("My account")}${msg ? `<p class="${kind === "ok" ? "note" : "err"}">${esc(msg)}</p>` : ""}<p><a href="/admin/">&larr; Dashboard</a></p>
 <p><strong>${esc(u.name || u.username)}</strong> (@${esc(u.username)}) · ${esc(roles.ROLE_NAMES[u.role] || u.role)}<br><span class="meta">Password last changed ${esc(when(u.passwordChanged))} · ${left} recovery code${left === 1 ? "" : "s"} left</span></p>
 <h2>My language</h2>${langForm(req, u)}
+<h2>My public profile</h2>${profileForm(req, u)}
 <h2>My email address</h2><p class="meta">${u.email ? "On file: " + esc(u.email) : "None on file."} Used only to send you a password reset link and notices about your account${mailer.canSend() ? "" : " (the site has no email set up yet, so nothing is sent now)"}.</p><form method="post" action="/admin/account/email">${hidden(req)}<label>Email address (leave empty to remove)<input type="email" name="email" value="${esc(u.email || "")}" maxlength="254" autocomplete="email"></label><label>Current password<input type="password" name="current" autocomplete="current-password" required></label><button>Save email address</button></form>
 <h2>Change my password</h2><form method="post" action="/admin/account/password">${hidden(req)}<label>Current password<input type="password" name="current" autocomplete="current-password" required></label><label>New password (12 or more characters)<input type="password" name="password" autocomplete="new-password" required minlength="12"></label><label>Repeat the new password<input type="password" name="password2" autocomplete="new-password" required minlength="12"></label><button>Change password</button></form><p class="meta">Every other browser you are signed in on is signed out.</p>
 <h2>New recovery codes</h2><form method="post" action="/admin/account/recovery">${hidden(req)}<label>Current password<input type="password" name="current" autocomplete="current-password" required></label><button>Make 8 new codes</button></form><p class="meta">The old codes stop working.</p>
@@ -340,6 +357,12 @@ ${alertsForm(req)}<h2>Add a user</h2><form method="post" action="/admin/users/ad
     S.edit(db => { const u = S.byId(db, me.id); if (c) u.lang = c; else delete u.lang; });
     res.locals.audit = { target: me.username, detail: c ? "own admin language set to " + c : "own admin language reset to the site default" };
     res.redirect("/admin/account/?m=" + encodeURIComponent(c ? "Language saved." : "Language reset."));
+  });
+  account.post("/profile", limiter, verifyCsrf, (req, res) => {
+    const r = authors.save(req.user.id, req.body || {});
+    if (!r.ok) return res.status(400).send(accountView(req, r.error));
+    res.locals.audit = { target: req.user.username || String(req.user.id), detail: "own public profile saved" };
+    res.redirect("/admin/account/?m=" + encodeURIComponent("Profile saved."));
   });
   account.post("/email", limiter, verifyCsrf, (req, res) => {
     const me = S.byId(S.load(), req.user.id);
